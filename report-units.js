@@ -1,112 +1,182 @@
 import directory,{campuses,pendingNames} from './unit-names.js?v=20261126-admission-unitssejong';
-import {excludedKonkukUnit} from './quotas/counseling-seats.js?v=20261125-history';
+import {ADMISSION_YEAR,MODEL_VERSION,normalizeTrack,normalizeUnit,normalizeCampus,campusList,schoolIdentity,unitIdentity,legacyRecordKey} from './admission-identity.js?v=20261201-integrity-1';
 
-const indices=new Map();
-// Tracks with no seats in the reviewed 2027 transfer guides.
-const closedIntakes=new Map([
-  ['경기대학교',new Set(['일반|전자물리학과'])],
-  ['국민대학교',new Set([
-    '학사|유라시아학과','학사|일본학과','학사|중국학부/중국어문전공',
-    '학사|한국어문학부/국어국문학전공','학사|언론정보학부/광고홍보학전공',
-    '학사|영어영문학부/글로벌커뮤니케이션영어전공'
-  ])],
-  ['이화여자대학교',new Set(['학사|전자공학과','일반|독어독문학과'])]
-]);
-export const countsForSchool=row=>!row[12]?.length&&!row[14]&&
-  !(row[9]?.year===2027&&row[9].seats==null)&&['도전','적정','안정'].includes(row[4]);
-
-export function schoolCutoffDistance(rows){
-  const margins=[];
-  for(const row of rows){
-    if(!countsForSchool(row))continue;
-    const points=row[8];
-    if(!points?.length||!points.every(p=>Number.isFinite(p.value)&&Number.isFinite(p.low)))continue;
-    // A separate-subject verdict reaches the cutoff only when both subjects reach it.
-    margins.push(Math.min(...points.map(p=>p.value-p.low)));
-  }
-  if(!margins.length)return null;
-  margins.sort((a,b)=>a-b);
-  return Math.max(0,-Number(margins[Math.floor((margins.length-1)/2)].toFixed(10)));
-}
-
+const order=['도전','적정','안정'];
+const multipleCampusSchools=new Set([...Object.keys(campuses),'가천대학교','가톨릭대학교']);
+const indices=new Map(),campusIndices=new Map(),pendingIndices=new Map();
 for(const [school,tracks] of Object.entries(directory)){
   const index=new Map();
   for(const [track,units] of Object.entries(tracks))for(const unit of units){
-    for(const source of unit.sources){
-      const key=track+'|'+source;
+    for(const source of [unit.name,...unit.sources]){
+      const key=normalizeTrack(track)+'|'+normalizeUnit(source);
       if(!index.has(key))index.set(key,[]);
-      index.get(key).push(unit);
+      if(!index.get(key).includes(unit))index.get(key).push(unit);
     }
   }
   indices.set(school,index);
 }
-
-// Preserve each entire evidence row. Never mix a source's band with another source's chart.
-function reconcileUnitNames(school){
-  const index=indices.get(school.school);
-  if(school.catalogYear)return false;
-  for(const row of school.rows){
-    if(!row[2])row[11]=campuses[school.school]?.[row[3]+'|'+row[0]];
-    row[12]=pendingNames[school.school]?.[row[3]+'|'+row[0]];
-    if(school.school==='건국대학교'&&['일반','학사'].includes(row[3])&&
-        (row[2]==='서울'||(row[11]?.length===1&&row[11][0]==='서울'))&&excludedKonkukUnit(row[0]))row[14]=true;
+for(const [school,keys] of Object.entries(campuses)){
+  const normalized=new Map();
+  for(const [key,places] of Object.entries(keys)){
+    const [track,name]=key.split('|'),id=normalizeTrack(track)+'|'+normalizeUnit(name);
+    normalized.set(id,[...new Set([...(normalized.get(id)||[]),...campusList(places)])]);
   }
-  const pending=school.rows.some(r=>r[12]?.length);
-  if(!index)return pending;
-  const entries=new Map();
-  let changed=false;
-  school.rows.forEach((row,i)=>{
-    const [name,,campus,track]=row;
-    const targets=index.get(track+'|'+name)?.filter(u=>!campus||u.campus===campus);
-    if(!targets?.length){
-      entries.set(row,{row,reason:school.reasons?.[i]});
-      return;
-    }
-    changed=true;
-    for(const unit of targets){
-      const key=JSON.stringify([unit.campus,track,unit.name]);
-      const candidate={row,reason:school.reasons?.[i],unit};
-      const previous=entries.get(key);
-      // A measured result takes priority, then the canonical source order from the registry.
-      const rank=r=> (r[4]==='판정 자료 없음'?10000:0)+(r[0]===unit.name?-1:unit.sources.indexOf(r[0]));
-      if(!previous||rank(row)<rank(previous.row))entries.set(key,candidate);
-    }
-  });
-  if(!changed)return pending;
-  school.rows=[];school.reasons=[];
-  for(let {row,reason,unit} of entries.values()){
-    if(unit){
-      const old=row[0];
-      row=row.slice();
-      row[9]={...unit,recordCampus:unit.sources.includes(unit.name)?row[2]:unit.campus||row[2]};
-      row[0]=unit.name;row[1]=unit.field||row[1];row[2]=unit.campus||row[2];
-      if(row[10]?.length){
-        row[6]='개편 전 성적 통합';
-        reason='과거 '+row[10].join('·')+'로 선발한 연도의 합격 성적을 합쳐 판정했습니다. '+(reason||'');
-      }else if(old!==unit.name){
-        row[6]=row[6]||'개편 전 학과 기준';
-        reason=unit.year+'학년도 명칭으로 표시합니다. 판정에 참고한 과거 모집단위는 '+old+'입니다.'+(reason?' '+reason:'');
+  campusIndices.set(school,normalized);
+}
+for(const [school,keys] of Object.entries(pendingNames))pendingIndices.set(school,new Map(Object.entries(keys).map(([key,value])=>{
+  const [track,name]=key.split('|');return [normalizeTrack(track)+'|'+normalizeUnit(name),value];
+})));
+const closed=new Map([
+  ['경기대학교',new Set(['일반|전자물리학과','학사|전자물리학과'])],
+  ['국민대학교',new Set(['유라시아학과','러시아·유라시아학과','일본학과','동아시아국제학부 일본학전공','중국학부/중국어문전공','중어중문학과',
+    '한국어문학부/국어국문학전공','언론정보학부/광고홍보학전공','미디어·광고학부 광고홍보학전공','영어영문학부/글로벌커뮤니케이션영어전공','교육학과'].map(n=>'학사|'+normalizeUnit(n)))],
+  ['이화여자대학교',new Set(['학사|전자공학과','학사|'+normalizeUnit('융합전자반도체공학부 전자전기공학전공'),'일반|독어독문학과'])]
+]);
+export const countsForSchool=row=>row.admission?row.admission.eligible:
+  !row[12]?.length&&!row[14]&&campusList(row[11]).length<2&&!(row[9]?.year===2027&&!(Number(row[9].seats)>0))&&order.includes(row[4]);
+export function schoolCutoffDistance(rows){
+  const margins=rows.filter(countsForSchool).map(row=>row[8]?.length&&row[8].every(p=>Number.isFinite(p.value)&&Number.isFinite(p.low))?Math.min(...row[8].map(p=>p.value-p.low)):null).filter(n=>n!==null);
+  if(!margins.length)return null;
+  margins.sort((a,b)=>a-b);
+  return Math.max(0,-Number(margins[Math.floor((margins.length-1)/2)].toFixed(10)));
+}
+const problem=(code,text)=>({code,text});
+function numericMetric(value){
+  if(value==null||value===''||value==='—'||!Number.isFinite(Number(value)))return null;
+  const decimals=typeof value==='string'?(value.split('.')[1]?.length||0):null;
+  return {value:Number(value),tolerance:decimals===null?1e-8:.5*10**-decimals+1e-8};
+}
+export function validateVerdict(row,metrics){
+  const points=row[8],issues=[];
+  if(!order.includes(row[4]))return [problem('no-score','판정에 필요한 성적 자료가 부족합니다.')];
+  if(!Array.isArray(points)||!points.length)return [problem('missing-criteria','판정에 사용한 비교 구간을 확인해야 합니다.')];
+  if(points.some(p=>!p||typeof p.subject!=='string'||![p.low,p.high,p.value].every(n=>Number.isFinite(n)&&n>=0&&n<=100)||p.high<p.low))
+    return [problem('invalid-range','백분위 또는 비교 구간이 유효하지 않습니다.')];
+  const expected=order[Math.min(...points.map(p=>p.value<p.low?0:p.value>p.high?2:1))];
+  if(row[4]!==expected)issues.push(problem('verdict-mismatch','저장된 판정과 비교 구간의 결과가 다릅니다.'));
+  if(metrics)for(const point of points){
+    const i=['영어','수학'].indexOf(point.subject);
+    if(i>=0){
+      const m=numericMetric(metrics[i]);
+      if(!m||Math.abs(m.value-point.value)>m.tolerance)issues.push(problem('metric-mismatch',point.subject+' 백분위와 학과 비교값이 일치하지 않습니다.'));
+    }else{
+      const weights=/^영어 (\d+(?:\.\d+)?)% · 수학 (\d+(?:\.\d+)?)%$/u.exec(point.subject);
+      const share=Number.isFinite(row[15])?row[15]:weights?Number(weights[1]):null;
+      if(share!=null){
+        const en=numericMetric(metrics[0]),ma=numericMetric(metrics[1]);
+        if(share<0||share>100||!en||!ma||Math.abs(point.value-(en.value*share+ma.value*(100-share))/100)>(en.tolerance*share+ma.tolerance*(100-share))/100+1e-8)
+          issues.push(problem('weighted-mismatch','과목별 백분위와 가중 비교값을 확인해야 합니다.'));
       }
-      if(unit.sources.some(source=>(index.get(row[3]+'|'+source)?.length||0)>1))
-        reason+=' 개편 전 자료는 여러 현행 전공이 함께 참고하는 기록입니다.';
     }
+  }
+  return issues;
+}
+function fallbackAdmission(school,row,unit){
+  if(closed.get(school)?.has(normalizeTrack(row[3])+'|'+normalizeUnit(row[0]))||row[14])return {status:'not_offered',entries:[{unit:unit?.name||row[0],status:'not_offered',label:'미선발'}]};
+  if(unit?.year===ADMISSION_YEAR)return {status:unit.seats>0?'offered':'not_offered',entries:[{unit:unit.name,seats:unit.seats,status:unit.seats>0?'offered':'not_offered',label:unit.seats>0?'':'미선발',campus:unit.campus}]};
+  return {status:'unverified',entries:[],label:'올해 모집 확인 전'};
+}
+function sourceFor(school,row,reason){
+  return {school,campus:row[2]||'',track:row[3],department:row[0],field:row[1],band:row[4],reason:reason||'',
+    points:Array.isArray(row[8])?row[8].filter(p=>p&&typeof p.subject==='string'):[],quotaBasis:row[7],recordKey:legacyRecordKey({school,campus:row[9]?.recordCampus??row[2]??'',department:row[0],field:row[1],track:row[3]})};
+}
+export function reconcileSchool(school,catalog,metrics){
+  const schoolInfo=schoolIdentity(school.school),base=schoolInfo.school,index=indices.get(base);
+  school._originalRows??=school.rows.map((row,i)=>({row:row.slice(),reason:school.reasons?.[i]||''}));
+  const groups=new Map();
+  for(const {row:original,reason} of school._originalRows){
+    const track=normalizeTrack(original[3]),lookupKey=track+'|'+normalizeUnit(original[0]);
+    const evidence=campusList(original[2]||schoolInfo.campus||original[11]||campusIndices.get(base)?.get(lookupKey)||[]);
+    const explicit=campusList(original[2]||schoolInfo.campus);
+    const targets=index?.get(lookupKey)?.filter(u=>!explicit.length||!u.campus||explicit.includes(normalizeCampus(u.campus)))||[];
+    for(const unit of targets.length?targets:[null]){
+      const place=evidence.length===1?evidence[0]:normalizeCampus(unit?.campus||schoolInfo.campus);
+      const candidate=unit?.name||original[0];
+      let resolution=catalog?.resolve(base,candidate,track,evidence.length>1?'':place)||fallbackAdmission(base,original,unit||original[9]);
+      if(catalog&&resolution.status==='unknown'&&candidate!==original[0]){
+        const direct=catalog.resolve(base,original[0],track,evidence.length>1?'':place);
+        if(direct.status!=='unknown')resolution=direct;
+      }
+      const entries=resolution.entries.length?resolution.entries:[{unit:candidate,campus:place,status:resolution.status,label:resolution.label}];
+      for(const entry of entries){
+        const row=original.slice(),name=entry.target||entry.unit||candidate,currentCampus=normalizeCampus(entry.campus||place),issues=[];
+        row[0]=name;row[1]=unit?.field||entry.field||row[1];row[2]=currentCampus;row[3]=track;
+        if(unit)row[9]={...unit,recordCampus:original[9]?.recordCampus??original[2]};
+        row[11]=evidence;row[12]=undefined;row[14]=entry.status==='not_offered'||entry.status==='restricted';
+        if(!evidence.length&&multipleCampusSchools.has(base))issues.push(problem('missing-campus','과거 기록의 캠퍼스가 없어 현재 모집단위와의 연결을 확인해야 합니다.'));
+        if(evidence.length>1)issues.push(problem('mixed-campus','과거 기록의 캠퍼스가 '+evidence.join('·')+'에 걸쳐 있습니다.'));
+        if(evidence.length===1&&currentCampus&&evidence[0]!==currentCampus)issues.push(problem('campus-mismatch','과거 캠퍼스와 현재 모집 캠퍼스가 다릅니다.'));
+        const waiting=pendingIndices.get(base)?.get(lookupKey);
+        if(waiting&&(!catalog||!['exact','verified'].includes(entry.match)))issues.push(problem('pending-name','현재 모집단위와의 연결 근거를 확인해야 합니다.'));
+        if(entry.match==='short')issues.push(problem('short-name','축약 학과명만 일치하여 명칭 연결을 확인해야 합니다.'));
+        const status=entry.status||resolution.status;
+        if(!['offered','not_offered','restricted'].includes(status))issues.push(problem(status==='unavailable'?'guide-load':'unverified-guide',resolution.label||'올해 모집 여부를 확인해야 합니다.'));
+        const scoreIssues=validateVerdict(row,metrics);
+        const source=sourceFor(school.school,original,reason);
+        const id=unitIdentity(base,currentCampus||evidence.join('·'),track,name);
+        const state={id,year:ADMISSION_YEAR,version:MODEL_VERSION,status,entries:[entry],placement:resolution.placement,
+          currentCampus,evidenceCampuses:evidence,match:normalizeUnit(name)!==normalizeUnit(original[0])?'alias':'direct',
+          issues:[...issues,...scoreIssues],sources:[source],recordAliases:[source.recordKey],guideSlug:resolution.slug};
+        state.eligible=status==='offered'&&!state.issues.length;
+        state.canApply=status==='offered'&&!issues.length;
+        state.label=['not_offered','restricted'].includes(status)?'미선발':state.issues.length?status==='unverified'?'모집 확인 전':'확인 필요':row[4];
+        row.admission=state;
+        const groupKey=id+(evidence.length>1?'|mixed:'+evidence.join(','):'');
+        if(!groups.has(groupKey))groups.set(groupKey,[]);
+        groups.get(groupKey).push({row,reason,unit,original});
+      }
+    }
+  }
+  school.rows=[];school.reasons=[];
+  for(const items of groups.values()){
+    items.sort((a,b)=>{
+      const rank=x=>(order.includes(x.row[4])?0:10000)+(normalizeUnit(x.original[0])===normalizeUnit(x.row[0])?-100:(x.unit?.sources.indexOf(x.original[0])??100));
+      return rank(a)-rank(b)||a.original[0].localeCompare(b.original[0],'ko');
+    });
+    const {row,reason}=items[0],state=row.admission;
+    state.sources=[...new Map(items.map(x=>x.row.admission.sources[0]).map(s=>[JSON.stringify([s.recordKey,s.band,s.points,s.reason,s.quotaBasis]),s])).values()];
+    state.recordAliases=[...new Set(state.sources.map(s=>s.recordKey))];
+    state.duplicateCount=items.length-1;
+    const grades=new Set(items.map(x=>x.row[4]).filter(b=>order.includes(b)));
+    if(grades.size>1){
+      state.issues.push(problem('conflicting-evidence','같은 모집단위에 연결된 과거 자료의 판정이 서로 다릅니다.'));
+      state.eligible=false;state.canApply=false;state.label='확인 필요';
+    }
+    const serious=items.flatMap(x=>x.row.admission.issues).filter(x=>['missing-campus','mixed-campus','campus-mismatch','metric-mismatch','weighted-mismatch','invalid-range','verdict-mismatch'].includes(x.code));
+    state.issues=[...new Map([...state.issues,...serious].map(x=>[x.code,x])).values()];
+    if(serious.length){state.eligible=false;state.canApply=false;if(!row[14])state.label='확인 필요';}
+    if(row[14])state.label='미선발';
     school.rows.push(row);school.reasons.push(reason);
   }
+  school.modelVersion=MODEL_VERSION;
   return true;
 }
 
-export function reconcileSchool(school){
-  const changed=reconcileUnitNames(school),closed=closedIntakes.get(school.school);
-  if(!closed)return changed;
-  const rows=[],reasons=[];
-  school.rows.forEach((row,i)=>{
-    if(!closed.has(row[3]+'|'+row[0])){
-      rows.push(row);
-      reasons.push(school.reasons?.[i]);
+export const matchesTrack=(track,row)=>track==='전체'||normalizeTrack(row[3])===normalizeTrack(track);
+export function matchesField(field,school,row){
+  const actual=schoolIdentity(school).school==='한국항공대학교'&&row[0]==='항공·경영대학'?'인문':row[1];
+  return field==='전체'||field===actual||actual==='이학·사회';
+}
+export function prepareReport(original,catalog){
+  const data=structuredClone(original);data.views={};data.integrity={ready:0,review:0,closed:0,duplicates:0,guideErrors:catalog.errors||[]};
+  for(const school of data.schools){
+    reconcileSchool(school,catalog,data.metrics);
+    for(const row of school.rows){
+      data.integrity[row.admission.eligible?'ready':['not_offered','restricted'].includes(row.admission.status)?'closed':'review']++;
+      data.integrity.duplicates+=row.admission.duplicateCount;
     }
-  });
-  if(rows.length===school.rows.length)return changed;
-  school.rows=rows;
-  school.reasons=reasons;
-  return true;
+  }
+  for(const field of ['전체','인문','자연'])for(const track of ['전체','일반','학사']){
+    const view=[];
+    for(const [i,school] of data.schools.entries()){
+      const rows=school.rows.filter(r=>matchesField(field,school.school,r)&&matchesTrack(track,r));
+      if(!rows.length)continue;
+      const grades=rows.filter(countsForSchool).map(r=>order.indexOf(r[4])).sort((a,b)=>a-b);
+      const band=grades.length?order[grades[Math.floor((grades.length-1)/2)]]:'판정 자료 없음';
+      view.push([i,band,band==='도전'?schoolCutoffDistance(rows):null]);
+    }
+    const priority=['적정','안정','도전','판정 자료 없음'];
+    data.views[field+'|'+track]=view.sort((a,b)=>priority.indexOf(a[1])-priority.indexOf(b[1])||(a[1]==='도전'?(a[2]??Infinity)-(b[2]??Infinity):0)||data.schools[a[0]].school.localeCompare(data.schools[b[0]].school,'ko'));
+  }
+  return data;
 }

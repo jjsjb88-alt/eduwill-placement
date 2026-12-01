@@ -1,0 +1,37 @@
+name: Placement integrity
+on:
+  pull_request:
+    paths:
+      - '*.js'
+      - 'full-2026.html'
+      - 'report-view.css'
+      - 'quotas/**'
+      - 'tests/**'
+      - '.github/workflows/placement-integrity.yml'
+  push:
+    branches: [main]
+    paths:
+      - '*.js'
+      - 'full-2026.html'
+      - 'quotas/**'
+      - 'tests/**'
+      - '.github/workflows/placement-integrity.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*.js
+            /full-2026.html
+            /quotas/*.js
+            /quotas/*.json
+            /tests/
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tests/*.test.*

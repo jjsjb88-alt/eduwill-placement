@@ -4,19 +4,16 @@
   const utf8 = s => new TextEncoder().encode(s);
   const from64 = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
   const normalize = s => s.normalize('NFKC').replace(/\s/g,'').toLowerCase();
-  const bands=['전체','적정','안정','도전'];
+  const bands=['전체','적정','안정','도전','판정 자료 없음'];
   const kauName='한국항공대학교', airBusiness='항공·경영대학';
-  const currentSeatSchools=new Map([['광운대학교','kw'],['가톨릭대학교','cuk'],['단국대학교','dku'],['단국대학교(죽전)','dku'],['서울시립대학교','uos'],['숙명여자대학교','sookmyung'],['건국대학교','konkuk'],['경기대학교','kyonggi'],['국민대학교','kookmin'],['이화여자대학교','ewha']]);
-  const knownKonkukGlocal=/^(ICT융합공학부|국제비즈니스학부|바이오융합과학부)\//;
   const isAirBusiness=(school,name)=>school===kauName&&name===airBusiness;
-  const loadCounselingSeats=school=>import('./quotas/counseling-seats.js?v=20261201-dku-uos').then(({counselingSeats})=>counselingSeats(school));
-  const matchesTrack=(track,row)=>track==='전체'||row[3].replace(/\s/g,'').startsWith(track);
+  const matchesTrack=(track,row)=>reportModel.matchesTrack(track,row);
   function matchesField(field,school,[name,actual]){
     if(isAirBusiness(school,name))actual='인문';
     return field==='전체'||field===actual||actual==='이학·사회';
   }
   let access, master, report, selected, band, serial=0;
-  let kyonggiSeats, kyonggiSeatsPending;
+  let reportModel, currentMatch, historicalModel;
   const supplementIndexes=new Map();
   const el=(tag,text,cls)=>{
     const node=document.createElement(tag);
@@ -99,7 +96,7 @@
       if(!encrypted)return;
       const clear=await decrypt(await aes(from64(match.key)),from64(encrypted),file+':'+match.id);
       return JSON.parse(new TextDecoder().decode(clear));
-    }catch{ /* Existing counseling reports are still available. */ }
+    }catch{ return {loadFailed:true}; }
   }
   function resetReport(){
     window.applicationRecords.select(null);
@@ -123,7 +120,7 @@
     for(const [i,r] of (linked?links:registry).entries()){
       const [s,c,t,name,data]=linked?r:[r[0],'',r[1],r[2],r[3]];
       if(schoolBase(s)!==school||(track!=='전체'&&track!==t))continue;
-      const names=linked?Object.values(data).flatMap(d=>d[1].map(id=>registry[id][2])):[];
+      const names=linked?Object.values(data).flatMap(d=>Array.isArray(d[1])?d[1].map(id=>registry[id]?.[2]).filter(Boolean):[]):[];
       if(![name,...names].some(n=>normalize(n).includes(q)))continue;
       const block=el('details'), title=el('summary');
       title.textContent=[name,c||s.match(/\((.*)\)$/)?.[1],t+'편입'].filter(Boolean).join(' · ');
@@ -134,22 +131,33 @@
         block.append(el('p','원장에서 같은 대학·전형·학과명으로 찾은 기록은 '+counts.join(', ')+'입니다. 이 모집단위와 연결할 표본 또는 캠퍼스 근거가 부족해 과목별 구간을 산출하지 않았습니다.'));
       }
       for(const [subject,d] of Object.entries(data)){
-        const sourceRows=linked?d[1].map(id=>registry[id]):[r];
-        const n=sourceRows.reduce((total,src)=>total+src[3][subject].n,0);
         const bounds=linked?d.slice(2):Number.isFinite(d.q1)?[d.q1,d.q3]:null;
-        const years=sourceRows.flatMap(src=>Object.keys(src[3][subject].years)).sort();
-        const verdict={'0':'도전','1':'적정','2':'안정'}[report.archiveBands[subject][(linked?registry.length:0)+i]];
-        const metric=report.metrics[subject==='영어'?0:1];
-        const line=el('p');
-        line.append(el('b',subject+' · '+(verdict?'과목 기준 '+verdict:'합격 기록')),document.createTextNode('　'+
-          [n+'건',years[0]+(years[0]===years.at(-1)?'':'~'+years.at(-1))+'학년도',
-           bounds?'합격자 구간 '+bounds.join('~'):'표본 3건 미만',metric==='—'?'학생 성적 미입력':'학생 '+metric].join(' · ')));
+        const evidence=historicalModel.assessHistoricalLink({school:s,campus:c,track:t,subject,
+          ids:linked?d[1]:[i],registry,range:bounds});
+        const years=[...new Set(evidence.sources.flatMap(src=>Object.keys(src.years)))].sort();
+        const stored={'0':'도전','1':'적정','2':'안정'}[report.archiveBands?.[subject]?.[(linked?registry.length:0)+i]];
+        const metric=report.metrics?.[subject==='영어'?0:1];
+        const validMetric=metric!==null&&metric!==undefined&&metric!==''&&metric!=='—'&&Number.isFinite(Number(metric));
+        const tolerance=typeof metric==='string'?.5*10**-(metric.split('.')[1]?.length||0)+1e-8:1e-8;
+        const consistent=!bounds||!validMetric?false:stored==='도전'?Number(metric)<=bounds[0]+tolerance:
+          stored==='안정'?Number(metric)>=bounds[1]-tolerance:stored==='적정'&&Number(metric)>=bounds[0]-tolerance&&Number(metric)<=bounds[1]+tolerance;
+        const verdict=evidence.usable&&evidence.count>=3&&consistent?stored:null;
+        const line=el('p',null,'archiveAssessment');
+        line.append(el('b',subject+' · '+(verdict?'과거 과목 기준 '+verdict:'현재 판정 보류')),document.createTextNode('　'+
+          [evidence.count+'건',years.length?years[0]+(years[0]===years.at(-1)?'':'~'+years.at(-1))+'학년도':'연도 미기재',
+           verdict?'합격자 구간 '+bounds.join('~'):'연결·표본 확인 필요',validMetric?'학생 '+metric:'학생 성적 미입력'].join(' · ')));
         block.append(line);
-        if(linked){
-          block.append(el('p',d[0]+' · '+sourceRows.map(src=>src[2]+' '+src[3][subject].n+'건').join(', ')));
-          if(d[0].endsWith('계열 추정')||d[0].endsWith('유사 전공 추정'))block.append(el('p','비교 학과마다 합격자 중간 50% 구간을 구한 뒤 하한과 상한의 중앙값을 각각 사용했습니다.'));
-        }
-        else block.append(el('p',Object.entries(d.years).map(([year,n])=>year+'년 '+n+'건').join(' · ')));
+        if(!verdict)block.append(el('p',evidence.issues.length?evidence.issues.join(' '):evidence.count<3?'표본이 3건 미만입니다.':'학생 백분위와 원장 판정을 확인해야 합니다.','evidenceWarning'));
+        if(linked)block.append(el('p','연결 방식 · '+d[0]));
+        const provenance=el('ul',null,'archiveSources');
+        for(const src of evidence.sources)provenance.append(el('li',[
+          src.school,src.campus||'캠퍼스 미기재',src.track+'편입',src.department,src.subject,
+          Number.isInteger(src.n)?src.n+'건':'건수 미기재',Object.entries(src.years).map(([year,n])=>year+'년 '+n+'건').join(', ')
+        ].join(' · ')));
+        block.append(provenance);
+        if(verdict&&linked&&(d[0].endsWith('계열 추정')||d[0].endsWith('유사 전공 추정')))
+          block.append(el('p','비교 학과별 합격자 중간 50% 구간의 하한·상한 중앙값입니다. 해당 학과의 직접 합격선이 아닙니다.'));
+
       }
       frag.append(block);count++;
     }
@@ -182,10 +190,11 @@
   }
   function renderCriteria(root,row){
     const charts=row[8];
+    if(row.admission&&!row.admission.eligible){root.append(el('p','현재 지원 판정에 반영하지 않는 과거 비교 자료입니다.','criteriaNote'));return;}
     if(!charts?.length){
       if(row[4]==='판정 자료 없음'){
         const section=el('section',null,'criteria');
-        section.append(el('h3','판정 기준'),el('p','최근 백분위　영어 '+(report.metrics?.[0]||'—')+' · 수학 '+(report.metrics?.[1]||'—')),
+        section.append(el('h3','판정 기준'),el('p','최근 백분위　영어 '+(report.metrics?.[0]??'—')+' · 수학 '+(report.metrics?.[1]??'—')),
           el('p','학생의 성적과 학과 비교 구간이 함께 확보된 과목으로 판정합니다. 이 모집단위는 판정에 필요한 자료가 부족합니다.','criteriaNote'));
         root.append(section);
       }
@@ -237,7 +246,9 @@
   function renderComparison(root,row){
     renderCriteria(root,row);
     const formatBound=n=>String(Number(n.toFixed(4)));
-    for(const {subject,low,high,value,reference} of row[8]||[]){
+    for(const item of Array.isArray(row[8])?row[8]:[]){
+      if(!item||typeof item.subject!=='string')continue;
+      const {subject,low,high,value,reference}=item;
       const hasRef=Number.isFinite(reference), weighted=subject.includes('%');
       const points=[low,high,value,...(hasRef?[reference]:[])];
       if(!points.every(n=>Number.isFinite(n)&&n>=-1e-9&&n<=100+1e-9)||high<low)continue;
@@ -260,7 +271,7 @@
         }
       }
       function addPoint(label,sub,n,ref){
-        const caption=el('div',ref?'참고':'기본 판정');
+        const caption=el('div',ref?'참고':row.admission&&!row.admission.eligible?'과거 비교값':'기본 판정');
         if(ref && weighted)caption.append(el('small',sub));
         labels.append(caption);
         const rail=el('div',null,'rangeRail');
@@ -281,7 +292,7 @@
       plot.append(axis);chart.append(labels,plot);
       const explain=(label,n)=>{
         const delta=n-low, dist=Math.abs(delta);
-        if(n>high+1e-9)return label+'은 구간 상한보다 '+formatBound(Number((n-high).toFixed(2)))+' 높습니다.';
+        if(n>high+1e-9)return label+'은 구간 상한보다 '+((n-high)<.01?'0.01 미만':formatBound(Number((n-high).toFixed(2))))+' 높습니다.';
         if(dist<1e-9)return label+'은 구간 하한에 닿았습니다.';
         const diff=dist<.05?'0.1 미만':dist.toFixed(1);
         return label+'은 구간 하한보다 '+diff+(delta<0?' 낮습니다.':' 높아 구간 안에 있습니다.');
@@ -318,21 +329,11 @@
   async function renderQuotaBasis(root,school,row){
     const [department,,,track]=row;
     const unit=row[9];
-    const current=unit?.year===2027?unit.seats:school.seats?.[track+'|'+department];
-    const currentLine=el('p','2027학년도 '+(school.majors?.[department]?'공동 모집인원 ':'모집인원 '));
-    if(current!=null)currentLine.append(el('strong',current+'명'));
-    else currentLine.append(unit?.year===2027?'미선발':'· 모집요강에서 확인');
-    const heading=el('div',null,'seatHeading'), source=el('a','모집요강 보기 ↗');
+    const currentLine=el('p',admissionText(row.admission));
+    const heading=el('div',null,'seatHeading'),source=el('a','모집요강 보기 ↗');
     source.href='quotas/?school='+encodeURIComponent(school.school);source.target='_blank';source.rel='noopener';
-    heading.append(el('h3','모집인원'),source);
-    root.replaceChildren(heading,currentLine);
-    if(row[14])currentLine.textContent='2027학년도 서울캠퍼스 해당 전형 미선발';
-    else if(!school.catalogYear && unit?.year!==2027){
-      const label=unit?unit.year+'학년도에 확인한 모집단위':'과거 합격 자료의 모집단위';
-      currentLine.textContent=label+'입니다. 2027학년도 지원 전에는 올해 모집요강에서 명칭과 인원을 확인해 주세요.';
-    }
-    if(row[12]?.length)root.append(el('p','이름이 유사한 '+row[12].join('·')+'와 같은 모집단위인지 확인 중입니다. 아래 성적은 '+department+' 명칭으로 기록된 자료입니다.'));
-    void showDepartmentTrend(currentLine,school.school,department,track);
+    heading.append(el('h3','2027 모집인원'),source);root.replaceChildren(heading,currentLine);
+    if(row.admission.status==='offered'){const trend=el('div');root.append(trend);void showDepartmentTrend(trend,school.school,department,track);}
     if(!row[7])return;
     const historic=el('div','과거 모집인원을 불러오는 중입니다…');
     root.append(historic);
@@ -433,45 +434,27 @@
       return tr;
     }));
   }
-  async function choose(match,token){
-    const [data,{reconcileSchool,countsForSchool,schoolCutoffDistance},examFit,pastScores]=await Promise.all([
-      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261126-admission-units'),
+  async function choose(match,token,{refresh=false}={}){
+    const [original,model,catalogModule,historyModule,examFit,pastScores]=await Promise.all([
+      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261201-integrity-1'),
+      import('./admission-catalog.js?v=20261201-integrity-1'),import('./history-evidence.js?v=20261201-integrity-1'),
       access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores')
     ]);
     if(token!==serial)return;
-    data.examFit??=examFit||undefined;
-    data.pastScores=Array.isArray(pastScores)?pastScores:[];
-    const changed=new Set();
-    data.schools.forEach((s,i)=>{
-      if(reconcileSchool(s))changed.add(i);
-      for(const row of s.rows)if(row[4]==='도전'&&countsForSchool(row))
-        challengeGaps.set(row,schoolCutoffDistance([row]));
-    });
-    const order=['도전','적정','안정'];
-    const display=['적정','안정','도전','판정 자료 없음'];
-    for(const [key,view] of Object.entries(data.views)){
-      const [field,track]=key.split('|'), revised=new Map(view);
-      const distances=new Map();
-      data.schools.forEach((s,i)=>{
-        const updateBand=changed.has(i)||(field==='자연'&&s.school===kauName&&revised.has(i));
-        if(!updateBand&&revised.get(i)!=='도전')return;
-        const rows=s.rows.filter(r=>matchesField(field,s.school,r)&&matchesTrack(track,r));
-        if(!rows.length){revised.delete(i);return;}
-        if(updateBand){
-          const grades=rows.filter(countsForSchool).map(r=>order.indexOf(r[4])).sort((a,b)=>a-b);
-          revised.set(i,order[grades[Math.floor((grades.length-1)/2)]]||'판정 자료 없음');
-        }
-        if(revised.get(i)==='도전')distances.set(i,schoolCutoffDistance(rows));
-      });
-      data.views[key]=[...revised].map(([i,b])=>[i,b,distances.get(i)??null]).sort((a,b)=>
-        display.indexOf(a[1])-display.indexOf(b[1])||(a[1]==='도전'?
-          (a[2]??Infinity)-(b[2]??Infinity)||data.schools[a[0]].school.localeCompare(data.schools[b[0]].school,'ko'):0));
-    }
+    $('status').textContent='올해 모집 여부와 판정 근거를 확인하고 있습니다…';
+    const catalog=await catalogModule.loadAdmissionCatalog(original.schools,{refresh});
+    if(token!==serial)return;
+    reportModel=model;historicalModel=historyModule;currentMatch=match;
+    original.examFit??=examFit?.loadFailed?undefined:examFit||undefined;
+    original.pastScores=Array.isArray(pastScores)?pastScores:[];
+    const data=model.prepareReport(original,catalog);
+    data.supplementWarnings=[...(examFit?.loadFailed?['기출 궁합 자료']:[]),...(pastScores?.loadFailed?['기출 OMR 성적']:[])];
+    for(const school of data.schools)for(const row of school.rows)
+      if(row.admission.eligible&&row[4]==='도전')challengeGaps.set(row,model.schoolCutoffDistance([row]));
     report=data;$('choices').replaceChildren();$('status').textContent='';
     $('student').textContent=data.name;$('branch').textContent=data.branch+' · '+data.asof.replaceAll('-','.')+' 기준';
     [$('english').textContent,$('math').textContent]=data.metrics;
-    renderBasis(data);
-    renderPastScores(data.pastScores);
+    renderBasis(data);renderPastScores(data.pastScores);renderIntegrity(data);
     $('archive').hidden=!(access.historical&&data.archiveBands);
     $('field').value=$('track').value=band='전체';
     renderExamHistory(data.history);
@@ -479,6 +462,24 @@
     window.applicationRecords.select(studentId,data.schools);
     $('report').hidden=false;renderSchools();
   }
+  function renderIntegrity(data){
+    const {ready,review,closed,duplicates,guideErrors}=data.integrity;
+    $('integrityCounts').replaceChildren(...[
+      ['현재 판정',ready,'ready'],['확인 필요',review,'review'],['미선발',closed,'closed']
+    ].map(([label,n,kind])=>{const chip=el('span',null,'integrityCount '+kind);chip.append(el('b',String(n)),el('span',label));return chip;}));
+    $('integrityNote').textContent='2027 모집 여부와 연결 근거를 확인한 학과만 학교 판정에 반영합니다.'+
+      (duplicates?' 같은 모집단위 '+duplicates+'건을 중복 없이 정리했습니다.':'');
+    const warnings=[...(guideErrors.length?['일부 대학 모집표를 불러오지 못해 해당 판정을 보류했습니다.']:[]),
+      ...(data.supplementWarnings.length?[data.supplementWarnings.join('·')+'을 불러오지 못했습니다.']:[])];
+    $('integrityWarning').textContent=warnings.join(' ');
+    $('integrityWarning').hidden=!warnings.length;$('retryAdmission').hidden=!warnings.length;
+  }
+  $('retryAdmission').onclick=async()=>{
+    if(!currentMatch)return;
+    const match=currentMatch,token=++serial;resetReport();
+    $('status').textContent='자료를 다시 확인하고 있습니다…';
+    try{await choose(match,token,{refresh:true});}catch{fail(token);}
+  };
   function fail(token){if(token===serial)$('status').textContent='결과를 열지 못했습니다. 새로고침 후 다시 조회해주세요.';}
   const input=$('name'), suggestions=$('suggestions');
   let pendingTimer, suggestionToken=0, lastLetter, lastBucket, composing=false;
@@ -589,226 +590,91 @@
       ?'도전 학과는 적정 하한에 가까운 순입니다. 여러 전형·전공이 묶이면 가장 가까운 항목을 기준으로 정렬합니다.'
       :'도전 학과는 적정 하한까지 남은 백분위 점수가 작은 순입니다.';
   }
+  function admissionText(state){
+    if(['not_offered','restricted'].includes(state.status))return '2027 '+(state.status==='restricted'?'해당 전형 지원 불가':'미선발');
+    if(state.status!=='offered')return state.issues.find(i=>['guide-load','unverified-guide'].includes(i.code))?.text||'올해 모집 확인 필요';
+    return state.entries.map(e=>[e.label,Number.isFinite(e.seats)?e.seats+'명':''].filter(Boolean).join(' ')).join(' / ')||'2027 모집 확인';
+  }
+  function renderAssessment(root,school,row){
+    const state=row.admission,section=el('section',null,'assessmentSummary '+(state.eligible?'ready':row[14]?'closed':'review'));
+    section.append(el('p',state.eligible?'모집·성적 대조 완료':state.label,'assessmentStatus'),
+      el('p',row[14]?'현재 전형에서 선발하지 않습니다. 학교 판정에서 제외하고 과거 자료로 보관합니다.':
+        state.eligible?(row[6]?'연결된 과거 자료로 추정한 비교 구간입니다. 아래 원기록과 추정 근거를 확인해 주세요.':'같은 모집단위의 과거 합격자 구간과 비교한 결과입니다.'):state.issues.map(i=>i.text).join(' '),'assessmentNote'));
+    const facts=el('dl',null,'evidenceFacts');
+    for(const [term,value] of [['현재 캠퍼스',state.currentCampus||'미기재'],['과거 캠퍼스',state.evidenceCampuses.join(' · ')||'원장 미기재'],
+      ['명칭 연결',state.match==='direct'?'현재 명칭 일치':'과거 명칭 연결'],['모집 기준',admissionText(state)]]){
+      const pair=el('div');pair.append(el('dt',term),el('dd',value));facts.append(pair);
+    }
+    section.append(facts);
+    if(state.sources.length){
+      const detail=el('details',null,'evidenceSources');detail.append(el('summary','연결된 학과 자료 '+state.sources.length+'개'));
+      for(const source of state.sources){
+        const line=el('div',null,'evidenceSource');
+        line.append(el('b',source.department),el('p',[source.school,source.campus||'캠퍼스 미기재',source.track+'편입',source.points?.map(p=>p.subject).join('·')].join(' · ')),
+          el('small','저장된 참고 판정 '+source.band));
+        if(source.reason)line.append(el('p',source.reason));
+        detail.append(line);
+      }
+      if(state.duplicateCount)detail.append(el('p','같은 모집단위는 한 번만 집계하며 서로 다른 기록의 점수를 임의로 합치지 않습니다.'));
+      section.append(detail);
+    }
+    root.append(section);
+    if(state.eligible)renderComparison(root,row);
+    else if(row[8]?.length){const past=el('details',null,'historicalComparison');past.append(el('summary','과거 성적 참고'));renderComparison(past,row);root.append(past);}
+  }
   function renderRows(){
     window.applicationRecords.clearPreview();
     const school=selected==null?null:report.schools[selected];
     $('school').textContent=school?.school||'학과별 결과';
     const schoolScores=(report?.pastScores||[]).filter(([,name])=>name===school?.school);
     $('schoolPastScores').hidden=!schoolScores.length;
-    $('schoolPastScores').textContent=schoolScores.length?'기출 OMR · '+schoolScores.map(([year,,subject,score,max])=>
-      year+' '+subject+' '+scoreText(score,max)).join(' · '):'';
-    const q=normalize($('department').value), field=$('field').value, track=$('track').value;
-    const seatSchool=currentSeatSchools.get(school?.school);
-    const placements=new Map();
-    if(seatSchool==='kyonggi'){
-      if(kyonggiSeats){
-        for(const row of school.rows){
-          const detail=kyonggiSeats.describe(row[0],row[3],row[2]||(row[11]||[]).join('·'));
-          if(detail)placements.set(row,detail);
-        }
-      }else if(!kyonggiSeatsPending){
-        kyonggiSeatsPending=loadCounselingSeats(seatSchool).then(lookup=>{
-          kyonggiSeats=lookup;
-          if(report?.schools[selected]?.school===school.school)renderRows();
-        }).catch(()=>{}).finally(()=>{kyonggiSeatsPending=null;});
-      }
-    }
-    const matching=(school?.rows||[]).filter(row=>{
-      const [name]=row;
-      const placement=placements.get(row);
-      return matchesTrack(track,row)&&(normalize(name).includes(q)||school.majors?.[name]?.some(m=>normalize(m).includes(q))||row[9]?.sources.some(m=>normalize(m).includes(q))
-        ||[placement?.name,placement?.faculty].some(unit=>unit&&normalize(unit).includes(q)));
-    });
-    const rows=matching.filter(row=>matchesField(field,school.school,row));
-    const grouped=track==='전체';
-    const sections=new Map(), currentSections=new Map(), visibleLines=[];
-    const reviewSections=new Map(),reviewLines=[];
-    if(school?.unitOrder)rows.sort((a,b)=>school.unitOrder.indexOf(a[0])-school.unitOrder.indexOf(b[0])||a[3].localeCompare(b[3],'ko'));
-    const reasons=new Map((school?.rows||[]).map((row,i)=>[row,school.reasons?.[i]]));
+    $('schoolPastScores').textContent=schoolScores.length?'기출 OMR · '+schoolScores.map(([year,,subject,score,max])=>year+' '+subject+' '+scoreText(score,max)).join(' · '):'';
+    const q=normalize($('department').value),field=$('field').value,track=$('track').value;
+    const matching=(school?.rows||[]).filter(row=>reportModel.matchesTrack(track,row)&&
+      [row[0],...(row.admission.sources.map(s=>s.department)),...(school.majors?.[row[0]]||[]),row.admission.placement?.faculty||''].some(n=>normalize(n).includes(q)));
+    const rows=matching.filter(row=>reportModel.matchesField(field,school.school,row));
+    $('allFields').hidden=matching.length===rows.length;$('allFields').textContent='계열 전체로 보기 ('+matching.length+'건)';
     $('quotaSchool').hidden=!school;
     if(school)$('quotaSchool').href='quotas/?school='+encodeURIComponent(school.school);
-    const isKau=school?.school===kauName;
-    const compactKau=grouped&&isKau&&rows.filter(([name])=>name===airBusiness).length===2;
-    const compare=school?.school==='가천대학교'||isKau;
-    const hasSchedule=seatSchool||school?.school==='수원대학교';
-    $('quotaSchool').textContent=hasSchedule?'2027 모집인원·전형일정 ↗':compare?'2026·2027 모집인원 비교 ↗':'2027 모집인원 ↗';
-    const quotaLines=[];
-    $('fieldBasis').hidden=!school||(!school.catalogYear && field==='전체');
-    $('fieldBasis').textContent=school?.catalogYear?'2027 모집요강의 일반·학사 선발 모집단위입니다. 인문·자연은 상담용 분류입니다.':'원자료에 계열이 없으면 과거 합격자의 수학 모의고사 응시 비율로 추정합니다.';
-    $('allFields').hidden=matching.length===rows.length;
-    $('allFields').textContent='계열 전체로 보기 ('+matching.length+'건)';
-    for(const row of rows){
-      const [name,f,c,t,b,marker,estimate]=row;
-      const placement=placements.get(row);
-      const campuses=row[11]||[];
-      const campus=c||campuses.join('·')+(campuses.length>1?' 원장 통합':'');
-      const compact=compactKau&&name===airBusiness;
-      const fieldLabel=isAirBusiness(school.school,name)?'영어고사':f;
-      const estimateLabel=estimate==='midpoint'?'중위권(예상)':estimate;
-      const line=el('div',null,'dept'), title=el('div');
-      const heading=placement?.faculty?t+'편입 · '+placement.name:grouped||placement?t+'편입':name;
-      const formerName=placement&&normalize(placement.name)!==normalize(name)?'과거 '+name:'';
-      title.append(el('b',heading),el('small',compact?'':[fieldLabel,campus,grouped||placement?'':t,formerName].filter(Boolean).join(' · ')));
-      if(challengeGaps.has(row)){
-        const gap=challengeGaps.get(row),label=el('span',gapText(gap),'deptGap');
-        label.dataset.gap=String(gap??Infinity);
-        title.firstChild.after(label);
-        line.setAttribute('aria-description',label.textContent);
+    $('quotaSchool').textContent='2027 모집인원·전형일정 ↗';
+    $('fieldBasis').hidden=!school;$('fieldBasis').textContent='학과별 모집 여부와 연결 근거를 확인한 결과입니다. 계열은 원자료와 상담용 분류를 따릅니다.';
+    const active=rows.filter(r=>r.admission.eligible),review=rows.filter(r=>!r.admission.eligible&&!r[14]),closed=rows.filter(r=>r[14]);
+    $('schoolIntegrity').textContent=school?'현재 판정 '+active.length+' · 확인 필요 '+review.length+' · 미선발 '+closed.length:'';
+    $('schoolIntegrity').hidden=!school;
+    const reasons=new Map((school?.rows||[]).map((row,i)=>[row,school.reasons?.[i]]));
+    function build(list){
+      const out=[],groups=new Map();
+      for(const row of list){
+        const [name,f,c,t,b,marker,estimate]=row,state=row.admission;
+        const line=el('div',null,'dept'),title=el('div'),verdict=el('div',null,'verdict');
+        const heading=track==='전체'?t+'편입':name;
+        title.append(el('b',heading),el('small',[f,c,track==='전체'?'':t+'편입'].filter(Boolean).join(' · ')));
+        const quota=el('small',admissionText(state),'currentSeats');title.append(quota);
+        if(state.eligible&&challengeGaps.has(row)){const gap=challengeGaps.get(row),label=el('span',gapText(gap),'deptGap');label.dataset.gap=String(gap??Infinity);title.firstChild.after(label);}
+        const verdictBadge=badge(state.eligible?b:state.label);
+        verdict.append(verdictBadge);
+        if(state.eligible&&estimate)verdict.append(el('small',estimate==='midpoint'?'중위권(예상)':estimate));
+        if(state.eligible&&b==='도전'&&marker==='peak3'){line.classList.add('peakReach');const note=el('small','상위 3회 참고','peakNote');note.title='영어 상위 3회 성적을 반영하면 적정선에 닿습니다.';verdict.append(note);}
+        line.dataset.admissionStatus=state.status;line.dataset.notOffered=row[14]?'1':'0';line.dataset.blocked=state.canApply?'0':'1';
+        line.dataset.unitId=state.id;
+        const record={school:school.school,campus:state.currentCampus,department:name,field:f,track:t,verdict:state.eligible?b:state.label};
+        window.applicationRecords.bind(line,record,verdict,reasons.get(row),estimate,
+          (root,chart)=>{renderAssessment(chart,school,row);void renderQuotaBasis(root,school,row);},c,state);
+        line.append(title,verdict);
+        if(track==='전체'){
+          const key=JSON.stringify([c,name]);let group=groups.get(key);
+          if(!group){group=el('section',null,'unitGroup');group.append(el('h3',name));groups.set(key,group);out.push(group);}
+          group.append(line);
+        }else out.push(line);
+        line.setAttribute('aria-label',[name,c,t,state.label].filter(Boolean).join(' · '));
       }
-      const otherKonkukCampus=seatSchool==='konkuk'&&((campus&&campus!=='서울')||knownKonkukGlocal.test(name));
-      if(compare||(seatSchool&&!otherKonkukCampus&&!placement&&(seatSchool!=='kyonggi'||kyonggiSeats)))
-        quotaLines.push({name,track:t,campus,compact,meta:title.lastChild});
-      if(!grouped&&school.majors?.[name])title.append(el('small',school.majors[name].join(' · ')));
-      const verdict=el('div',null,'verdict');
-      const verdictBadge=badge(b);
-      if(b==='판정 자료 없음')verdictBadge.textContent=estimateLabel?'성적 확인 필요':'판정 미산출';
-      verdict.append(verdictBadge);
-      if(estimateLabel)verdict.append(el('small',estimateLabel));
-      if(b==='도전' && marker==='peak3'){
-        line.classList.add('peakReach');
-        const note=el('small','가능성 있음','peakNote');
-        note.title='영어 상위 3회 성적을 반영하면 적정선에 닿습니다.';
-        verdict.append(note);
-      }
-      if(row[14]||(row[9]?.year===2027&&row[9].seats==null))line.dataset.notOffered='1';
-      let reason=b==='판정 자료 없음'&&!estimateLabel?'':reasons.get(row);
-      if(reason&&estimateLabel&&school.school==='가천대학교')reason+=' 과거 원장에는 가천대 캠퍼스가 따로 표기되어 있지 않습니다.';
-      window.applicationRecords.bind(line,{school:school.school,campus:row[9]?.recordCampus??c,department:name,field:f,track:t,verdict:b},verdict,reason,estimateLabel,
-        (root,chart)=>{renderComparison(chart,row);void renderQuotaBasis(root,school,row);},campus);
-      line.append(title,verdict);
-      if(placement){
-        const unit=placement.faculty||placement.name;
-        const key=JSON.stringify([placement.campus,unit]);
-        if(!currentSections.has(key)){
-          const group=el('section',null,'unitGroup');
-          group.append(el('h3',unit));
-          const quotas=el('small',placement.campus);
-          group.append(quotas);
-          currentSections.set(key,{group,quotas,seen:new Set()});
-          visibleLines.push(group);
-        }
-        const {group,quotas,seen}=currentSections.get(key);
-        for(const {unit:quotaUnit,label,seats,shared} of placement.entries){
-          const quotaKey=JSON.stringify([t,quotaUnit||placement.name]);
-          if(seen.has(quotaKey))continue;
-          seen.add(quotaKey);
-          const detail=el('span',' · 2027 '+t+' ','currentSeats');
-          detail.style.display='inline-block';
-          if(shared)detail.append('공동 모집 ');
-          else if(quotaUnit&&unit!==quotaUnit)detail.append(quotaUnit+' ');
-          if(seats==null)detail.append(label);
-          else detail.append(el('strong',seats+'명'));
-          quotas.append(detail);
-        }
-        if(placement.entries.length&&placement.entries.every(item=>item.seats==null))line.dataset.notOffered='1';
-        group.append(line);
-        line.setAttribute('aria-label',[placement.name,t,verdictBadge.textContent,estimateLabel,formerName].filter(Boolean).join(' · '));
-        continue;
-      }
-      const targetSections=row[12]?.length?reviewSections:sections;
-      if(grouped){
-        const unitKey=JSON.stringify([campus,name]);
-        if(!targetSections.has(unitKey)){
-          const group=el('section',null,compact?'unitGroup compactUnit':'unitGroup');
-          group.append(el('h3',name));
-          if(school.majors?.[name])group.append(el('small',school.majors[name].join(' · ')));
-          if(compact)group.append(el('small',[fieldLabel,c,school.catalogYear+' 공동 모집'].filter(Boolean).join(' · ')));
-          targetSections.set(unitKey,group);
-          if(targetSections===sections)visibleLines.push(group);
-        }
-        targetSections.get(unitKey).append(line);
-        line.setAttribute('aria-label',[name,t,verdictBadge.textContent,estimateLabel].filter(Boolean).join(' · '));
-      }
-      if(row[12]?.length)reviewLines.push(line);
-      else if(!grouped)visibleLines.push(line);
+      return out;
     }
-    $('rows').replaceChildren(...visibleLines);
-    if(reviewLines.length){
-      const review=el('details'), summary=el('summary','현재 명칭 확인 중인 과거 자료 ('+reviewLines.length+'건)');
-      review.open=!!q;
-      review.append(summary,...(grouped?reviewSections.values():reviewLines));
-      $('rows').append(review);
-    }
-    sortChallengeDepartments($('rows'));
-    if(!rows.length)$('rows').textContent='표시할 학과가 없습니다.';
-    if(compare){
-      const linkText=el('span',$('quotaSchool').textContent);
-      $('quotaSchool').replaceChildren(linkText);
-      showQuotaNumbers(quotaLines,linkText,track,isKau);
-    }
-    if(seatSchool&&quotaLines.length)showCurrentSeats(quotaLines,seatSchool);
-    $('rows').scrollTop=0;
-  }
-  async function showCurrentSeats(lines,school){
-    try{
-      const lookup=await loadCounselingSeats(school);
-      const shownGroups=new Set();
-      let changed=false;
-      for(const {name,track,campus,meta} of lines){
-        if(!meta.isConnected)continue;
-        const seats=lookup(name,track,campus);
-        if(!seats)continue;
-        if(seats.every(item=>item.label.includes('미선발')||item.label.includes('재직자만'))){
-          const line=meta.closest('.dept');
-          line.dataset.notOffered='1';
-          if(line.querySelector('.deptGap'))changed=true;
-        }
-        const detail=el('span',null,'currentSeats');
-        const guideCampus=school==='konkuk'?'서울':seats[0].campus;
-        detail.append(' · 2027 '+(guideCampus&&!campus.includes(guideCampus)?guideCampus+' ':''));
-        seats.forEach(({label,seats,group},i)=>{
-          const key=group&&track+'|'+(guideCampus||'')+'|'+group;
-          const count=key&&shownGroups.has(key)?null:seats;
-          if(key)shownGroups.add(key);
-          if(i)detail.append(' / ');
-          if(label)detail.append(label+(count==null?'':' '));
-          if(count!=null)detail.append(el('strong',count+'명'));
-        });
-        meta.append(detail);
-      }
-      if(changed)sortChallengeDepartments($('rows'));
-    }catch{ /* The school link still opens the published recruitment guide. */ }
-  }
-  async function showQuotaNumbers(lines,linkText,selectedTrack,isKau){
-    try{
-      const {gachonTrend,kauQuotas,change,currentName,seatText}=await import('./quotas/trend.js');
-      const guide=isKau?await kauQuotas():null;
-      const {names,before,after}=guide?{before:{totals:guide.previousTotals},after:guide}:await gachonTrend();
-      if(!linkText.isConnected)return;
-      const tracks=selectedTrack==='전체'?['일반','학사']:[selectedTrack];
-      linkText.replaceChildren('학교 모집인원 (2026 → 2027) · ');
-      tracks.forEach((t,n)=>{
-        const i=after.headers.indexOf(t);
-        if(n)linkText.append(' · ');
-        linkText.append(t+' '+before.totals[i]+' → ',el('strong',after.totals[i]+'명'));
-      });
-      linkText.append(' ↗');
-      if(isKau){
-        for(const {name,track,meta,compact} of lines){
-          const group=Object.entries(guide.majors).find(([,majors])=>majors.includes(name))?.[0];
-          const unit=guide.rows.find(row=>row[0]===(group||name));
-          const col=guide.headers.indexOf(track.replace(/편입(?:학)?$/,''));
-          if(unit && col>=0 && unit[col+1]!=null){
-            if(!compact)meta.append(' · 2027 '+unit[0]+(guide.majors[unit[0]]?' 공동 모집 ':' '));
-            meta.append(el('strong',unit[col+1]+'명'));
-          }
-        }
-        return;
-      }
-      for(const {name,track,meta} of lines){
-        const label=track.replace(/\s/g,'').replace(/편입(?:학)?$/,'');
-        const index=after.headers.indexOf(label);
-        if(index===-1)continue;
-        const canonical=currentName(name.trim()),pair=names.get(canonical);
-        if(!pair){meta.append(' · 모집요강 학과명 대조 필요');continue;}
-        const col=index+1,a=pair.before?.[col],b=pair.after?.[col];
-        const prev=a!=null?a+'명':seatText(pair,'before',col);
-        const next=b!=null?b+'명':seatText(pair,'after',col);
-        const delta=pair.reorganized?'—':change(a,b);
-        meta.append(' · 모집 2026 '+(pair.oldName?pair.oldName+' ':'')+prev+' → 2027 '+(pair.oldName?canonical+' ':''),
-          b!=null?el('strong',next):next,delta==='—'?'':' ('+delta+(a===b?'':'명')+')');
-      }
-    }catch{ /* The school link still opens the original quotas. */ }
+    const elements=build(active);
+    if(!active.length&&school)elements.push(el('p',rows.length?'현재 판정에 사용할 학과가 없습니다. 아래 확인 자료에서 근거를 살펴보세요.':'검색 조건에 맞는 학과가 없습니다.','emptyAssessment'));
+    if(review.length){const group=el('details',null,'reviewGroup');group.open=!!q||!active.length;group.append(el('summary','확인 필요 '+review.length+'개'),el('p','연결 근거 또는 모집·성적 정보를 확인한 뒤 현재 판정에 반영합니다.'),...build(review));elements.push(group);}
+    if(closed.length){const group=el('details',null,'closedGroup');group.open=!!q;group.append(el('summary','2027 미선발 · 과거 자료 '+closed.length+'개'),...build(closed));elements.push(group);}
+    $('rows').replaceChildren(...elements);sortChallengeDepartments($('rows'));$('rows').scrollTop=0;
   }
   function renderSchools(){
     const field=$('field').value, track=$('track').value;
@@ -821,7 +687,7 @@
     if(!visible.some(([i])=>i===selected))selected=visible[0]?.[0]??null;
     $('count').textContent=visible.length+'개교';
     $('bands').replaceChildren(...bands.map(b=>{
-      const btn=el('button',b);btn.setAttribute('aria-pressed',String(b===band));
+      const btn=el('button',b==='판정 자료 없음'?'확인 필요':b);btn.setAttribute('aria-pressed',String(b===band));
       btn.onclick=()=>{band=b;$('department').value='';renderSchools();};return btn;
     }));
     $('schoolBand').replaceChildren();
@@ -829,10 +695,10 @@
     $('gapNote').hidden=!visible.some(([,b])=>b==='도전');
     $('schools').replaceChildren(...visible.map(entry=>{
       const [i,b,distance]=entry;
-      const school=report.schools[i], grades=school.rows.filter(r=>r[4]!=='판정 자료 없음' &&
+      const school=report.schools[i], grades=school.rows.filter(r=>r.admission.eligible &&
         matchesField(field,school.school,r) && matchesTrack(track,r));
       const estimated=grades.length>0 && grades.every(r=>r[6]);
-      const schoolBadge=badge(b);
+      const schoolBadge=badge(b==='판정 자료 없음'?'확인 필요':b);
       if(estimated)schoolBadge.append(' (예상)');
       const btn=el('button'), name=el('span',school.school,'schoolName');
       btn.append(name);

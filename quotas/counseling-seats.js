@@ -1,3 +1,4 @@
+import {normalizeCampus} from '../admission-identity.js?v=20261201-integrity-1';
 const normalizeUnit=name=>name.normalize('NFKC').replace(/[\s·ㆍ・-]/gu,'').toLowerCase();
 
 // Sookmyung's advanced-department assignment notice, article 216487.
@@ -131,7 +132,7 @@ function kyonggiSeatLookup(guide){
   function lookup(name,track,campus){
     const result=describe(name,track,campus);
     if(result===null||result?.entries.length===0)return null;
-    return result?result.entries.map(({label,seats,campus})=>seats==null?{label,campus}:{label,seats,campus}):[{label:'모집단위 확인 필요'}];
+    return result?result.entries.map(entry=>({...entry,unit:entry.unit||result.name,match:'verified',status:entry.seats==null||entry.seats===0?'not_offered':'offered'})):[{label:'모집단위 확인 필요'}];
   }
   lookup.describe=describe;
   return lookup;
@@ -163,7 +164,7 @@ function kookminSeatLookup(guide){
   for(const row of guide.rows){
     const unit=row[0].replace(/\(\d년제\)$/u,'');
     const major=unit.replace(/^\S+학부(?:\(야\))?\s+/u,'');
-    for(const key of [row[0],unit,major])units.set(normalizeUnit(key),row);
+    for(const key of [row[0],unit,major]){const n=normalizeUnit(key);if(units.has(n)&&units.get(n)!==row)units.set(n,null);else if(!units.has(n))units.set(n,row);}
   }
   const general=guide.headers.indexOf('일반')+1,bachelor=guide.headers.indexOf('학사')+1;
   return (name,track)=>{
@@ -173,13 +174,14 @@ function kookminSeatLookup(guide){
     const historical=name.replace(/\(\d년제\)$/u,'');
     const key=normalizeUnit(historical.slice(historical.lastIndexOf('/')+1));
     const alias=kookminNames.get(key);
-    const rows=(alias||[key]).map(unit=>units.get(unit)).filter(Boolean);
+    const exact=units.get(normalizeUnit(historical.replaceAll('/',' ')));
+    const rows=exact?[exact]:(alias||[key]).map(unit=>units.get(unit)).filter(Boolean);
     if(!rows.length)return [{label:'모집단위 확인 필요'}];
     return rows.map(row=>{
       const changedParent=historical.includes('/')&&normalizeUnit(historical.replaceAll('/',' '))!==normalizeUnit(row[0].replace(/\(\d년제\)$/u,''));
       const display=alias||changedParent?row[0]+' ':'';
       const seats=row[column];
-      return {label:seats==null?display+'미선발':display.trim(),seats};
+      return {unit:row[0],campus:'서울',label:seats==null?display+'미선발':display.trim(),seats,match:alias?'verified':'exact',status:seats==null||seats===0?'not_offered':'offered'};
     });
   };
 }
@@ -219,7 +221,7 @@ function ewhaSeatLookup(guide){
     if(!row)return [{label:'모집단위 확인 필요'}];
     const unit=normalizeUnit(row[0])===reported?'':row[0]+' ';
     const seats=row[column];
-    return [{label:(unit+(seats==null?'미선발':label==='학사'?'학사 최대':'')).trim(),seats}];
+    return [{unit:row[0],campus:'서울',label:(unit+(seats==null?'미선발':label==='학사'?'학사 최대':'')).trim(),seats,match:alias?'verified':'exact',status:seats==null||seats===0?'not_offered':'offered'}];
   };
 }
 
@@ -232,7 +234,7 @@ function currentGuideSeatLookup(guide,school){
     if(!index.get(key).includes(entry))index.get(key).push(entry);
   }
   guide.rows.forEach(([name,campus],i)=>{
-    const entry={name,campus:school==='hongik'?campus:undefined,tracks:guide.counseling[i]};
+    const entry={name,campus:school==='cuk'||school==='hongik'?campus:school==='dku'?'죽전':['uos','kw'].includes(school)?'서울':undefined,tracks:guide.counseling[i]};
     add(full,name,entry);
     // 자율전공은 같은 학과의 별도 전형이므로 이름 전체로만 찾는다.
     if(name.includes('캠퍼스자율전공'))return;
@@ -255,7 +257,7 @@ function currentGuideSeatLookup(guide,school){
     const column=['일반','학사'].indexOf(type);
     if(column<0)return null;
     const key=unitKey(name), leaf=unitKey(name.split('/').at(-1).trim());
-    const campusEligible=entry=>!entry.campus||!/(서울|세종)/u.test(campus||'')||campus.includes(entry.campus);
+    const campusEligible=entry=>!entry.campus||!campus||normalizeCampus(campus)===normalizeCampus(entry.campus);
     const alias=guide.aliases?.[name];
     const matches=(alias&&full.get(unitKey(alias)))||full.get(key)||full.get(leaf)||abbreviated.get(key)||abbreviated.get(leaf)||[];
     const eligible=matches.filter(campusEligible);
@@ -263,7 +265,7 @@ function currentGuideSeatLookup(guide,school){
     const row=eligible[0], seat=row.tracks[column];
     const official=unitKey(row.name)===key?'':row.name;
     const label=[official,seat?.label??(seat?'':'미선발')].filter(Boolean).join(' ');
-    return [{...seat,label,campus:row.campus}];
+    return [{...seat,label,campus:row.campus,unit:row.name,match:alias?'verified':full.get(key)||full.get(leaf)?'exact':'short',status:!seat||seat.seats===0?'not_offered':'offered'}];
   };
 }
 
@@ -288,11 +290,11 @@ export function seatLookup(guide,school){
     if(rows.some(row=>!row))return [{label:'모집단위 확인 필요'}];
     return rows.map(row=>{
       if(!sookmyung&&row[0]==='산업경영융합학부'&&label==='일반')
-        return {label:'특성화고졸 재직자만',seats:row[employee]};
+        return {unit:row[0],campus:'서울',label:'특성화고졸 재직자만',seats:row[employee],status:'restricted',match:'exact'};
       const currentName=row[0]==='인공지능컴퓨터공학부 컴퓨터공학과'?'컴퓨터공학과':row[0];
       const unitLabel=alternatives?currentName+' ':'';
       const noSeats=sookmyung&&label==='일반'?'정원 내 미선발':'미선발';
-      return {unit:row[0],field:row[1],label:row[col]==null?unitLabel+noSeats:unitLabel.trimEnd(),seats:row[col]};
+      return {unit:row[0],campus:'서울',field:row[1],label:row[col]==null?unitLabel+noSeats:unitLabel.trimEnd(),seats:row[col],match:alternatives?'verified':'exact',status:row[col]==null||row[col]===0?'not_offered':'offered'};
     });
   };
 }

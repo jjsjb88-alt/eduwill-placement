@@ -1,29 +1,32 @@
+import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} from './application-policy.js?v=20261201-integrity-1';
 'use strict';
 (() => {
   const $=id=>document.getElementById(id), dialog=$('applicationDialog'), retry=$('recordRetry');
   let student, epoch=0, store, user, stop, ready=false, busy=false, records=new Set(), target, desired, notice='';
   const key=r=>[r.school,r.campus,r.department,r.field,r.track].join('|');
-  let currentUnits=new Map(), waitingRegistration=false;
+  let policy=new Map(), waitingRegistration=false;
+  const confirmed=row=>confirmedKeys(row,records,policy).length>0;
+  const blocked=row=>!canConfirm(row,policy);
   let panelRow, panelLine, panelMessage='';
   function refresh(){
     for(const line of $('rows').querySelectorAll('.dept')){
       const mark=line.querySelector('.confirmed');
-      if(mark)mark.hidden=!ready || !records.has(line.dataset.choice);
+      if(mark)mark.hidden=!ready || !confirmed(policy.get(line.dataset.choice)?.record);
     }
     $('recordAccount').textContent=ready?'연결된 상담 계정':waitingRegistration?'상담자 등록 확인':'지원 기록 연결';
     $('recordStatus').textContent=notice;
     if(panelRow){
-      const confirmed=ready && records.has(key(panelRow));
-      $('panelSave').textContent=confirmed?'확정 취소':'지원 확정';
-      const unavailable=panelLine?.dataset.notOffered==='1'&&!confirmed;
-      $('panelSave').disabled=busy||unavailable;
-      $('panelStatus').textContent=panelMessage || (confirmed?'지원 확정됨':unavailable?'2027학년도 해당 전형 미선발 · 과거 성적 참고용':'');
+      const isConfirmed=ready && confirmed(panelRow);
+      $('panelSave').textContent=isConfirmed?'확정 취소':'지원 확정';
+      const unavailable=blocked(panelRow)&&!isConfirmed;
+      $('panelSave').disabled=!student||busy||unavailable;
+      $('panelStatus').textContent=panelMessage || (isConfirmed?'지원 확정됨':unavailable?'모집 여부와 연결 근거를 확인한 뒤 확정할 수 있습니다.':'');
     }
     const previous=$('previousChoices');
     previous.replaceChildren();
     if(ready)for(const id of records){
       const [school,campus,department,field,track]=id.split('|');
-      if(!currentUnits.has(school)||currentUnits.get(school).has(id))continue;
+      if([...policy.values()].some(entry=>entry.aliases.has(id)))continue;
       const button=document.createElement('button');button.type='button';button.className='quiet';
       button.textContent=[school,campus,department,field,track].filter(Boolean).join(' · ');
       button.onclick=()=>showAccount({school,campus,department,field,track,verdict:'이전 지원 기록'});
@@ -39,7 +42,7 @@
     $('recordLogout').hidden=!user;
     $('recordGoogle').disabled=$('recordLogout').disabled=busy;
     $('recordSave').hidden=!target || !ready || (desired && target.verdict==='이전 지원 기록');
-    $('recordSave').disabled=busy;
+    $('recordSave').disabled=busy||!!(desired&&blocked(target));
     $('recordSave').textContent=desired?'지원 확정':'확정 취소';
     $('recordClose').disabled=busy && ready;
   }
@@ -72,12 +75,12 @@
       if(token!==epoch)return;
       if(!allowed){busy=false;waitingRegistration=true;notice='상담자 등록이 필요합니다.';refresh();return;}
       sessionStorage.setItem('placement-record-session','1');
-      stop=store.subscribe(student,confirmed=>{
+      stop=store.subscribe(student,nextRecords=>{
         if(token!==epoch)return;
         const wasReady=ready;
-        if(panelRow && records.has(key(panelRow))!==confirmed.has(key(panelRow)))panelMessage='';
-        records=confirmed;ready=true;
-        if(!wasReady){busy=false;notice='';if(target)desired=!records.has(key(target));}
+        if(panelRow && confirmedKeys(panelRow,records,policy).length!==confirmedKeys(panelRow,nextRecords,policy).length)panelMessage='';
+        records=nextRecords;ready=true;
+        if(!wasReady){busy=false;notice='';if(target)desired=!confirmed(target);}
         refresh();
       },err=>{
         if(token===epoch){ready=false;busy=false;records.clear();notice=message(err);refresh();}
@@ -103,15 +106,19 @@
     grade.dataset.band=row.verdict;
     const chart=$('recordComparison');chart.replaceChildren();
     $('recordJustification').hidden=!reason;
-    $('recordReason').textContent=estimated||row?.verdict==='판정 자료 없음'?reason:
+    $('recordReason').textContent=!['안정','적정','도전'].includes(row.verdict)?(reason?'과거 기록 · '+reason:''):estimated||row?.verdict==='판정 자료 없음'?reason:
       reason?'판정 근거 · '+reason+' 비교 구간은 같은 학교·학과·전형의 과거 합격 자료를 바탕으로 정합니다. 구간 아래는 도전, 구간 안은 적정, 상한을 넘으면 안정입니다.':'';
     const quota=$('recordQuotaBasis');
     if(quota){quota.replaceChildren();quota.hidden=!showQuota;if(showQuota)showQuota(quota,chart);}
     $('recordJustification').open=!!reason && (!chart.childElementCount||row.verdict==='판정 자료 없음');
     refresh();
+    if(window.matchMedia('(max-width:959px)').matches){
+      $('recordTitle').focus({preventScroll:true});
+      $('departmentPanel').scrollIntoView({block:'start'});
+    }
   }
   function showAccount(row){
-    target=row;desired=row?!records.has(key(row)):null;
+    target=row;desired=row?!confirmed(row):null;
     $('accountTitle').textContent=row?.verdict==='이전 지원 기록'?'이전 지원 기록':'상담 계정';
     $('accountTarget').textContent=row?[$('student').textContent,row.school,row.department,row.track].filter(Boolean).join(' · '):'';
     dialog.showModal();refresh();
@@ -125,17 +132,23 @@
     catch(err){if(token===epoch)notice=message(err);}
     finally{if(token===epoch){busy=false;refresh();}}
   };
-  async function save(row,confirmed){
+  async function save(row,wanted){
     if(!row||!ready||busy)return;
-    const token=epoch, beforeWrite=records;
+    let changes;
+    try{changes=planApplicationChange(row,wanted,records,policy);}
+    catch(err){panelMessage=notice=err.message;refresh();return;}
+    if(!changes.length)return;
+    const token=epoch,studentAtStart=student;
     busy=true;notice='저장 중입니다.';refresh();
     try{
-      await store.save(student,row,confirmed);
-      if(token!==epoch)return;
-      if(records===beforeWrite){
-        if(confirmed)records.add(key(row));else records.delete(key(row));
+      for(const change of changes){
+        if(token!==epoch)return;
+        if(change.confirmed&&!canConfirm(row,policy))throw Error('모집 상태가 바뀌었습니다. 학과를 다시 확인해 주세요.');
+        await store.save(studentAtStart,change.row,change.confirmed);
+        if(token!==epoch)return;
+        if(change.confirmed)records.add(key(change.row));else records.delete(key(change.row));
       }
-      const result=confirmed?'지원을 확정했습니다.':'지원 확정을 취소했습니다.';
+      const result=wanted?'지원을 확정했습니다.':'지원 확정을 취소했습니다.';
       notice=[row.school,row.department,row.track].filter(Boolean).join(' · ')+' — '+result;
       if(panelRow && key(panelRow)===key(row))panelMessage=result;
       if(dialog.open && target===row)dialog.close();
@@ -144,8 +157,9 @@
   }
   function toggle(row){
     if(!row)return;
+    if(blocked(row)&&!confirmed(row)){panelMessage='모집 여부와 연결 근거를 확인한 뒤 확정할 수 있습니다.';refresh();return;}
     if(!ready){showAccount(row);return;}
-    void save(row,!records.has(key(row)));
+    void save(row,!confirmed(row));
   }
   $('panelSave').onclick=()=>toggle(panelRow);
   $('panelClose').onclick=()=>{
@@ -160,22 +174,17 @@
   window.applicationRecords={
     clearPreview,
     select(id,schools=[]){
-      currentUnits=new Map(schools.map(s=>[s.school,new Set(s.rows.map(r=>[s.school,r[9]?.recordCampus??r[2],r[0],r[1],r[3]].join('|')))]));
+      policy=createApplicationPolicy(schools);
       clearPreview();$('previousApplications').open=false;
       detached();student=id;target=null;if(dialog.open)dialog.close();refresh();
       if(id && sessionStorage.getItem('placement-record-session'))void attach();
     },
     bind(line,row,box,reason,estimated=false,showQuota,displayCampus=row.campus){
-      if(!student)return;
       line.dataset.choice=key(row);line.tabIndex=0;line.setAttribute('role','button');
-      line.title='클릭하면 판정 근거 보기 · 더블클릭하면 지원 확정 또는 취소';
+      line.title='선택하면 모집 여부와 판정 근거를 확인할 수 있습니다.';
       line.setAttribute('aria-controls','departmentPanel');
-      const open=()=>preview(line,row,reason,estimated,showQuota,displayCampus);
+      const open=e=>{if(!e||e.detail<2)preview(line,row,reason,estimated,showQuota,displayCampus);};
       line.onclick=open;
-      line.ondblclick=()=>{
-        if(line.dataset.notOffered==='1'&&!records.has(key(row))){open();refresh();return;}
-        toggle(row);
-      };
       line.onkeydown=e=>{
         if(e.key==='Enter'||e.key===' '){
           e.preventDefault();if(e.repeat)return;
@@ -183,7 +192,7 @@
         }
       };
       const mark=document.createElement('small');mark.className='confirmed';mark.textContent='지원 확정 ✓';
-      mark.hidden=!ready||!records.has(key(row));box.append(mark);
+      mark.hidden=!ready||!confirmed(row);box.append(mark);
     }
   };
 })();
