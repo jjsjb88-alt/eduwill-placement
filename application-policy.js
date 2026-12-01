@@ -27,8 +27,9 @@ export function planApplicationChange(row,confirmed,records,policy){
   if(!row)return [];
   const existing=confirmedKeys(row,records,policy);
   if(confirmed){
-    if(!canConfirm(row,policy))throw Error('현재 모집·연결 근거를 확인한 뒤 지원을 확정할 수 있습니다.');
+    // Already confirmed (possibly under a legacy key): nothing to write, never a duplicate.
     if(existing.length)return [];
+    if(!canConfirm(row,policy))throw Error('현재 모집·연결 근거를 확인한 뒤 지원을 확정할 수 있습니다.');
     const clean=recordFromKey(legacyRecordKey(row));
     if(!clean)throw Error('지원 기록 식별자를 확인해야 합니다.');
     return [{row:{...clean,verdict:row.verdict},confirmed:true}];

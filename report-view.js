@@ -436,7 +436,7 @@
   }
   async function choose(match,token,{refresh=false}={}){
     const [original,model,catalogModule,historyModule,examFit,pastScores]=await Promise.all([
-      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261201-integrity-1'),
+      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261201-integrity-2'),
       import('./admission-catalog.js?v=20261201-integrity-1'),import('./history-evidence.js?v=20261201-integrity-1'),
       access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores')
     ]);
@@ -463,11 +463,12 @@
     $('report').hidden=false;renderSchools();
   }
   function renderIntegrity(data){
-    const {ready,review,closed,duplicates,guideErrors}=data.integrity;
+    const {ready,provisional=0,review,closed,duplicates,guideErrors}=data.integrity;
     $('integrityCounts').replaceChildren(...[
-      ['현재 판정',ready,'ready'],['확인 필요',review,'review'],['미선발',closed,'closed']
-    ].map(([label,n,kind])=>{const chip=el('span',null,'integrityCount '+kind);chip.append(el('b',String(n)),el('span',label));return chip;}));
-    $('integrityNote').textContent='2027 모집 여부와 연결 근거를 확인한 학과만 학교 판정에 반영합니다.'+
+      ['모집 확인',ready,'ready'],['모집표 미연결',provisional,'provisional'],['확인 필요',review,'review'],['미선발',closed,'closed']
+    ].filter(([,n,kind])=>n||kind!=='provisional').map(([label,n,kind])=>{const chip=el('span',null,'integrityCount '+kind);chip.append(el('b',String(n)),el('span',label));return chip;}));
+    $('integrityNote').textContent='미선발·확인 필요 학과는 학교 판정에서 제외합니다.'+
+      (provisional?' 2027 모집표가 아직 연결되지 않은 대학은 과거 합격 구간 기준 참고 판정이며, 모집 여부는 모집요강으로 확인해 주세요.':'')+
       (duplicates?' 같은 모집단위 '+duplicates+'건을 중복 없이 정리했습니다.':'');
     const warnings=[...(guideErrors.length?['일부 대학 모집표를 불러오지 못해 해당 판정을 보류했습니다.']:[]),
       ...(data.supplementWarnings.length?[data.supplementWarnings.join('·')+'을 불러오지 못했습니다.']:[])];
@@ -592,13 +593,15 @@
   }
   function admissionText(state){
     if(['not_offered','restricted'].includes(state.status))return '2027 '+(state.status==='restricted'?'해당 전형 지원 불가':'미선발');
-    if(state.status!=='offered')return state.issues.find(i=>['guide-load','unverified-guide'].includes(i.code))?.text||'올해 모집 확인 필요';
+    if(state.provisional&&state.eligible)return '2027 모집표 미연결';
+    if(state.status!=='offered')return state.issues.find(i=>['guide-load','unverified-guide','unknown-admission'].includes(i.code))?.text||'올해 모집 확인 필요';
     return state.entries.map(e=>[e.label,Number.isFinite(e.seats)?e.seats+'명':''].filter(Boolean).join(' ')).join(' / ')||'2027 모집 확인';
   }
   function renderAssessment(root,school,row){
-    const state=row.admission,section=el('section',null,'assessmentSummary '+(state.eligible?'ready':row[14]?'closed':'review'));
-    section.append(el('p',state.eligible?'모집·성적 대조 완료':state.label,'assessmentStatus'),
+    const state=row.admission,section=el('section',null,'assessmentSummary '+(state.eligible?(state.provisional?'provisional':'ready'):row[14]?'closed':'review'));
+    section.append(el('p',state.eligible?(state.provisional?'참고 판정 · 2027 모집 확인 전':'모집·성적 대조 완료'):state.label,'assessmentStatus'),
       el('p',row[14]?'현재 전형에서 선발하지 않습니다. 학교 판정에서 제외하고 과거 자료로 보관합니다.':
+        state.eligible&&state.provisional?'이 대학의 2027 모집표는 아직 상담 화면에 연결되지 않았습니다. 과거 합격 구간과 비교한 판정이며, 모집 여부와 인원은 모집요강에서 확인해 주세요.':
         state.eligible?(row[6]?'연결된 과거 자료로 추정한 비교 구간입니다. 아래 원기록과 추정 근거를 확인해 주세요.':'같은 모집단위의 과거 합격자 구간과 비교한 결과입니다.'):state.issues.map(i=>i.text).join(' '),'assessmentNote'));
     const facts=el('dl',null,'evidenceFacts');
     for(const [term,value] of [['현재 캠퍼스',state.currentCampus||'미기재'],['과거 캠퍼스',state.evidenceCampuses.join(' · ')||'원장 미기재'],
@@ -639,7 +642,8 @@
     $('quotaSchool').textContent='2027 모집인원·전형일정 ↗';
     $('fieldBasis').hidden=!school;$('fieldBasis').textContent='학과별 모집 여부와 연결 근거를 확인한 결과입니다. 계열은 원자료와 상담용 분류를 따릅니다.';
     const active=rows.filter(r=>r.admission.eligible),review=rows.filter(r=>!r.admission.eligible&&!r[14]),closed=rows.filter(r=>r[14]);
-    $('schoolIntegrity').textContent=school?'현재 판정 '+active.length+' · 확인 필요 '+review.length+' · 미선발 '+closed.length:'';
+    const provisional=active.filter(r=>r.admission.provisional).length;
+    $('schoolIntegrity').textContent=school?(provisional===active.length&&active.length?'2027 모집표 미연결 · 참고 판정 '+active.length:'판정 '+active.length+(provisional?' (모집표 미연결 '+provisional+')':''))+' · 확인 필요 '+review.length+' · 미선발 '+closed.length:'';
     $('schoolIntegrity').hidden=!school;
     const reasons=new Map((school?.rows||[]).map((row,i)=>[row,school.reasons?.[i]]));
     function build(list){
@@ -704,6 +708,7 @@
       btn.append(name);
       if(fits(entry))btn.append(el('small','기출 궁합 좋음','schoolFit'));
       if(b==='도전')btn.append(el('small',gapText(distance),'schoolGap'));
+      if(grades.length&&grades.every(r=>r.admission.provisional))btn.append(el('small','모집 확인 전','schoolProvisional'));
       btn.append(schoolBadge);
       btn.setAttribute('aria-current',String(i===selected));
       if(i===selected)$('schoolBand').append(schoolBadge.cloneNode(true));

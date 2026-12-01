@@ -1,4 +1,4 @@
-import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} from './application-policy.js?v=20261201-integrity-1';
+import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} from './application-policy.js?v=20261201-integrity-2';
 'use strict';
 (() => {
   const $=id=>document.getElementById(id), dialog=$('applicationDialog'), retry=$('recordRetry');
@@ -20,7 +20,9 @@ import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} 
       $('panelSave').textContent=isConfirmed?'확정 취소':'지원 확정';
       const unavailable=blocked(panelRow)&&!isConfirmed;
       $('panelSave').disabled=!student||busy||unavailable;
-      $('panelStatus').textContent=panelMessage || (isConfirmed?'지원 확정됨':unavailable?'모집 여부와 연결 근거를 확인한 뒤 확정할 수 있습니다.':'');
+      const provisional=policy.get(key(panelRow))?.state?.provisional;
+      $('panelStatus').textContent=panelMessage || (isConfirmed?'지원 확정됨':unavailable?'모집 여부와 연결 근거를 확인한 뒤 확정할 수 있습니다.':
+        provisional?'2027 모집표 미연결 · 모집요강에서 모집 여부를 확인한 뒤 확정해 주세요.':'');
     }
     const previous=$('previousChoices');
     previous.replaceChildren();
@@ -103,6 +105,8 @@ import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} 
     $('recordMeta').textContent=[$('student').textContent,displayCampus,row.field,estimated].filter(Boolean).join(' · ');
     const grade=$('recordGrade');
     grade.querySelector('b').textContent=row.verdict==='판정 자료 없음'?'판정 미산출':row.verdict;
+    const gradeLabel=grade.querySelector('small');
+    if(gradeLabel)gradeLabel.textContent=policy.get(key(row))?.state?.provisional?'참고 판정':'현재 판정';
     grade.dataset.band=row.verdict;
     const chart=$('recordComparison');chart.replaceChildren();
     $('recordJustification').hidden=!reason;

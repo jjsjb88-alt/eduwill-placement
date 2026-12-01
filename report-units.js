@@ -3,7 +3,7 @@ import {ADMISSION_YEAR,MODEL_VERSION,normalizeTrack,normalizeUnit,normalizeCampu
 
 const order=['도전','적정','안정'];
 const multipleCampusSchools=new Set([...Object.keys(campuses),'가천대학교','가톨릭대학교']);
-const indices=new Map(),campusIndices=new Map(),pendingIndices=new Map();
+const indices=new Map(),campusIndices=new Map(),pendingIndices=new Map(),releasedIndices=new Map();
 for(const [school,tracks] of Object.entries(directory)){
   const index=new Map();
   for(const [track,units] of Object.entries(tracks))for(const unit of units){
@@ -14,6 +14,12 @@ for(const [school,tracks] of Object.entries(directory)){
     }
   }
   indices.set(school,index);
+  // Exact track|name lookup of the previous release; only used to find its saved record keys.
+  const released=new Map();
+  for(const [track,units] of Object.entries(tracks))for(const unit of units)for(const source of unit.sources){
+    const key=track+'|'+source;if(!released.has(key))released.set(key,[]);released.get(key).push(unit);
+  }
+  releasedIndices.set(school,released);
 }
 for(const [school,keys] of Object.entries(campuses)){
   const normalized=new Map();
@@ -34,8 +40,20 @@ const closed=new Map([
 ]);
 export const countsForSchool=row=>row.admission?row.admission.eligible:
   !row[12]?.length&&!row[14]&&campusList(row[11]).length<2&&!(row[9]?.year===2027&&!(Number(row[9].seats)>0))&&order.includes(row[4]);
+// One historical source split into several current units is a single data point.
+export function schoolRows(rows){
+  const seen=new Set();
+  return rows.filter(row=>{
+    if(!countsForSchool(row))return false;
+    const source=row.admission?.primarySource;
+    if(!source)return true;
+    const key=source+'|'+row[4]+'|'+JSON.stringify(row[8]);
+    if(seen.has(key))return false;
+    seen.add(key);return true;
+  });
+}
 export function schoolCutoffDistance(rows){
-  const margins=rows.filter(countsForSchool).map(row=>row[8]?.length&&row[8].every(p=>Number.isFinite(p.value)&&Number.isFinite(p.low))?Math.min(...row[8].map(p=>p.value-p.low)):null).filter(n=>n!==null);
+  const margins=schoolRows(rows).map(row=>row[8]?.length&&row[8].every(p=>Number.isFinite(p.value)&&Number.isFinite(p.low))?Math.min(...row[8].map(p=>p.value-p.low)):null).filter(n=>n!==null);
   if(!margins.length)return null;
   margins.sort((a,b)=>a-b);
   return Math.max(0,-Number(margins[Math.floor((margins.length-1)/2)].toFixed(10)));
@@ -76,6 +94,14 @@ function fallbackAdmission(school,row,unit){
   if(unit?.year===ADMISSION_YEAR)return {status:unit.seats>0?'offered':'not_offered',entries:[{unit:unit.name,seats:unit.seats,status:unit.seats>0?'offered':'not_offered',label:unit.seats>0?'':'미선발',campus:unit.campus}]};
   return {status:'unverified',entries:[],label:'올해 모집 확인 전'};
 }
+// Keys the previous release wrote for this source row. They stay readable so a
+// confirmed choice is recognised (and cancellable) after the display name changes.
+function releasedRecordKeys(school,row){
+  const [name,field,campus,track]=row,targets=releasedIndices.get(school)?.get(track+'|'+name)?.filter(u=>!campus||u.campus===campus);
+  if(!targets?.length)return [];
+  return targets.map(unit=>({department:unit.name,key:legacyRecordKey({school,campus:unit.sources.includes(unit.name)?campus||'':unit.campus||campus||'',
+    department:unit.name,field:unit.field||field,track})}));
+}
 function sourceFor(school,row,reason){
   return {school,campus:row[2]||'',track:row[3],department:row[0],field:row[1],band:row[4],reason:reason||'',
     points:Array.isArray(row[8])?row[8].filter(p=>p&&typeof p.subject==='string'):[],quotaBasis:row[7],recordKey:legacyRecordKey({school,campus:row[9]?.recordCampus??row[2]??'',department:row[0],field:row[1],track:row[3]})};
@@ -110,16 +136,21 @@ export function reconcileSchool(school,catalog,metrics){
         if(waiting&&(!catalog||!['exact','verified'].includes(entry.match)))issues.push(problem('pending-name','현재 모집단위와의 연결 근거를 확인해야 합니다.'));
         if(entry.match==='short')issues.push(problem('short-name','축약 학과명만 일치하여 명칭 연결을 확인해야 합니다.'));
         const status=entry.status||resolution.status;
-        if(!['offered','not_offered','restricted'].includes(status))issues.push(problem(status==='unavailable'?'guide-load':'unverified-guide',resolution.label||'올해 모집 여부를 확인해야 합니다.'));
+        if(!['offered','not_offered','restricted'].includes(status))issues.push(problem(status==='unavailable'?'guide-load':status==='unverified'?'unverified-guide':'unknown-admission',resolution.label||'올해 모집 여부를 확인해야 합니다.'));
         const scoreIssues=validateVerdict(row,metrics);
         const source=sourceFor(school.school,original,reason);
         const id=unitIdentity(base,currentCampus||evidence.join('·'),track,name);
         const state={id,year:ADMISSION_YEAR,version:MODEL_VERSION,status,entries:[entry],placement:resolution.placement,
           currentCampus,evidenceCampuses:evidence,match:normalizeUnit(name)!==normalizeUnit(original[0])?'alias':'direct',
-          issues:[...issues,...scoreIssues],sources:[source],recordAliases:[source.recordKey],guideSlug:resolution.slug};
-        state.eligible=status==='offered'&&!state.issues.length;
-        state.canApply=status==='offered'&&!issues.length;
-        state.label=['not_offered','restricted'].includes(status)?'미선발':state.issues.length?status==='unverified'?'모집 확인 전':'확인 필요':row[4];
+          issues:[...issues,...scoreIssues],sources:[source],guideSlug:resolution.slug,
+          recordAliases:[source.recordKey,...releasedRecordKeys(school.school,original).filter(k=>k.department===unit?.name||normalizeUnit(k.department)===normalizeUnit(name)).map(k=>k.key)]};
+        // No structured 2027 guide yet: keep the historical verdict as a provisional
+        // reference instead of hiding the school. It is never shown as confirmed intake.
+        state.provisional=status==='unverified';
+        const usable=status==='offered'||state.provisional,blocking=state.issues.filter(i=>i.code!=='unverified-guide');
+        state.eligible=usable&&!blocking.length;
+        state.canApply=usable&&!issues.some(i=>i.code!=='unverified-guide');
+        state.label=['not_offered','restricted'].includes(status)?'미선발':state.eligible?row[4]:'확인 필요';
         row.admission=state;
         const groupKey=id+(evidence.length>1?'|mixed:'+evidence.join(','):'');
         if(!groups.has(groupKey))groups.set(groupKey,[]);
@@ -135,7 +166,8 @@ export function reconcileSchool(school,catalog,metrics){
     });
     const {row,reason}=items[0],state=row.admission;
     state.sources=[...new Map(items.map(x=>x.row.admission.sources[0]).map(s=>[JSON.stringify([s.recordKey,s.band,s.points,s.reason,s.quotaBasis]),s])).values()];
-    state.recordAliases=[...new Set(state.sources.map(s=>s.recordKey))];
+    state.recordAliases=[...new Set(items.flatMap(x=>x.row.admission.recordAliases))];
+    state.primarySource=state.sources[0]?.recordKey;
     state.duplicateCount=items.length-1;
     const grades=new Set(items.map(x=>x.row[4]).filter(b=>order.includes(b)));
     if(grades.size>1){
@@ -158,11 +190,11 @@ export function matchesField(field,school,row){
   return field==='전체'||field===actual||actual==='이학·사회';
 }
 export function prepareReport(original,catalog){
-  const data=structuredClone(original);data.views={};data.integrity={ready:0,review:0,closed:0,duplicates:0,guideErrors:catalog.errors||[]};
+  const data=structuredClone(original);data.views={};data.integrity={ready:0,provisional:0,review:0,closed:0,duplicates:0,guideErrors:catalog.errors||[]};
   for(const school of data.schools){
     reconcileSchool(school,catalog,data.metrics);
     for(const row of school.rows){
-      data.integrity[row.admission.eligible?'ready':['not_offered','restricted'].includes(row.admission.status)?'closed':'review']++;
+      data.integrity[row.admission.eligible?(row.admission.provisional?'provisional':'ready'):['not_offered','restricted'].includes(row.admission.status)?'closed':'review']++;
       data.integrity.duplicates+=row.admission.duplicateCount;
     }
   }
@@ -171,7 +203,7 @@ export function prepareReport(original,catalog){
     for(const [i,school] of data.schools.entries()){
       const rows=school.rows.filter(r=>matchesField(field,school.school,r)&&matchesTrack(track,r));
       if(!rows.length)continue;
-      const grades=rows.filter(countsForSchool).map(r=>order.indexOf(r[4])).sort((a,b)=>a-b);
+      const grades=schoolRows(rows).map(r=>order.indexOf(r[4])).sort((a,b)=>a-b);
       const band=grades.length?order[grades[Math.floor((grades.length-1)/2)]]:'판정 자료 없음';
       view.push([i,band,band==='도전'?schoolCutoffDistance(rows):null]);
     }

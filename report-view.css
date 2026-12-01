@@ -137,3 +137,10 @@ main:has(#report:not([hidden])){max-width:1480px}
 @media(max-width:700px){.integritySummary{grid-template-columns:1fr;gap:14px}.integrityCounts{gap:32px}.integrityExplanation{border-left:0;border-top:1px solid #cdd8ca;padding:12px 0 0}.filters{gap:12px;flex-wrap:wrap}.filters label{display:flex;align-items:center;white-space:nowrap}.recordHeading{align-items:flex-start}#recordGrade{padding-left:12px;max-width:100px}#recordGrade b{font-size:22px}.primary,.quiet,select,#bands button,#schools button{min-height:44px}.bar,main{max-width:100%}.bar{padding-inline:16px;flex-wrap:wrap;padding-block:8px}.bar strong{font-size:.9rem}.bar span{font-size:.76rem}footer{flex-wrap:wrap;gap:8px}.evidenceFacts{gap:10px}#recordMeta{overflow-wrap:anywhere}.dept .verdict{max-width:110px}.band{white-space:normal}#rows{max-height:440px}#departmentPanel{scroll-margin:12px}}
 
 .integrityExplanation,.assessmentNote,.evidenceSources,.schoolIntegrity,.evidenceFacts,.currentSeats,.reviewGroup>summary,.closedGroup>summary{font-size:.875rem}.evidenceFacts dt,.integrityCount span{font-size:.8125rem}.dept .band{font-size:.875rem}
+
+/* 2027 guide not yet connected: provisional reference verdict, never shown as confirmed intake. */
+.integrityCount.provisional b{color:#6b6a3a}
+.assessmentSummary.provisional{background:#f3f1e6;border-color:#d9d4b8}
+.dept .provisionalNote,#schools .schoolProvisional{display:block;font-size:.75rem;color:#6b6a3a;margin-top:3px;font-weight:600}
+#schools .schoolProvisional{grid-column:1/-1}
+@media(max-width:700px){.integrityCounts{gap:20px;flex-wrap:wrap}}

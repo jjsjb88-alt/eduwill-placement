@@ -25,11 +25,13 @@ test('nine previously excluded units and their current aliases are consistently 
   ];
   for(const [s,n,t,c] of examples){const [r]=get(s,[row(n,t,c)]);assert.equal(r.admission.status,'not_offered',s+n);assert.equal(r.admission.label,'미선발');assert.equal(countsForSchool(r),false);assert.equal(r.admission.canApply,false);}
 });
-test('closed rows cannot move the school median or distance; unknown-only schools stay visible',()=>{
+test('closed rows cannot move the school median or distance; schools without a 2027 guide stay provisional',()=>{
   const data=run(school('국민대학교',[row('경영학부 경영학전공'),row('교육학과','학사'),row('유라시아학과','학사')]),school('연세대학교',[row('영어영문학과')]));
   assert.equal(data.views['전체|전체'].find(v=>v[0]===0)[1],'안정');
-  assert.equal(data.views['전체|전체'].find(v=>v[0]===1)[1],'판정 자료 없음');
-  assert.equal(data.integrity.ready,1);assert.equal(data.integrity.closed,2);assert.equal(data.integrity.review,1);
+  // Review 2026-12-01: hiding every non-guide school removed most of the counselling board.
+  const yonsei=data.schools[1].rows[0].admission;assert.equal(yonsei.status,'unverified');assert.equal(yonsei.provisional,true);
+  assert.equal(data.views['전체|전체'].find(v=>v[0]===1)[1],'안정');
+  assert.equal(data.integrity.ready,1);assert.equal(data.integrity.provisional,1);assert.equal(data.integrity.closed,2);assert.equal(data.integrity.review,0);
 });
 test('canonical and legacy finance names collapse to one complete source per track',()=>{
   const rows=['일반','학사'].flatMap(t=>['경영학부 경영학전공','재무금융회계학부/재무금융전공','파이낸스회계학부/파이낸스보험경영학전공'].map(n=>row(n,t)));
