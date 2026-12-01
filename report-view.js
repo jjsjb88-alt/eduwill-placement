@@ -14,6 +14,7 @@
   }
   let access, master, report, selected, band, serial=0;
   let reportModel, currentMatch, historicalModel;
+  let radarProfiles, analysisRow;
   const supplementIndexes=new Map();
   const el=(tag,text,cls)=>{
     const node=document.createElement(tag);
@@ -101,6 +102,8 @@
   function resetReport(){
     window.applicationRecords.select(null);
     report=null;selected=null;$('report').hidden=true;
+    analysisRow=null;$('schoolAnalysis').hidden=true;
+    for(const id of ['analysisTitle','analysisUnit','radarCard','percentileCard','radarFocus'])$(id).replaceChildren();
     for(const id of ['student','branch','english','math','school','schoolBand','count','bands','rows','schools','exams','choices','status'])$(id).replaceChildren();
     $('department').value='';$('history').open=false;
     $('percentileBasis').open=false;$('basisRows').replaceChildren();$('basisNote').textContent='';
@@ -435,20 +438,26 @@
     }));
   }
   async function choose(match,token,{refresh=false}={}){
-    const [original,model,catalogModule,historyModule,examFit,pastScores]=await Promise.all([
+    if(access.examRadar&&!radarProfiles)radarProfiles=Promise.all([sign('radar-profiles:path'),sign('radar-profiles:key')])
+      .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
+    const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles]=await Promise.all([
       loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261201-integrity-2'),
       import('./admission-catalog.js?v=20261201-integrity-1'),import('./history-evidence.js?v=20261201-integrity-1'),
-      access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores')
+      !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
+      access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles
     ]);
     if(token!==serial)return;
     $('status').textContent='올해 모집 여부와 판정 근거를 확인하고 있습니다…';
     const catalog=await catalogModule.loadAdmissionCatalog(original.schools,{refresh});
     if(token!==serial)return;
     reportModel=model;historicalModel=historyModule;currentMatch=match;
-    original.examFit??=examFit?.loadFailed?undefined:examFit||undefined;
+    if(access.examRadar)original.examFit=radar?.fitFields?{attempts:radar.attempts,fields:radar.fitFields}:undefined;
+    else original.examFit??=examFit?.loadFailed?undefined:examFit||undefined;
     original.pastScores=Array.isArray(pastScores)?pastScores:[];
     const data=model.prepareReport(original,catalog);
+    data.radar=radar?.loadFailed?false:radar;data.profiles=profiles;
     data.supplementWarnings=[...(examFit?.loadFailed?['기출 궁합 자료']:[]),...(pastScores?.loadFailed?['기출 OMR 성적']:[])];
+    if(radar?.loadFailed||profiles===false)data.supplementWarnings.push('기출 영역 분석');
     for(const school of data.schools)for(const row of school.rows)
       if(row.admission.eligible&&row[4]==='도전')challengeGaps.set(row,model.schoolCutoffDistance([row]));
     report=data;$('choices').replaceChildren();$('status').textContent='';
@@ -646,11 +655,13 @@
     $('schoolIntegrity').textContent=school?(provisional===active.length&&active.length?'2027 모집표 미연결 · 참고 판정 '+active.length:'판정 '+active.length+(provisional?' (모집표 미연결 '+provisional+')':''))+' · 확인 필요 '+review.length+' · 미선발 '+closed.length:'';
     $('schoolIntegrity').hidden=!school;
     const reasons=new Map((school?.rows||[]).map((row,i)=>[row,school.reasons?.[i]]));
+    const lineRows=new Map();
     function build(list){
       const out=[],groups=new Map();
       for(const row of list){
         const [name,f,c,t,b,marker,estimate]=row,state=row.admission;
         const line=el('div',null,'dept'),title=el('div'),verdict=el('div',null,'verdict');
+        lineRows.set(line,row);
         const heading=track==='전체'?t+'편입':name;
         title.append(el('b',heading),el('small',[f,c,track==='전체'?'':t+'편입'].filter(Boolean).join(' · ')));
         const quota=el('small',admissionText(state),'currentSeats');title.append(quota);
@@ -679,6 +690,26 @@
     if(review.length){const group=el('details',null,'reviewGroup');group.open=!!q||!active.length;group.append(el('summary','확인 필요 '+review.length+'개'),el('p','연결 근거 또는 모집·성적 정보를 확인한 뒤 현재 판정에 반영합니다.'),...build(review));elements.push(group);}
     if(closed.length){const group=el('details',null,'closedGroup');group.open=!!q;group.append(el('summary','2027 미선발 · 과거 자료 '+closed.length+'개'),...build(closed));elements.push(group);}
     $('rows').replaceChildren(...elements);sortChallengeDepartments($('rows'));$('rows').scrollTop=0;
+    $('schoolAnalysis').hidden=!school;
+    if(!school)return;
+    const lines=[...$('rows').querySelectorAll('.dept')],picker=$('analysisUnit');
+    picker.replaceChildren(...lines.map((line,i)=>{
+      const row=lineRows.get(line),state=row.admission;
+      return new Option([row[0],row[3],state.currentCampus||row[2],state.eligible?'':state.label].filter(Boolean).join(' · '),String(i));
+    }));
+    function show(line){
+      analysisRow=lineRows.get(line);
+      picker.selectedIndex=lines.indexOf(line);picker.disabled=!lines.length;
+      $('analysisTitle').textContent=school.school+' 성적 비교';
+      window.renderReportRadar(report,school.school,analysisRow,analysisRow?.[0],
+        isAirBusiness(school.school,analysisRow?.[0])?'인문':analysisRow?.[1]||field);
+    }
+    show(lines.find(line=>lineRows.get(line)===analysisRow)||lines[0]);
+    picker.onchange=()=>lines[picker.selectedIndex]?.click();
+    for(const line of lines){
+      line.addEventListener('click',()=>show(line));
+      line.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')show(line);});
+    }
   }
   function renderSchools(){
     const field=$('field').value, track=$('track').value;

@@ -144,3 +144,26 @@ main:has(#report:not([hidden])){max-width:1480px}
 .dept .provisionalNote,#schools .schoolProvisional{display:block;font-size:.75rem;color:#6b6a3a;margin-top:3px;font-weight:600}
 #schools .schoolProvisional{grid-column:1/-1}
 @media(max-width:700px){.integrityCounts{gap:20px;flex-wrap:wrap}}
+
+#schoolAnalysis{background:#fcfbf6;border:1px solid var(--line);border-top:2px solid var(--green);align-self:start}
+#schoolAnalysis header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:transparent;color:inherit;padding:12px 18px;border-bottom:1px solid var(--line)}
+#analysisTitle{font-size:22px}#schoolAnalysis header label{display:flex;align-items:center;gap:7px;max-width:100%}
+#analysisUnit{min-width:0;max-width:230px;padding:4px 8px}
+.analysisBody{display:grid;grid-template-columns:1fr 1fr}.analysisBody>div{padding:14px 18px;min-width:0}.analysisBody h3{font-size:15px;margin:0 0 8px}
+#radarCard{border-right:1px solid var(--line)}#radarCard svg{display:block;width:100%;max-height:208px}
+#radarCard svg text{font:12px "Malgun Gothic",sans-serif;fill:var(--green);letter-spacing:0}
+.radarGrid{fill:none;stroke:#d9dfd5;stroke-width:1}.studentShape{fill:#33644f;stroke:#33644f;stroke-width:2}
+polygon.studentShape{fill-opacity:.13}.paperShape{fill:#ab7248;stroke:#ab7248;stroke-width:1.8}polygon.paperShape{fill-opacity:.07;stroke-dasharray:5 4}
+.radarLegend{display:flex;gap:4px 12px;flex-wrap:wrap}.radarLegend span,#radarCard details,.analysisEmpty,.analysisRange small{color:var(--sub);font-size:.78rem}
+.radarLegend span:before{content:"";display:inline-block;vertical-align:middle;width:14px;margin-right:5px;border-bottom:2px solid #33644f}
+.radarLegend .paperKey:before{border-color:#ab7248;border-bottom-style:dashed}
+#radarCard details p{margin:6px 0}#radarCard th,#radarCard td{padding:4px;font-size:.78rem}
+.analysisEmpty{margin-top:8px}.analysisGrade{display:flex;justify-content:space-between;align-items:start;gap:8px}
+.analysisGrade strong{font:700 21px/1.4 Batang,Georgia,serif}.analysisRange{margin-top:15px}.analysisRange p{font-size:.87rem}
+.analysisRange strong{font:700 21px Georgia,serif}.analysisRail{position:relative;height:2px;background:#c7d1c3;margin:13px 5px 9px}
+.analysisRail i{position:absolute;top:-4px;height:10px;background:#d9e7d5;border-inline:1px solid #86a984}
+.analysisRail b{position:absolute;top:-5px;height:12px;width:12px;border:1px solid white;border-radius:50%;background:#285941;transform:translateX(-50%)}
+.analysisTicks{display:flex;justify-content:space-between;color:var(--sub);font:11px Georgia,serif;margin-bottom:5px}
+#radarFocus{border-top:1px solid var(--line);padding:8px 18px;color:var(--sub);font-size:.82rem}#radarFocus strong{color:var(--green)}
+@media(min-width:701px){.board>section:first-child{grid-row:1 / 3}#schoolAnalysis{grid-column:2 / -1}}
+@media(max-width:959px){.analysisBody{grid-template-columns:1fr}#radarCard{border-right:0;border-bottom:1px solid var(--line)}}
