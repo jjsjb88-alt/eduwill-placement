@@ -6,10 +6,10 @@
   const normalize = s => s.normalize('NFKC').replace(/\s/g,'').toLowerCase();
   const bands=['전체','적정','안정','도전'];
   const kauName='한국항공대학교', airBusiness='항공·경영대학';
-  const currentSeatSchools=new Map([['숙명여자대학교','sookmyung'],['건국대학교','konkuk'],['경기대학교','kyonggi'],['국민대학교','kookmin'],['이화여자대학교','ewha']]);
+  const currentSeatSchools=new Map([['광운대학교','kw'],['가톨릭대학교','cuk'],['단국대학교','dku'],['단국대학교(죽전)','dku'],['서울시립대학교','uos'],['숙명여자대학교','sookmyung'],['건국대학교','konkuk'],['경기대학교','kyonggi'],['국민대학교','kookmin'],['이화여자대학교','ewha']]);
   const knownKonkukGlocal=/^(ICT융합공학부|국제비즈니스학부|바이오융합과학부)\//;
   const isAirBusiness=(school,name)=>school===kauName&&name===airBusiness;
-  const loadCounselingSeats=school=>import('./quotas/counseling-seats.js?v=20261126-admission-units').then(({counselingSeats})=>counselingSeats(school));
+  const loadCounselingSeats=school=>import('./quotas/counseling-seats.js?v=20261201-dku-uos').then(({counselingSeats})=>counselingSeats(school));
   const matchesTrack=(track,row)=>track==='전체'||row[3].replace(/\s/g,'').startsWith(track);
   function matchesField(field,school,[name,actual]){
     if(isAirBusiness(school,name))actual='인문';
@@ -742,6 +742,7 @@
   async function showCurrentSeats(lines,school){
     try{
       const lookup=await loadCounselingSeats(school);
+      const shownGroups=new Set();
       let changed=false;
       for(const {name,track,campus,meta} of lines){
         if(!meta.isConnected)continue;
@@ -755,10 +756,13 @@
         const detail=el('span',null,'currentSeats');
         const guideCampus=school==='konkuk'?'서울':seats[0].campus;
         detail.append(' · 2027 '+(guideCampus&&!campus.includes(guideCampus)?guideCampus+' ':''));
-        seats.forEach(({label,seats},i)=>{
+        seats.forEach(({label,seats,group},i)=>{
+          const key=group&&track+'|'+(guideCampus||'')+'|'+group;
+          const count=key&&shownGroups.has(key)?null:seats;
+          if(key)shownGroups.add(key);
           if(i)detail.append(' / ');
-          if(label)detail.append(label+(seats==null?'':' '));
-          if(seats!=null)detail.append(el('strong',seats+'명'));
+          if(label)detail.append(label+(count==null?'':' '));
+          if(count!=null)detail.append(el('strong',count+'명'));
         });
         meta.append(detail);
       }

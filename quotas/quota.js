@@ -7,6 +7,14 @@ const kookminSource='https://admission.kookmin.ac.kr/datafiles/contents/2027%ED%
 const gachonSource='https://admission.gachon.ac.kr/upload/BBS0021/20261123093522349J3D.PDF';
 const gachonHash='47830bd8d1b0f40e152ea6d6e8df00daa13e319d36817f2fb4a802d6194be434';
 const verified={
+  '광운대학교':{file:'kw-2027',pages:[3],hash:'51d5eea4990314bdf67f12e90810a234efc84f475e1e6cd4a7f63783dcc204d8',
+    source:"https://iphak.jcoresystem.kr/upload_data/mojib/20261201112137_70.pdf",notice:"https://iphak.jcoresystem.kr/upload_data/mojib/20261201112137_70.pdf#page=4"},
+  '가톨릭대학교':{file:'cuk-2027',pages:[5],hash:'39d94e40c7fccc6fc309d9bdbb80a11670a66485680c0ee9c3497cd54baf4a82',
+    source:"https://ipsi.catholic.ac.kr/file/download.do?sfn=20261201091631216_2027%ed%95%99%eb%85%84%eb%8f%84+%ea%b0%80%ed%86%a8%eb%a6%ad%eb%8c%80%ed%95%99%ea%b5%90+%ed%8e%b8%ec%9e%85%ed%95%99+%eb%aa%a8%ec%a7%91%ec%9a%94%ea%b0%95_%ea%b2%8c%ec%8b%9c%ec%9a%a9(%ec%b5%9c%ec%a2%85).pdf&ofn=2027%ed%95%99%eb%85%84%eb%8f%84+%ea%b0%80%ed%86%a8%eb%a6%ad%eb%8c%80%ed%95%99%ea%b5%90+%ed%8e%b8%ec%9e%85%ed%95%99+%eb%aa%a8%ec%a7%91%ec%9a%94%ea%b0%95_%ea%b2%8c%ec%8b%9c%ec%9a%a9(%ec%b5%9c%ec%a2%85).pdf",notice:"https://ipsi.catholic.ac.kr/file/download.do?sfn=20261201091631216_2027%ed%95%99%eb%85%84%eb%8f%84+%ea%b0%80%ed%86%a8%eb%a6%ad%eb%8c%80%ed%95%99%ea%b5%90+%ed%8e%b8%ec%9e%85%ed%95%99+%eb%aa%a8%ec%a7%91%ec%9a%94%ea%b0%95_%ea%b2%8c%ec%8b%9c%ec%9a%a9(%ec%b5%9c%ec%a2%85).pdf&ofn=2027%ed%95%99%eb%85%84%eb%8f%84+%ea%b0%80%ed%86%a8%eb%a6%ad%eb%8c%80%ed%95%99%ea%b5%90+%ed%8e%b8%ec%9e%85%ed%95%99+%eb%aa%a8%ec%a7%91%ec%9a%94%ea%b0%95_%ea%b2%8c%ec%8b%9c%ec%9a%a9(%ec%b5%9c%ec%a2%85).pdf#page=4"},
+  '단국대학교(죽전)':{file:'dku-2027',pages:[25, 26, 27],hash:'9d9f21775844a6ba1ab158dbc07991b74329a380f7e7897c22f645f94503cf9d',
+    source:"https://ipsi.dankook.ac.kr/bbs/fileview.php?bbsid=juk_paper&file_seq=6967",notice:"https://ipsi.dankook.ac.kr/bbs/fileview.php?bbsid=juk_paper&file_seq=6967#page=23"},
+  '서울시립대학교':{file:'uos-2027',pages:[3],hash:'e6716955ca41e36ff9026fabf581c4a0eae151b79eb7e7d0bb3f4d58a211e535',
+    source:"https://file.uos.ac.kr/upload/admission/2027%ED%95%99%EB%85%84%EB%8F%84%20%EC%84%9C%EC%9A%B8%EC%8B%9C%EB%A6%BD%EB%8C%80%20%ED%8E%B8%EC%9E%85%ED%95%99%20%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95.pdf",notice:"https://file.uos.ac.kr/upload/admission/2027%ED%95%99%EB%85%84%EB%8F%84%20%EC%84%9C%EC%9A%B8%EC%8B%9C%EB%A6%BD%EB%8C%80%20%ED%8E%B8%EC%9E%85%ED%95%99%20%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95.pdf#page=4"},
   [gachon]:{file:'gachon-2027',page:4,hash:gachonHash,source:gachonSource},
   [kau]:{file:'kau-2027',page:6,hash:'6b0b37bccec87047e6b3a388a9c60da95024a841023634d10bbbc4219b3a496a',source:'https://ibhak.kau.ac.kr/upload/GUIDES/20261123145318001.pdf'},
   [sookmyung]:{file:'sookmyung-2027',pages:[3],hash:'b70486bc5b9b25ef81d1249347caa643d626cf9bac539fd845852e01ca635bf0',
@@ -40,7 +48,7 @@ const notes=document.querySelector('#textTable p'), gachonNotes=notes.textConten
 const swuSource='https://admission.swu.ac.kr/bbs/board.php?bo_table=flashpaper&sca=%ED%8E%B8%EC%9E%85%ED%95%99&sub_ck=1';
 const schoolName=s=>({가천대:gachon,서울여대:swu,항공대:kau,한국항공대:kau,수원대:'수원대학교',
   숙대:sookmyung,숙명대:sookmyung,숙명여대:sookmyung,건국대:konkuk,'건국대(서울)':konkuk,'건국대학교(서울)':konkuk,
-  경기대:kyonggi,'경기대(수원)':kyonggi,'경기대(서울)':kyonggi,국민대:kookmin,이화여대:ewha,이대:ewha}[s] || s);
+  경기대:kyonggi,'경기대(수원)':kyonggi,'경기대(서울)':kyonggi,국민대:kookmin,이화여대:ewha,이대:ewha,'광운대':'광운대학교','가톨릭대':'가톨릭대학교','단국대(죽전)':'단국대학교(죽전)','서울시립대':'서울시립대학교','단국대':'단국대학교(죽전)','단국대학교':'단국대학교(죽전)','단국대죽전':'단국대학교(죽전)',시립대:'서울시립대학교'}[s] || s);
 function schoolValue(raw){
   const value=schoolName(raw.normalize('NFKC').trim().replace(/\s+/g,''));
   if(typeof value!=='string'||!value||value.length>80||/[\/\x00-\x1f]/.test(value)||/^\.\.?$/.test(value))throw Error('학교 이름을 확인해 주세요.');

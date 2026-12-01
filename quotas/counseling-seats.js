@@ -223,7 +223,52 @@ function ewhaSeatLookup(guide){
   };
 }
 
+function currentGuideSeatLookup(guide,school){
+  const unitKey=name=>normalizeUnit(name.replace(/\(\d년제\)$/u,'').replace(/[·:／/]/gu,' ').replace(/\((죽전|서울)\)$/u,''));
+  const full=new Map(), abbreviated=new Map();
+  function add(index,name,entry){
+    const key=unitKey(name);
+    if(!index.has(key))index.set(key,[]);
+    if(!index.get(key).includes(entry))index.get(key).push(entry);
+  }
+  guide.rows.forEach(([name,campus],i)=>{
+    const entry={name,campus:school==='hongik'?campus:undefined,tracks:guide.counseling[i]};
+    add(full,name,entry);
+    // 자율전공은 같은 학과의 별도 전형이므로 이름 전체로만 찾는다.
+    if(name.includes('캠퍼스자율전공'))return;
+    const major=name.match(/\(([^()]+전공)\)$/u)?.[1]||name.split(' ').at(-1);
+    add(abbreviated,major,entry);
+    const stem=major.replace(/(?:과|학부|전공)$/u,'');
+    add(abbreviated,stem,entry);
+    if(major.endsWith('전공')){
+      add(abbreviated,stem+(stem.endsWith('학')?'과':'학과'),entry);
+    }
+    if(major.endsWith('학과')){
+      add(abbreviated,stem+'전공',entry);
+      add(abbreviated,stem.slice(0,-1),entry);
+      add(abbreviated,stem.slice(0,-1)+'전공',entry);
+    }
+  });
+  return (name,track,campus)=>{
+    if(school==='dku'&&(!campus?.includes('죽전')||campus.includes('천안')))return null;
+    const type=track.replace(/\s/g,'').replace(/편입(?:학)?$/,'');
+    const column=['일반','학사'].indexOf(type);
+    if(column<0)return null;
+    const key=unitKey(name), leaf=unitKey(name.split('/').at(-1).trim());
+    const campusEligible=entry=>!entry.campus||!/(서울|세종)/u.test(campus||'')||campus.includes(entry.campus);
+    const alias=guide.aliases?.[name];
+    const matches=(alias&&full.get(unitKey(alias)))||full.get(key)||full.get(leaf)||abbreviated.get(key)||abbreviated.get(leaf)||[];
+    const eligible=matches.filter(campusEligible);
+    if(eligible.length!==1)return [{label:'모집단위 확인 필요'}];
+    const row=eligible[0], seat=row.tracks[column];
+    const official=unitKey(row.name)===key?'':row.name;
+    const label=[official,seat?.label??(seat?'':'미선발')].filter(Boolean).join(' ');
+    return [{...seat,label,campus:row.campus}];
+  };
+}
+
 export function seatLookup(guide,school){
+  if(guide.counseling)return currentGuideSeatLookup(guide,school);
   if(school==='ewha')return ewhaSeatLookup(guide);
   if(school==='kyonggi')return kyonggiSeatLookup(guide);
   if(school==='kookmin')return kookminSeatLookup(guide);
