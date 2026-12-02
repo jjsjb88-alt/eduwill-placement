@@ -4,7 +4,7 @@ export const MODEL_VERSION='20261201-integrity-1';
 export const normalizeTrack=value=>String(value??'').normalize('NFKC').replace(/\s/g,'').replace(/편입(?:학)?$/u,'');
 export const normalizeUnit=value=>String(value??'').replace(/[*★Ⓜ❖]+$/u,'').normalize('NFKC').replace(/[\s·ㆍ・/／-]/gu,'').toLowerCase();
 const campusAliases=new Map([
-  ['서울c','서울'],['수원c','수원'],['죽전c','죽전'],['천안c','천안'],
+  ['서울c','서울'],['국제c','국제'],['수원c','수원'],['죽전c','죽전'],['천안c','천안'],
   ['에리카','ERICA'],['erica','ERICA'],['글로컬','글로컬'],['glocal','글로컬'],
   ['wise','WISE'],['와이즈','WISE'],['미래','미래'],['다빈치','다빈치']
 ]);
@@ -17,7 +17,7 @@ export function campusList(value){
   const items=Array.isArray(value)?value:String(value??'').split(/[·ㆍ,／/|]/u);
   return [...new Set(items.map(normalizeCampus).filter(Boolean))].sort();
 }
-const namedCampuses=/^(.*대학교)\s*\((서울|수원|죽전|천안|ERICA|에리카|글로컬|WISE|미래|세종|다빈치|성심|성의|성신)(?:\s*캠퍼스)?\)$/iu;
+const namedCampuses=/^(.*대학교)\s*\((서울|국제|수원|죽전|천안|ERICA|에리카|글로컬|WISE|미래|세종|다빈치|성심|성의|성신)(?:\s*캠퍼스)?\)$/iu;
 export function schoolIdentity(value){
   const raw=String(value??'').normalize('NFKC').trim(), match=raw.match(namedCampuses);
   return {school:match?match[1]:raw,campus:match?normalizeCampus(match[2]):''};

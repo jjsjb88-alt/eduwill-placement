@@ -1,4 +1,4 @@
-import {normalizeCampus} from '../admission-identity.js?v=20261201-integrity-1';
+import {normalizeCampus} from '../admission-identity.js?v=20261202-sj-khu';
 const normalizeUnit=name=>name.normalize('NFKC').replace(/[\s·ㆍ・-]/gu,'').toLowerCase();
 
 // Sookmyung's advanced-department assignment notice, article 216487.
@@ -234,7 +234,7 @@ function currentGuideSeatLookup(guide,school){
     if(!index.get(key).includes(entry))index.get(key).push(entry);
   }
   guide.rows.forEach(([name,campus],i)=>{
-    const entry={name,campus:school==='cuk'||school==='hongik'?campus:school==='dku'?'죽전':['uos','kw','yonsei'].includes(school)?'서울':undefined,tracks:guide.counseling[i]};
+    const entry={name,campus:['cuk','hongik','khu'].includes(school)?campus:school==='dku'?'죽전':['uos','kw','yonsei','sejong'].includes(school)?'서울':undefined,tracks:guide.counseling[i]};
     add(full,name,entry);
     // 자율전공은 같은 학과의 별도 전형이므로 이름 전체로만 찾는다.
     if(name.includes('캠퍼스자율전공'))return;
@@ -258,7 +258,7 @@ function currentGuideSeatLookup(guide,school){
     if(column<0)return null;
     const key=unitKey(name), leaf=unitKey(name.split('/').at(-1).trim());
     const campusEligible=entry=>!entry.campus||!campus||normalizeCampus(campus)===normalizeCampus(entry.campus);
-    const alias=guide.aliases?.[name];
+    const alias=guide.aliases?.[name]??(['sejong','khu'].includes(school)?guide.aliases?.[name.split('/').at(-1).trim()]:undefined);
     const matches=(alias&&full.get(unitKey(alias)))||full.get(key)||full.get(leaf)||abbreviated.get(key)||abbreviated.get(leaf)||[];
     const eligible=matches.filter(campusEligible);
     if(eligible.length!==1)return [{label:'모집단위 확인 필요'}];
