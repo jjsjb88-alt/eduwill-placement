@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
-import {syntheticBank,syntheticStudent} from '../scripts/synthetic-difficulty.mjs';
+import {syntheticBank,syntheticStudent} from './fixtures/difficulty.mjs';
 
 class Element{
   constructor(tag){this.tag=tag;this.children=[];this.attributes={};this.dataset={};this.text='';this.value='';}

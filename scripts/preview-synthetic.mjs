@@ -5,7 +5,7 @@ import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomBytes,createHmac,createCipheriv,pbkdf2Sync} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
-import {syntheticBank,syntheticStudent} from './synthetic-difficulty.mjs';
+import {syntheticBank,syntheticStudent} from '../tests/fixtures/difficulty.mjs';
 
 const source=fileURLToPath(new URL('../',import.meta.url)),destination=resolve(process.argv[2]||'/tmp/placement-synthetic-'+Date.now());
 if(destination===resolve(source)||destination.startsWith(resolve(source)+'/'))throw Error('Use a new directory outside the source repository.');
