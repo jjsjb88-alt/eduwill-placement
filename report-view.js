@@ -666,15 +666,22 @@ import {departmentMatcher} from './department-search.js';
     const lineRows=new Map();
     function build(list){
       const out=[],groups=new Map(),shownGroups=new Set();
+      const compactKau=track==='전체'&&school?.school===kauName&&list.filter(row=>row[0]===airBusiness).length>1;
       for(const row of list){
         const [name,f,c,t,b,marker,estimate]=row,state=row.admission;
+        const compact=compactKau&&name===airBusiness;
         const line=el('div',null,'dept'),title=el('div'),verdict=el('div',null,'verdict');
         lineRows.set(line,row);
         const heading=track==='전체'?t+'편입':name;
         const meta=el('small',[state.naturalEnglish&&f!=='이학·사회'?'자연':f,c,track==='전체'?'':t+'편입'].filter(Boolean).join(' · '));
-        title.append(el('b',heading),meta);
+        title.append(el('b',heading));
+        if(!compact)title.append(meta);
         if(state.naturalEnglish)meta.prepend(el('strong','필기 영어만','englishExamBadge'));
-        const quota=el('small',admissionText(state,shownGroups,t),'currentSeats');title.append(quota);
+        const quote=admissionText(state,shownGroups,t);
+        const quota=el('small',quote,'currentSeats');
+        const seats=compact&&state.status==='offered'&&state.entries.length===1?state.entries[0].seats:null;
+        if(Number.isInteger(seats))quota.replaceChildren(el('strong',seats+'명'));
+        title.append(quota);
         if(state.eligible&&challengeGaps.has(row)){const gap=challengeGaps.get(row),label=el('span',gapText(gap),'deptGap');label.dataset.gap=String(gap??Infinity);title.firstChild.after(label);}
         const verdictBadge=badge(state.eligible?b:state.label);
         verdict.append(verdictBadge);
@@ -688,7 +695,16 @@ import {departmentMatcher} from './department-search.js';
         line.append(title,verdict);
         if(track==='전체'){
           const key=JSON.stringify([c,name]);let group=groups.get(key);
-          if(!group){group=el('section',null,'unitGroup');group.append(el('h3',name));groups.set(key,group);out.push(group);}
+          if(!group){
+            group=el('section',null,compact?'unitGroup compactUnit':'unitGroup');
+            group.append(el('h3',name));
+            if(compact){
+              const majors=school.majors?.[name];
+              if(majors?.length)group.append(el('small',majors.join(' · ')));
+              group.append(el('small','영어고사 · 2027 공동 모집'));
+            }
+            groups.set(key,group);out.push(group);
+          }
           group.append(line);
         }else out.push(line);
         line.setAttribute('aria-label',[name,c,t,state.naturalEnglish?'필기 영어만':'',state.label].filter(Boolean).join(' · '));
