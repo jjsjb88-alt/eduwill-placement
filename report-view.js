@@ -442,7 +442,7 @@
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
     const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles]=await Promise.all([
       loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261201-integrity-2'),
-      import('./admission-catalog.js?v=20261202-ssu-ddu'),import('./history-evidence.js?v=20261201-integrity-1'),
+      import('./admission-catalog.js?v=20261202-all-guides'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
       access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles
     ]);
@@ -600,11 +600,16 @@
       ?'도전 학과는 적정 하한에 가까운 순입니다. 여러 전형·전공이 묶이면 가장 가까운 항목을 기준으로 정렬합니다.'
       :'도전 학과는 적정 하한까지 남은 백분위 점수가 작은 순입니다.';
   }
-  function admissionText(state){
+  function admissionText(state,shownGroups,track){
     if(['not_offered','restricted'].includes(state.status))return '2027 '+(state.status==='restricted'?'해당 전형 지원 불가':'미선발');
     if(state.provisional&&state.eligible)return '2027 모집표 미연결';
     if(state.status!=='offered')return state.issues.find(i=>['guide-load','unverified-guide','unknown-admission'].includes(i.code))?.text||'올해 모집 확인 필요';
-    return state.entries.map(e=>[e.label,Number.isFinite(e.seats)?e.seats+'명':''].filter(Boolean).join(' ')).join(' / ')||'2027 모집 확인';
+    return state.entries.map(e=>{
+      const group=e.group&&shownGroups?JSON.stringify([e.campus||state.currentCampus,track,e.group]):null;
+      const shown=group&&shownGroups.has(group);
+      if(group)shownGroups.add(group);
+      return [e.label,Number.isFinite(e.seats)&&!shown?e.seats+'명':''].filter(Boolean).join(' ')||(shown?'공동 모집':'');
+    }).join(' / ')||'2027 모집 확인';
   }
   function renderAssessment(root,school,row){
     const state=row.admission,section=el('section',null,'assessmentSummary '+(state.eligible?(state.provisional?'provisional':'ready'):row[14]?'closed':'review'));
@@ -657,14 +662,14 @@
     const reasons=new Map((school?.rows||[]).map((row,i)=>[row,school.reasons?.[i]]));
     const lineRows=new Map();
     function build(list){
-      const out=[],groups=new Map();
+      const out=[],groups=new Map(),shownGroups=new Set();
       for(const row of list){
         const [name,f,c,t,b,marker,estimate]=row,state=row.admission;
         const line=el('div',null,'dept'),title=el('div'),verdict=el('div',null,'verdict');
         lineRows.set(line,row);
         const heading=track==='전체'?t+'편입':name;
         title.append(el('b',heading),el('small',[f,c,track==='전체'?'':t+'편입'].filter(Boolean).join(' · ')));
-        const quota=el('small',admissionText(state),'currentSeats');title.append(quota);
+        const quota=el('small',admissionText(state,shownGroups,t),'currentSeats');title.append(quota);
         if(state.eligible&&challengeGaps.has(row)){const gap=challengeGaps.get(row),label=el('span',gapText(gap),'deptGap');label.dataset.gap=String(gap??Infinity);title.firstChild.after(label);}
         const verdictBadge=badge(state.eligible?b:state.label);
         verdict.append(verdictBadge);

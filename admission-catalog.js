@@ -1,8 +1,12 @@
-import {seatLookup} from './quotas/counseling-seats.js?v=20261201-integrity-1';
+import {seatLookup} from './quotas/counseling-seats.js?v=20261202-all-guides';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
 import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261201-integrity-1';
 
 export const GUIDE_SCHOOLS=new Map([
+  ['인하대학교',{slug:'inha',campuses:["인천"]}],
+  ['홍익대학교',{slug:'hongik',campuses:["서울", "세종"]}],
+  ['수원대학교',{slug:'suwon',campuses:["화성"]}],
+  ['연세대학교',{slug:'yonsei',campuses:["서울"]}],
   ['숭실대학교',{slug:'ssu',campuses:['서울']}],
   ['동덕여자대학교',{slug:'ddu',campuses:['서울']}],
   ['광운대학교',{slug:'kw',campuses:['서울']}],['가톨릭대학교',{slug:'cuk',campuses:['성심','성의','성신']}],
@@ -43,7 +47,7 @@ export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
       if(place&&!config.campuses.includes(place))return {status:'unknown',label:'해당 캠퍼스 모집 확인 필요',entries:[]};
       const lookup=lookups.get(config.slug);
       if(!lookup)return {status:'unavailable',label:'모집표를 불러오지 못함',entries:[],slug:config.slug};
-      if(config.slug==='dku'&&!place)return {status:'unknown',label:'죽전·천안 캠퍼스 확인 필요',entries:[]};
+      if(!place&&['dku','yonsei'].includes(config.slug))return {status:'unknown',label:'과거 기록의 캠퍼스 확인 필요',entries:[]};
       const normalized=normalizeTrack(track);
       if(!['일반','학사'].includes(normalized))return {status:'unknown',label:'해당 전형 모집 확인 필요',entries:[]};
       const entries=lookup(name,normalized,place)||[];
@@ -56,7 +60,7 @@ export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
       });
       if(!clean.length)return {status:'unknown',label:'모집단위 확인 필요',entries:[],slug:config.slug};
       return {status:clean.some(e=>e.status==='offered')?'offered':clean.every(e=>['not_offered','restricted'].includes(e.status))?'not_offered':'unknown',
-        label:'2027 모집표',entries:clean,placement,slug:config.slug};
+        label:clean.find(e=>e.status==='unknown'&&e.label)?.label||'2027 모집표',entries:clean,placement,slug:config.slug};
     }
   };
 }

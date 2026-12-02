@@ -7,6 +7,14 @@ const kookminSource='https://admission.kookmin.ac.kr/datafiles/contents/2027%ED%
 const gachonSource='https://admission.gachon.ac.kr/upload/BBS0021/20261123093522349J3D.PDF';
 const gachonHash='47830bd8d1b0f40e152ea6d6e8df00daa13e319d36817f2fb4a802d6194be434';
 const verified={
+  '인하대학교':{file:'inha-2027',pages:[6, 7],hash:'710d141ee89ec1866ba80edf5cb583f33f5b46630970d6506b8d1360426bc5c4',
+    source:"https://admission.inha.ac.kr/ajaxfile/FR_SVC/FileDownload.do?FILE_ORG_NM=2027%ED%95%99%EB%85%84%EB%8F%84%20%EC%9D%B8%ED%95%98%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8E%B8%EC%9E%85%ED%95%99%20%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95.pdf&FILE_NM=202611/1796026267889_0.pdf",notice:"https://admission.inha.ac.kr/ajaxfile/FR_SVC/FileDownload.do?FILE_ORG_NM=2027%ED%95%99%EB%85%84%EB%8F%84%20%EC%9D%B8%ED%95%98%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8E%B8%EC%9E%85%ED%95%99%20%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95.pdf&FILE_NM=202611/1796026267889_0.pdf#page=4"},
+  '홍익대학교':{file:'hongik-2027',pages:[9, 10],hash:'bc4ead3ce7fd65412282adeb2e91ad08edc42e8532e9c1126d0356da9a2d8308',
+    source:"https://www.hongik.ac.kr/kr/admission/recruitment-transfer.do?articleNo=160942&attachNo=94405&mode=download",notice:"https://www.hongik.ac.kr/kr/admission/recruitment-transfer.do?articleNo=160942&attachNo=94405&mode=download#page=8"},
+  '수원대학교':{file:'suwon-2027',pages:[13, 14],hash:'1f927143d890a3d3a50a83e24eb5f863d4522a453415fbb360df92cabe8e391a',
+    source:"https://ipsi.suwon.ac.kr/download/306c7551303448566a497533473056783537624c4c4556474b68476b67514656764a585a492f586177503071434b64595767493453632b386d454a56784a6574",notice:"https://ipsi.suwon.ac.kr/board/notice/read/6359"},
+  '연세대학교(서울)':{file:'yonsei-2027',pages:[10, 11],hash:'7bc0d466e0d58d394ac5fbcde2cc77ad4231df790c7492e3f54ca8975a527ffa',
+    source:"https://admission.yonsei.ac.kr/seoul/upload/guide/20261127110713ZQ7EE9.PDF",notice:"https://admission.yonsei.ac.kr/seoul/upload/guide/20261127110713ZQ7EE9.PDF#page=7"},
   '숭실대학교':{file:'ssu-2027',pages:[6],hash:'3edd77b9ee2d72dbd99daa2d58e9c518aba9f509d72dbd92e86ea056a872daad',
     source:"https://iphak.ssu.ac.kr/upload/SSU%281%29_261201143032.pdf",notice:"https://iphak.ssu.ac.kr/upload/SSU%281%29_261201143032.pdf#page=7"},
   '동덕여자대학교':{file:'ddu-2027',pages:[5],hash:'b987d1f6f5c8829a424c05b1c5830ca36c4a46485ad457a85111af6f65404122',
@@ -36,23 +44,135 @@ const verified={
     source:'https://admission.ewha.ac.kr/upload/GUIDES/20261125164435DWJL58.pdf',notice:'https://admission.ewha.ac.kr/upload/GUIDES/20261125164435DWJL58.pdf#page=5'}
 };
 const schedules={
-  수원대학교:{source:'https://ipsi.suwon.ac.kr/board/notice/read/6342?nPage=1&st=%EC%84%A0%ED%96%89',rows:[
-    ['원서접수','2026. 12. 1.(화) 10:00 ~ 12. 4.(금) 18:00'],
-    ['고사장·시간 공지','고사 일주일 전 입학처에서 안내 예정'],
-    ['영어 필기·실기고사','2027. 1. 3.(일) · 세부 일정 추후 공지'],
-    ['서류제출 마감','2027. 1. 8.(금) · 우편 도착 기준'],
-    ['최초합격자 발표','2027. 2. 5.(금) 17:00 이전'],
-    ['최초합격자 등록','2027. 2. 5.(금) ~ 2. 11.(목) 10:00'],
-    ['충원합격자 발표·등록','2027. 2. 11.(목) ~ 2. 18.(목)'],
-    ['충원합격자 통보 마감','2027. 2. 18.(목) 18:00'],
-    ['최종 등록 마감','2027. 2. 19.(금)']
-  ]}
+  "가천대학교": {
+    "source": "https://admission.gachon.ac.kr/upload/BBS0021/20261123093522349J3D.PDF#page=5",
+    "rows": [
+      [
+        "원서접수",
+        "2026. 12. 2. 09:00 ~ 12. 4. 18:00"
+      ],
+      [
+        "온라인 서류제출",
+        "2026. 12. 2. ~ 2027. 1. 22. 13:00"
+      ],
+      [
+        "필기·면접 고사장 확인",
+        "2026. 12. 18."
+      ],
+      [
+        "필기고사",
+        "2026. 12. 28."
+      ],
+      [
+        "면접고사",
+        "2027. 1. 20."
+      ],
+      [
+        "최초합격자 발표",
+        "2027. 2. 6."
+      ],
+      [
+        "최초합격자 등록",
+        "2027. 2. 9. ~ 2. 11. 16:00"
+      ],
+      [
+        "충원합격자 발표 및 등록",
+        "2027. 2. 11. ~ 2. 19."
+      ]
+    ]
+  },
+  "한국항공대학교": {
+    "source": "https://ibhak.kau.ac.kr/upload/GUIDES/20261123145318001.pdf#page=7",
+    "rows": [
+      [
+        "원서접수",
+        "2026. 12. 1. 09:00 ~ 12. 4. 18:00"
+      ],
+      [
+        "고사장 발표",
+        "2026. 12. 9."
+      ],
+      [
+        "필기고사",
+        "2026. 12. 12. · 영어·수학 10:00~11:40(09:30 입실), 영어 15:00~16:00(14:30 입실)"
+      ],
+      [
+        "온라인 서류제출",
+        "2027. 1. 8. ~ 1. 19. 16:00 · 최종합격자는 입학 전 원본 제출"
+      ],
+      [
+        "군위탁 면접",
+        "2027. 1. 19. · 군위탁만 해당"
+      ],
+      [
+        "최초합격자 발표",
+        "2027. 2. 4."
+      ],
+      [
+        "최초합격자 등록",
+        "2027. 2. 10. ~ 2. 12. 14:00"
+      ],
+      [
+        "1차 충원 발표·등록",
+        "2027. 2. 12. 22:00 발표 · 2. 15. 13:00 등록 마감"
+      ],
+      [
+        "2차 충원 발표·등록",
+        "2027. 2. 15. 22:00 발표 · 2. 16. 13:00 등록 마감"
+      ],
+      [
+        "3차 충원 발표·등록",
+        "2027. 2. 16. 22:00 발표 · 2. 17. 13:00 등록 마감"
+      ],
+      [
+        "미등록 충원 개별 통보",
+        "2027. 2. 17. ~ 2. 18. 18:00"
+      ],
+      [
+        "충원 최종 등록",
+        "2027. 2. 19. 12:00까지"
+      ]
+    ]
+  },
+  "서울여자대학교": {
+    "source": "https://admission.swu.ac.kr/bbs/board.php?bo_table=notice&wr_id=29301",
+    "rows": [
+      [
+        "원서접수",
+        "2026. 12. 8. 10:00 ~ 12. 10. 17:00 예정"
+      ],
+      [
+        "온라인 서류제출",
+        "2026. 12. 28. 10:00 ~ 2027. 1. 4. 17:00 예정"
+      ],
+      [
+        "고사장 발표",
+        "2027. 1. 12. 예정"
+      ],
+      [
+        "영어고사",
+        "2027. 1. 16. 예정"
+      ],
+      [
+        "실기고사",
+        "2027. 1. 22. 예정 · 미술 10:00~13:00 · 체육 10:00부터"
+      ],
+      [
+        "최초합격자 발표",
+        "2027. 2. 5. 18:00 예정"
+      ],
+      [
+        "최초합격자 등록",
+        "2027. 2. 10. 10:00 ~ 2. 11. 13:00 예정"
+      ]
+    ]
+  }
 };
 const notes=document.querySelector('#textTable p'), gachonNotes=notes.textContent;
 const swuSource='https://admission.swu.ac.kr/bbs/board.php?bo_table=flashpaper&sca=%ED%8E%B8%EC%9E%85%ED%95%99&sub_ck=1';
 const schoolName=s=>({가천대:gachon,서울여대:swu,항공대:kau,한국항공대:kau,수원대:'수원대학교',
   숙대:sookmyung,숙명대:sookmyung,숙명여대:sookmyung,건국대:konkuk,'건국대(서울)':konkuk,'건국대학교(서울)':konkuk,
-  경기대:kyonggi,'경기대(수원)':kyonggi,'경기대(서울)':kyonggi,국민대:kookmin,이화여대:ewha,이대:ewha,'광운대':'광운대학교','가톨릭대':'가톨릭대학교','단국대(죽전)':'단국대학교(죽전)','서울시립대':'서울시립대학교','단국대':'단국대학교(죽전)','단국대학교':'단국대학교(죽전)','단국대죽전':'단국대학교(죽전)',시립대:'서울시립대학교','숭실대':'숭실대학교','동덕여대':'동덕여자대학교'}[s] || s);
+  경기대:kyonggi,'경기대(수원)':kyonggi,'경기대(서울)':kyonggi,국민대:kookmin,이화여대:ewha,이대:ewha,'광운대':'광운대학교','가톨릭대':'가톨릭대학교','단국대(죽전)':'단국대학교(죽전)','서울시립대':'서울시립대학교','단국대':'단국대학교(죽전)','단국대학교':'단국대학교(죽전)','단국대죽전':'단국대학교(죽전)',시립대:'서울시립대학교','숭실대':'숭실대학교','동덕여대':'동덕여자대학교','인하대':'인하대학교','홍익대':'홍익대학교','연세대':'연세대학교(서울)','홍익대(서울)':'홍익대학교','홍익대(세종)':'홍익대학교','홍익대학교(서울)':'홍익대학교','홍익대학교(세종)':'홍익대학교','연세대(서울)':'연세대학교(서울)','연세대학교':'연세대학교(서울)'}[s] || s);
 function schoolValue(raw){
   const value=schoolName(raw.normalize('NFKC').trim().replace(/\s+/g,''));
   if(typeof value!=='string'||!value||value.length>80||/[\/\x00-\x1f]/.test(value)||/^\.\.?$/.test(value))throw Error('학교 이름을 확인해 주세요.');
@@ -206,6 +326,8 @@ async function lookup(raw){
     if(id===lookupId && $('result').hidden)noGuide(school,true);
   }
 }
+$('availableSchools').replaceChildren(...[...new Set([...Object.keys(verified),...Object.keys(schedules)])]
+  .sort((a,b)=>a.localeCompare(b,'ko')).map(name=>new Option(name,name)));
 $('lookup').onsubmit=e=>{e.preventDefault();lookup($('query').value);};
 const initial=new URLSearchParams(location.search).get('school');
 if(initial)lookup(initial);

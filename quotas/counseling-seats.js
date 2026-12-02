@@ -234,7 +234,7 @@ function currentGuideSeatLookup(guide,school){
     if(!index.get(key).includes(entry))index.get(key).push(entry);
   }
   guide.rows.forEach(([name,campus],i)=>{
-    const entry={name,campus:school==='cuk'||school==='hongik'?campus:school==='dku'?'죽전':['uos','kw'].includes(school)?'서울':undefined,tracks:guide.counseling[i]};
+    const entry={name,campus:school==='cuk'||school==='hongik'?campus:school==='dku'?'죽전':['uos','kw','yonsei'].includes(school)?'서울':undefined,tracks:guide.counseling[i]};
     add(full,name,entry);
     // 자율전공은 같은 학과의 별도 전형이므로 이름 전체로만 찾는다.
     if(name.includes('캠퍼스자율전공'))return;
