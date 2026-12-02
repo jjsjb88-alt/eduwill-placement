@@ -167,3 +167,5 @@ polygon.studentShape{fill-opacity:.13}.paperShape{fill:#ab7248;stroke:#ab7248;st
 #radarFocus{border-top:1px solid var(--line);padding:8px 18px;color:var(--sub);font-size:.82rem}#radarFocus strong{color:var(--green)}
 @media(min-width:701px){.board>section:first-child{grid-row:1 / 3}#schoolAnalysis{grid-column:2 / -1}}
 @media(max-width:959px){.analysisBody{grid-template-columns:1fr}#radarCard{border-right:0;border-bottom:1px solid var(--line)}}
+.dept .englishExamBadge{display:inline-block;margin-right:.45rem;padding:.06rem .42rem;border:1px solid #acbea9;border-radius:3px;background:#e8f0e2;color:#24492b;font-size:.78rem;font-weight:700}
+.englishSubject{color:#24492b;font-weight:700}

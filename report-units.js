@@ -165,6 +165,7 @@ export function reconcileSchool(school,catalog,metrics){
       return rank(a)-rank(b)||a.original[0].localeCompare(b.original[0],'ko');
     });
     const {row,reason}=items[0],state=row.admission;
+    state.naturalEnglish=state.status==='offered'&&state.entries.some(entry=>entry.naturalEnglish);
     state.sources=[...new Map(items.map(x=>x.row.admission.sources[0]).map(s=>[JSON.stringify([s.recordKey,s.band,s.points,s.reason,s.quotaBasis]),s])).values()];
     state.recordAliases=[...new Set(items.flatMap(x=>x.row.admission.recordAliases))];
     state.primarySource=state.sources[0]?.recordKey;
@@ -187,7 +188,8 @@ export function reconcileSchool(school,catalog,metrics){
 export const matchesTrack=(track,row)=>track==='전체'||normalizeTrack(row[3])===normalizeTrack(track);
 export function matchesField(field,school,row){
   const actual=schoolIdentity(school).school==='한국항공대학교'&&row[0]==='항공·경영대학'?'인문':row[1];
-  return field==='전체'||field===actual||actual==='이학·사회';
+  return field==='전체'||field===actual||actual==='이학·사회'||
+    (row.admission?.naturalEnglish&&(field==='인문'||field==='자연'));
 }
 export function prepareReport(original,catalog){
   const data=structuredClone(original);data.views={};data.integrity={ready:0,provisional:0,review:0,closed:0,duplicates:0,guideErrors:catalog.errors||[]};

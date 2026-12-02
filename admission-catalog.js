@@ -33,11 +33,32 @@ function simpleLookup(guide,slug){
       label:seats==null||seats===0?'미선발':shared?'공동 모집':''}];
   };
 }
+// 일반·학사 2027 모집요강의 필답 과목표. 공식 모집표의 모집단위명으로만 조회한다.
+// 전체 전형 점수에는 대학에 따라 서류, 전적대 성적, 면접 등이 따로 반영된다.
+function naturalEnglishUnit(slug,row){
+  const name=row[0].replace(/[*★Ⓜ❖]+$/u,'');
+  switch(slug){
+    case 'gachon': return ['응용통계학과','도시계획학전공','조경학전공','식품생명공학과','식품영양학과','간호학과','치위생학과','물리치료학과','방사선학과'].includes(name);
+    case 'sookmyung': return ['생명시스템학부','인공지능공학부','컴퓨터과학전공','데이터사이언스전공','의류학과','식품영양학과'].includes(name);
+    case 'kookmin': return ['산림기후환경학과','식품영양학과'].includes(name);
+    case 'kw': return ['건축학과(5년제)','스포츠융합과학과'].includes(name);
+    case 'cuk': return name==='간호학과';
+    case 'uos': return name==='조경학과';
+    case 'ssu': return name==='건축학부 실내건축전공';
+    case 'ewha': return (row[1]==='신산업융합대학'&&row[2]==='자연')||row[1]==='간호대학';
+    case 'suwon': return row[1]==='자연';
+    case 'ddu': return row[1]==='자연'&&row[3]==='영어필답';
+    case 'kau': return name==='자유전공학부(이학/사회적성)';
+    default: return false;
+  }
+}
 export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
-  const lookups=new Map();
+  const lookups=new Map(),englishUnits=new Map();
   for(const {slug} of GUIDE_SCHOOLS.values()){
     const guide=guides instanceof Map?guides.get(slug):guides[slug];
-    if(guide)lookups.set(slug,['gachon','kau'].includes(slug)?simpleLookup(guide,slug):seatLookup(guide,slug));
+    if(!guide)continue;
+    lookups.set(slug,['gachon','kau'].includes(slug)?simpleLookup(guide,slug):seatLookup(guide,slug));
+    englishUnits.set(slug,new Set(guide.rows.filter(row=>naturalEnglishUnit(slug,row)).map(row=>normalizeUnit(row[0]))));
   }
   return {
     errors:[...errors],
@@ -54,7 +75,8 @@ export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
       const placement=lookup.describe?.(name,normalized,place);
       const clean=entries.map(entry=>{
         const status=entry.status||(/미선발/u.test(entry.label||'')?'not_offered':/재직자만/u.test(entry.label||'')?'restricted':'unknown');
-        return {...entry,status,unit:entry.unit||name,target:placement?.name&&!placement.name.includes(' · ')?placement.name:entry.unit||name,
+        const naturalEnglish=status==='offered'&&englishUnits.get(config.slug).has(normalizeUnit(entry.unit||name));
+        return {...entry,status,naturalEnglish,unit:entry.unit||name,target:placement?.name&&!placement.name.includes(' · ')?placement.name:entry.unit||name,
           campus:normalizeCampus(entry.campus||placement?.campus||place||(config.campuses.length===1?config.campuses[0]:'')),
           label:entry.label||'',match:entry.match||'verified'};
       });

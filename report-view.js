@@ -9,10 +9,6 @@ import {departmentMatcher} from './department-search.js';
   const kauName='한국항공대학교', airBusiness='항공·경영대학';
   const isAirBusiness=(school,name)=>school===kauName&&name===airBusiness;
   const matchesTrack=(track,row)=>reportModel.matchesTrack(track,row);
-  function matchesField(field,school,[name,actual]){
-    if(isAirBusiness(school,name))actual='인문';
-    return field==='전체'||field===actual||actual==='이학·사회';
-  }
   let access, master, report, selected, band, serial=0;
   let reportModel, currentMatch, historicalModel;
   let radarProfiles, analysisRow;
@@ -442,8 +438,8 @@ import {departmentMatcher} from './department-search.js';
     if(access.examRadar&&!radarProfiles)radarProfiles=Promise.all([sign('radar-profiles:path'),sign('radar-profiles:key')])
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
     const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles]=await Promise.all([
-      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261201-integrity-2'),
-      import('./admission-catalog.js?v=20261202-all-guides'),import('./history-evidence.js?v=20261201-integrity-1'),
+      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261202-english-exam'),
+      import('./admission-catalog.js?v=20261202-english-exam'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
       access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles
     ]);
@@ -623,7 +619,12 @@ import {departmentMatcher} from './department-search.js';
       ['명칭 연결',state.match==='direct'?'현재 명칭 일치':'과거 명칭 연결'],['모집 기준',admissionText(state)]]){
       const pair=el('div');pair.append(el('dt',term),el('dd',value));facts.append(pair);
     }
+    if(state.naturalEnglish){
+      const exam=el('div');exam.append(el('dt','2027 모집요강 필기과목'),el('dd','영어 단독','englishSubject'));facts.append(exam);
+    }
     section.append(facts);
+    if(state.naturalEnglish&&state.eligible&&row[8]?.some(p=>p.subject.includes('수학')))
+      section.append(el('p','올해 필기는 영어 한 과목입니다. 아래 수학 백분위는 과거 합격자와 비교할 때 사용하는 모의고사 성적입니다.','assessmentNote'));
     if(state.sources.length){
       const detail=el('details',null,'evidenceSources');detail.append(el('summary','연결된 학과 자료 '+state.sources.length+'개'));
       for(const source of state.sources){
@@ -656,7 +657,7 @@ import {departmentMatcher} from './department-search.js';
     $('quotaSchool').hidden=!school;
     if(school)$('quotaSchool').href='quotas/?school='+encodeURIComponent(school.school);
     $('quotaSchool').textContent='2027 모집인원·전형일정 ↗';
-    $('fieldBasis').hidden=!school;$('fieldBasis').textContent='학과별 모집 여부와 연결 근거를 확인한 결과입니다. 계열은 원자료와 상담용 분류를 따릅니다.';
+    $('fieldBasis').hidden=!school;$('fieldBasis').textContent='자연계 중 필기 영어만 보는 모집단위는 인문·자연에서 모두 볼 수 있습니다.';
     const active=rows.filter(r=>r.admission.eligible),review=rows.filter(r=>!r.admission.eligible&&!r[14]),closed=rows.filter(r=>r[14]);
     const provisional=active.filter(r=>r.admission.provisional).length;
     $('schoolIntegrity').textContent=school?(provisional===active.length&&active.length?'2027 모집표 미연결 · 참고 판정 '+active.length:'판정 '+active.length+(provisional?' (모집표 미연결 '+provisional+')':''))+' · 확인 필요 '+review.length+' · 미선발 '+closed.length:'';
@@ -670,7 +671,9 @@ import {departmentMatcher} from './department-search.js';
         const line=el('div',null,'dept'),title=el('div'),verdict=el('div',null,'verdict');
         lineRows.set(line,row);
         const heading=track==='전체'?t+'편입':name;
-        title.append(el('b',heading),el('small',[f,c,track==='전체'?'':t+'편입'].filter(Boolean).join(' · ')));
+        const meta=el('small',[state.naturalEnglish&&f!=='이학·사회'?'자연':f,c,track==='전체'?'':t+'편입'].filter(Boolean).join(' · '));
+        title.append(el('b',heading),meta);
+        if(state.naturalEnglish)meta.prepend(el('strong','필기 영어만','englishExamBadge'));
         const quota=el('small',admissionText(state,shownGroups,t),'currentSeats');title.append(quota);
         if(state.eligible&&challengeGaps.has(row)){const gap=challengeGaps.get(row),label=el('span',gapText(gap),'deptGap');label.dataset.gap=String(gap??Infinity);title.firstChild.after(label);}
         const verdictBadge=badge(state.eligible?b:state.label);
@@ -688,7 +691,7 @@ import {departmentMatcher} from './department-search.js';
           if(!group){group=el('section',null,'unitGroup');group.append(el('h3',name));groups.set(key,group);out.push(group);}
           group.append(line);
         }else out.push(line);
-        line.setAttribute('aria-label',[name,c,t,state.label].filter(Boolean).join(' · '));
+        line.setAttribute('aria-label',[name,c,t,state.naturalEnglish?'필기 영어만':'',state.label].filter(Boolean).join(' · '));
       }
       return out;
     }
@@ -710,7 +713,7 @@ import {departmentMatcher} from './department-search.js';
     const lines=[...$('rows').querySelectorAll('.dept')],picker=$('analysisUnit');
     picker.replaceChildren(...lines.map((line,i)=>{
       const row=lineRows.get(line),state=row.admission;
-      return new Option([row[0],row[3],state.currentCampus||row[2],state.eligible?'':state.label].filter(Boolean).join(' · '),String(i));
+      return new Option([row[0],row[3],state.currentCampus||row[2],state.naturalEnglish?'필기 영어만':'',state.eligible?'':state.label].filter(Boolean).join(' · '),String(i));
     }));
     function show(line){
       analysisRow=lineRows.get(line);
@@ -746,7 +749,7 @@ import {departmentMatcher} from './department-search.js';
     $('schools').replaceChildren(...visible.map(entry=>{
       const [i,b,distance]=entry;
       const school=report.schools[i], grades=school.rows.filter(r=>r.admission.eligible &&
-        matchesField(field,school.school,r) && matchesTrack(track,r));
+        reportModel.matchesField(field,school.school,r) && matchesTrack(track,r));
       const estimated=grades.length>0 && grades.every(r=>r[6]);
       const schoolBadge=badge(b==='판정 자료 없음'?'확인 필요':b);
       if(estimated)schoolBadge.append(' (예상)');

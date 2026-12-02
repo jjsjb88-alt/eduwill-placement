@@ -102,7 +102,8 @@ import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} 
     $('panelEmpty').hidden=true;$('panelContent').hidden=false;
     $('recordTitle').textContent=row.department;
     $('recordSchool').textContent=[row.school,row.track && row.track.replace(/편입(?:학)?$/,'')+'편입'].filter(Boolean).join(' / ');
-    $('recordMeta').textContent=[$('student').textContent,displayCampus,row.field,estimated].filter(Boolean).join(' · ');
+    const field=policy.get(key(row))?.state?.naturalEnglish&&row.field!=='이학·사회'?'자연':row.field;
+    $('recordMeta').textContent=[$('student').textContent,displayCampus,field,estimated].filter(Boolean).join(' · ');
     const grade=$('recordGrade');
     grade.querySelector('b').textContent=row.verdict==='판정 자료 없음'?'판정 미산출':row.verdict;
     const gradeLabel=grade.querySelector('small');
