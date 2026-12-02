@@ -4,7 +4,7 @@ import {gachonTrend,change,seatText} from './trend.js';
 
 const $=id=>document.getElementById(id);
 const gachon='가천대학교', kau='한국항공대학교', swu='서울여자대학교', sookmyung='숙명여자대학교', konkuk='건국대학교', kyonggi='경기대학교', kookmin='국민대학교', ewha='이화여자대학교';
-const kookminSource='https://admission.kookmin.ac.kr/datafiles/contents/2027%ED%95%99%EB%85%84%EB%8F%84_%ED%8E%B8%EC%9E%85%ED%95%99_%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95.pdf';
+const kookminSource='https://admission.kookmin.ac.kr/datafiles/contents/2027_%ED%8E%B8%EC%9E%85%ED%95%99_%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95.pdf';
 const gachonSource='https://admission.gachon.ac.kr/upload/BBS0021/20261123093522349J3D.PDF';
 const gachonHash='47830bd8d1b0f40e152ea6d6e8df00daa13e319d36817f2fb4a802d6194be434';
 const verified={
@@ -12,8 +12,8 @@ const verified={
     source:"https://admission.inha.ac.kr/ajaxfile/FR_SVC/FileDownload.do?FILE_ORG_NM=2027%ED%95%99%EB%85%84%EB%8F%84%20%EC%9D%B8%ED%95%98%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8E%B8%EC%9E%85%ED%95%99%20%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95.pdf&FILE_NM=202611/1796026267889_0.pdf",notice:"https://admission.inha.ac.kr/ajaxfile/FR_SVC/FileDownload.do?FILE_ORG_NM=2027%ED%95%99%EB%85%84%EB%8F%84%20%EC%9D%B8%ED%95%98%EB%8C%80%ED%95%99%EA%B5%90%20%ED%8E%B8%EC%9E%85%ED%95%99%20%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95.pdf&FILE_NM=202611/1796026267889_0.pdf#page=4"},
   '홍익대학교':{file:'hongik-2027',pages:[9, 10],hash:'bc4ead3ce7fd65412282adeb2e91ad08edc42e8532e9c1126d0356da9a2d8308',
     source:"https://www.hongik.ac.kr/kr/admission/recruitment-transfer.do?articleNo=160942&attachNo=94405&mode=download",notice:"https://www.hongik.ac.kr/kr/admission/recruitment-transfer.do?articleNo=160942&attachNo=94405&mode=download#page=8"},
-  '수원대학교':{file:'suwon-2027',pages:[13, 14],hash:'1f927143d890a3d3a50a83e24eb5f863d4522a453415fbb360df92cabe8e391a',
-    source:"https://ipsi.suwon.ac.kr/download/306c7551303448566a497533473056783537624c4c4556474b68476b67514656764a585a492f586177503071434b64595767493453632b386d454a56784a6574",notice:"https://ipsi.suwon.ac.kr/board/notice/read/6359"},
+  '수원대학교':{file:'suwon-2027',pages:[14, 15],hash:'229b5408e60821395b95101615e87c8f3b6d69b3ca66e63ee53e869e128b6ab6',
+    source:"https://ipsi.suwon.ac.kr/upload_data/guide/1796091068_7491.pdf",notice:"https://ipsi.suwon.ac.kr/board/notice/read/6359"},
   '연세대학교(서울)':{file:'yonsei-2027',pages:[10, 11],hash:'7bc0d466e0d58d394ac5fbcde2cc77ad4231df790c7492e3f54ca8975a527ffa',
     source:"https://admission.yonsei.ac.kr/seoul/upload/guide/20261127110713ZQ7EE9.PDF",notice:"https://admission.yonsei.ac.kr/seoul/upload/guide/20261127110713ZQ7EE9.PDF#page=7"},
   '숭실대학교':{file:'ssu-2027',pages:[6],hash:'3edd77b9ee2d72dbd99daa2d58e9c518aba9f509d72dbd92e86ea056a872daad',
@@ -39,7 +39,7 @@ const verified={
   [kyonggi]:{file:'kyonggi-2027',pages:[5,6],hash:'d29d9e9fcaae247a6a0123a061b9730699dfb78e1e737b8f0e1305ae50e30bfe',
     source:'https://enter.kyonggi.ac.kr/cms/FR_BBS_CON/BoardView.do?BBS_SEQ=4058&BOARD_SEQ=3&CONTENTS_NO=3&MENU_ID=280&SITE_NO=2',
     notice:'https://enter.kyonggi.ac.kr/cms/FR_BBS_CON/BoardView.do?BBS_SEQ=4387&BOARD_SEQ=1&CONTENTS_NO=3&MENU_ID=210&SITE_NO=2'},
-  [kookmin]:{file:'kookmin-2027',pages:[4,5],hash:'4a46d963a32b9db9048c7be4316f70847d8c75e126790d5c01ba92ecfae2e5c3',
+  [kookmin]:{file:'kookmin-2027',pages:[4,5],hash:'175baf847f973fabc93a1b80b413ec41a14515744558ce5101e1ff8ed6b92465',
     source:kookminSource,notice:kookminSource+'#page=6'},
   [ewha]:{file:'ewha-2027',pages:[3,4],hash:'c66e784356b8e292ddc4ece2e5cc19eb7bea76e17405504b57c02c74a7a4290b',
     source:'https://admission.ewha.ac.kr/upload/GUIDES/20261125164435DWJL58.pdf',notice:'https://admission.ewha.ac.kr/upload/GUIDES/20261125164435DWJL58.pdf#page=5'}
@@ -136,7 +136,7 @@ const schedules={
     ]
   },
   "서울여자대학교": {
-    "source": "https://admission.swu.ac.kr/bbs/board.php?bo_table=notice&wr_id=29301",
+    "source": "https://admission.swu.ac.kr/bbs/board.php?bo_table=notice&sca=%ED%8E%B8%EC%9E%85%ED%95%99",
     "rows": [
       [
         "원서접수",
@@ -306,6 +306,7 @@ async function lookup(raw){
   if(Object.hasOwn(schedules,school)){
     const {source,rows}=schedules[school];
     showSchedule(school,source,rows);
+    if(school===swu)$('scheduleTitle').textContent=school+' 2027학년도 전형일정(예정 · 11월 27일 공지 기준)';
   }
   $('feedback').textContent='모집표 조회 중…';
   try{
