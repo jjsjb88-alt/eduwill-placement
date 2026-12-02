@@ -82,12 +82,16 @@
     const campusKey=campus?school+'('+campus+')':null;
     const key=campusKey&&profiles[campusKey]?campusKey:school;
     const profile=profiles[key];
+    focus.hidden=true;focus.replaceChildren();
+    const scope={school,campus,field:group};
+    if(window.PlacementDifficulty?.render(host,report,scope)){renderPercentile(row,name);return;}
     const axes=sixAxes(data?.axes);
     const mine=labels.map((_,i)=>count(axes[i]?.[0])&&axes[i][0]>=10&&percent(axes[i][1])?axes[i][1]:null);
     host.replaceChildren(node('h3','대학 기출 난도 비교'));
     focus.hidden=true;focus.replaceChildren();
     const status=node('div',null,'radarPending');
     status.append(node('strong','난도 기준 비교 · 산출 전'),node('p','문항별 난도가 연결되어야 학생의 해결 수준과 대학 기출의 요구 수준을 비교할 수 있습니다. 현재 자료로는 충족·부족을 판단할 수 없습니다.'));
+    if(data?.difficulty||report.profiles?.difficulty)status.append(node('p',window.PlacementDifficulty?.inspect(report,scope).reason||'난도 비교 모듈을 확인해 주세요.'));
     host.append(status,node('h4','학생의 영어 기출 풀이 기록','radarSubheading'));
     const legend=node('div',null,'radarLegend');
     legend.append(node('span','관측 정답률 · 난도 미보정','studentKey'));

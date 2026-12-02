@@ -1,8 +1,9 @@
-import {seatLookup} from './quotas/counseling-seats.js?v=20261202-all-guides';
+import {seatLookup} from './quotas/counseling-seats.js?v=20261202-sj-khu';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
-import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261201-integrity-1';
+import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261202-sj-khu';
 
 export const GUIDE_SCHOOLS=new Map([
+  ['세종대학교',{slug:'sejong',campuses:['서울']}],['경희대학교',{slug:'khu',campuses:['서울','국제']}],
   ['인하대학교',{slug:'inha',campuses:["인천"]}],
   ['홍익대학교',{slug:'hongik',campuses:["서울", "세종"]}],
   ['수원대학교',{slug:'suwon',campuses:["화성"]}],

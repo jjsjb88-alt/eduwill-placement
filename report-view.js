@@ -438,8 +438,8 @@ import {departmentMatcher} from './department-search.js';
     if(access.examRadar&&!radarProfiles)radarProfiles=Promise.all([sign('radar-profiles:path'),sign('radar-profiles:key')])
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
     const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles]=await Promise.all([
-      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261202-english-exam'),
-      import('./admission-catalog.js?v=20261202-english-exam'),import('./history-evidence.js?v=20261201-integrity-1'),
+      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261202-sj-khu'),
+      import('./admission-catalog.js?v=20261202-sj-khu'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
       access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles
     ]);
@@ -448,10 +448,7 @@ import {departmentMatcher} from './department-search.js';
     const catalog=await catalogModule.loadAdmissionCatalog(original.schools,{refresh});
     if(token!==serial)return;
     reportModel=model;historicalModel=historyModule;currentMatch=match;
-    // The radar supplement only supplies raw accuracy and relative paper ranks.
-    // Its fitFields have no verified difficulty calibration; do not present them
-    // as evidence that this student meets a university's requirements.
-    if(access.examRadar)original.examFit=undefined;
+    if(access.examRadar)original.examFit=undefined; // Legacy paper ranks are not calibrated ability.
     else original.examFit??=examFit?.loadFailed?undefined:examFit||undefined;
     original.pastScores=Array.isArray(pastScores)?pastScores:[];
     const data=model.prepareReport(original,catalog);

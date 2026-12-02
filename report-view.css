@@ -160,6 +160,14 @@ polygon.studentShape{fill-opacity:.13}
 .radarPending{padding:11px 13px;background:#f0f1e9;border-left:3px solid #899377;line-height:1.65}
 .radarPending strong{font-size:.82rem;color:var(--green)}.radarPending p{margin:4px 0 0;font-size:.78rem;color:var(--sub)}
 .radarSubheading{font-size:.85rem;margin:15px 0 5px}.schoolReference{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.difficultyControl{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.85rem;margin:12px 0}
+.difficultyControl select{min-width:0;max-width:200px;padding:5px 8px}
+.difficultySchool{fill:#ab7248;stroke:#ab7248;stroke-width:1.8}polygon.difficultySchool{fill-opacity:.07;stroke-dasharray:5 4}
+.radarLegend .difficultyKey:before{border-color:#ab7248;border-bottom-style:dashed}
+.difficultySummary{background:#f0f1e9;padding:10px 12px;margin:10px 0;font-size:.8rem}.difficultySummary p{margin:4px 0 0}
+.difficultyTable{overflow-x:auto}.difficultyTable table{width:100%}.difficultyTable small{display:block;color:var(--sub);font-size:.68rem;white-space:nowrap}
+.difficultyState.below{color:#94502a}.difficultyState.above{color:#285941}.difficultyState.uncertain{color:#756537}
+.difficultyDemo{background:#f6e5bc;padding:8px 10px;font-size:.78rem;line-height:1.6}
 #radarCard details p{margin:6px 0}#radarCard th,#radarCard td{padding:4px;font-size:.78rem}
 .analysisEmpty{margin-top:8px}.analysisGrade{display:flex;justify-content:space-between;align-items:start;gap:8px}
 .analysisGrade strong{font:700 21px/1.4 Batang,Georgia,serif}.analysisRange{margin-top:15px}.analysisRange p{font-size:.87rem}

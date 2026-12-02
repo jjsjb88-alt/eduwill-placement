@@ -1,5 +1,5 @@
 import directory,{campuses,pendingNames} from './unit-names.js?v=20261126-admission-unitssejong';
-import {ADMISSION_YEAR,MODEL_VERSION,normalizeTrack,normalizeUnit,normalizeCampus,campusList,schoolIdentity,unitIdentity,legacyRecordKey} from './admission-identity.js?v=20261201-integrity-1';
+import {ADMISSION_YEAR,MODEL_VERSION,normalizeTrack,normalizeUnit,normalizeCampus,campusList,schoolIdentity,unitIdentity,legacyRecordKey} from './admission-identity.js?v=20261202-sj-khu';
 
 const order=['도전','적정','안정'];
 const multipleCampusSchools=new Set([...Object.keys(campuses),'가천대학교','가톨릭대학교']);
@@ -138,6 +138,7 @@ export function reconcileSchool(school,catalog,metrics){
         const status=entry.status||resolution.status;
         if(!['offered','not_offered','restricted'].includes(status))issues.push(problem(status==='unavailable'?'guide-load':status==='unverified'?'unverified-guide':'unknown-admission',resolution.label||'올해 모집 여부를 확인해야 합니다.'));
         const scoreIssues=validateVerdict(row,metrics);
+        if(entry.status==='offered'&&entry.scoreNote)scoreIssues.push(problem('selection-method',entry.scoreNote));
         const source=sourceFor(school.school,original,reason);
         const id=unitIdentity(base,currentCampus||evidence.join('·'),track,name);
         const state={id,year:ADMISSION_YEAR,version:MODEL_VERSION,status,entries:[entry],placement:resolution.placement,

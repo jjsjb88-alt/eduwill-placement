@@ -5,12 +5,13 @@ import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomBytes,createHmac,createCipheriv,pbkdf2Sync} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
+import {syntheticBank,syntheticStudent} from './synthetic-difficulty.mjs';
 
 const source=fileURLToPath(new URL('../',import.meta.url)),destination=resolve(process.argv[2]||'/tmp/placement-synthetic-'+Date.now());
 if(destination===resolve(source)||destination.startsWith(resolve(source)+'/'))throw Error('Use a new directory outside the source repository.');
 await mkdir(destination,{recursive:true});
 if((await readdir(destination)).length)throw Error('Preview destination must be empty.');
-for(const name of ['full-2026.html','report-view.js','report-view.css','report-radar.js','department-search.js','report-units.js','unit-names.js','admission-identity.js','admission-catalog.js','history-evidence.js','application-ui.js','application-policy.js','quotas'])await cp(join(source,name),join(destination,name),{recursive:true});
+for(const name of ['full-2026.html','password-keyboard.js','report-view.js','report-view.css','report-radar.js','report-difficulty.js','department-search.js','report-units.js','unit-names.js','admission-identity.js','admission-catalog.js','history-evidence.js','application-ui.js','application-policy.js','quotas'])await cp(join(source,name),join(destination,name),{recursive:true});
 let html=await readFile(join(destination,'full-2026.html'),'utf8');
 html=html.replace('id="password"', 'id="password" value="integrity-preview-only"');
 html=html.replace('<body>','<body><p class="previewBanner">합성 자료 검수용 · 실제 학생·상담 계정과 연결되지 않습니다.</p>');
@@ -32,7 +33,7 @@ await file(sign('historical:path').toString('hex'),sign('historical:key'),{regis
 const supplements={'exam-fit':{},'past-scores':{},'exam-radar':{}};
 const profileKeys=['국민대학교','경기대학교(수원)','가천대학교','한양대학교(서울)','한양대학교(ERICA)'];
 const profileFields=Object.fromEntries(['전체','인문','자연'].map(field=>[field,Object.fromEntries(profileKeys.map(key=>[key,{papers:3,years:[2024,2025,2026],axes:[25,35,45,30,20,40]}]))]));
-await file(sign('radar-profiles:path').toString('hex'),sign('radar-profiles:key'),{labels:['어휘력','문법·어법','독해','논리·추론','깊은 추론','고난도 어휘'],fields:profileFields});
+await file(sign('radar-profiles:path').toString('hex'),sign('radar-profiles:key'),{labels:['어휘력','문법·어법','독해','논리·추론','깊은 추론','고난도 어휘'],fields:profileFields,difficulty:syntheticBank()});
 for(const [name,score] of [['검수서하',90],['검수민준',65]]){
   const id=randomBytes(32).toString('hex'),key=randomBytes(32),studentId=randomBytes(32).toString('hex');
   const report={name,branch:'에듀윌 편입 부평학원 · 합성 검수',asof:'2026-12-01',metrics:[score.toFixed(1),'80.0'],history:[['2026.11.01','합성 모의고사','영어','80',score.toFixed(1),'100명','반영']],archiveBands:{영어:[score>80?2:0,score>70?2:1,score>80?2:1]},schools:[
@@ -45,6 +46,7 @@ for(const [name,score] of [['검수서하',90],['검수민준',65]]){
   supplements['past-scores'][id]=encrypt(Buffer.from(JSON.stringify([[2026,'국민대학교','영어',70,100]])),key,'past-scores:'+id).toString('base64');
   supplements['exam-fit'][id]=encrypt(Buffer.from(JSON.stringify({attempts:4,fields:{전체:['국민대학교'],인문:['국민대학교'],자연:[]}})),key,'exam-fit:'+id).toString('base64');
   const radar={attempts:4,questions:120,axes:score>80?[[20,85],[25,80],[30,90],[20,85],[15,80],[10,90]]:[[20,60],[15,0],[30,65],[9,80],[20,50],[26,60]],focus:{인문:{국민대학교:0}},fitFields:{전체:profileKeys,인문:profileKeys,자연:[]}};
+  radar.difficulty=syntheticStudent(score>80);
   supplements['exam-radar'][id]=encrypt(Buffer.from(JSON.stringify(radar)),key,'exam-radar:'+id).toString('base64');
 }
 for(const [name,data] of Object.entries(supplements))await writeFile(join(folder,name+'.json'),JSON.stringify(data));

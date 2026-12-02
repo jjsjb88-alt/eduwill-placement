@@ -79,7 +79,7 @@ test('school maximum and shared capacity retain their qualified meaning',()=>{
 for(const [name,{slug,campuses:places}] of GUIDE_SCHOOLS)test('official guide resolves exact entries: '+name,()=>{
   const guide=guides.get(slug);let checked=0;
   for(const [i,r] of guide.rows.entries())for(const [t,column] of [['일반',0],['학사',1]]){
-    const campus=['kyonggi','cuk','hongik'].includes(slug)?r[1]:slug==='gachon'?(r[0].includes('Ⓜ')?'메디컬':'글로벌'):places[0];
+    const campus=['kyonggi','cuk','hongik','khu'].includes(slug)?r[1]:slug==='gachon'?(r[0].includes('Ⓜ')?'메디컬':'글로벌'):places[0];
     const resolved=catalog.resolve(name,r[0],t,campus);
     assert(resolved.entries.length,name+r[0]);
     if(guide.counseling){
