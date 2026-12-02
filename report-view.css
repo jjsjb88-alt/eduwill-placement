@@ -153,10 +153,13 @@ main:has(#report:not([hidden])){max-width:1480px}
 #radarCard{border-right:1px solid var(--line)}#radarCard svg{display:block;width:100%;max-height:208px}
 #radarCard svg text{font:12px "Malgun Gothic",sans-serif;fill:var(--green);letter-spacing:0}
 .radarGrid{fill:none;stroke:#d9dfd5;stroke-width:1}.studentShape{fill:#33644f;stroke:#33644f;stroke-width:2}
-polygon.studentShape{fill-opacity:.13}.paperShape{fill:#ab7248;stroke:#ab7248;stroke-width:1.8}polygon.paperShape{fill-opacity:.07;stroke-dasharray:5 4}
+polygon.studentShape{fill-opacity:.13}
 .radarLegend{display:flex;gap:4px 12px;flex-wrap:wrap}.radarLegend span,#radarCard details,.analysisEmpty,.analysisRange small{color:var(--sub);font-size:.78rem}
 .radarLegend span:before{content:"";display:inline-block;vertical-align:middle;width:14px;margin-right:5px;border-bottom:2px solid #33644f}
-.radarLegend .paperKey:before{border-color:#ab7248;border-bottom-style:dashed}
+.radarLegend small{font-size:.75rem;color:var(--sub)}
+.radarPending{padding:11px 13px;background:#f0f1e9;border-left:3px solid #899377;line-height:1.65}
+.radarPending strong{font-size:.82rem;color:var(--green)}.radarPending p{margin:4px 0 0;font-size:.78rem;color:var(--sub)}
+.radarSubheading{font-size:.85rem;margin:15px 0 5px}.schoolReference{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
 #radarCard details p{margin:6px 0}#radarCard th,#radarCard td{padding:4px;font-size:.78rem}
 .analysisEmpty{margin-top:8px}.analysisGrade{display:flex;justify-content:space-between;align-items:start;gap:8px}
 .analysisGrade strong{font:700 21px/1.4 Batang,Georgia,serif}.analysisRange{margin-top:15px}.analysisRange p{font-size:.87rem}

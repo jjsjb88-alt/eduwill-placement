@@ -448,7 +448,10 @@ import {departmentMatcher} from './department-search.js';
     const catalog=await catalogModule.loadAdmissionCatalog(original.schools,{refresh});
     if(token!==serial)return;
     reportModel=model;historicalModel=historyModule;currentMatch=match;
-    if(access.examRadar)original.examFit=radar?.fitFields?{attempts:radar.attempts,fields:radar.fitFields}:undefined;
+    // The radar supplement only supplies raw accuracy and relative paper ranks.
+    // Its fitFields have no verified difficulty calibration; do not present them
+    // as evidence that this student meets a university's requirements.
+    if(access.examRadar)original.examFit=undefined;
     else original.examFit??=examFit?.loadFailed?undefined:examFit||undefined;
     original.pastScores=Array.isArray(pastScores)?pastScores:[];
     const data=model.prepareReport(original,catalog);
