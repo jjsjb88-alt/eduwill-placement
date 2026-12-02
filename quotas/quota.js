@@ -7,6 +7,10 @@ const kookminSource='https://admission.kookmin.ac.kr/datafiles/contents/2027%ED%
 const gachonSource='https://admission.gachon.ac.kr/upload/BBS0021/20261123093522349J3D.PDF';
 const gachonHash='47830bd8d1b0f40e152ea6d6e8df00daa13e319d36817f2fb4a802d6194be434';
 const verified={
+  '숭실대학교':{file:'ssu-2027',pages:[6],hash:'3edd77b9ee2d72dbd99daa2d58e9c518aba9f509d72dbd92e86ea056a872daad',
+    source:"https://iphak.ssu.ac.kr/upload/SSU%281%29_261201143032.pdf",notice:"https://iphak.ssu.ac.kr/upload/SSU%281%29_261201143032.pdf#page=7"},
+  '동덕여자대학교':{file:'ddu-2027',pages:[5],hash:'b987d1f6f5c8829a424c05b1c5830ca36c4a46485ad457a85111af6f65404122',
+    source:"https://ipsi.dongduk.ac.kr/afile/fileDownload/D6smn",notice:"https://ipsi.dongduk.ac.kr/ipsi/contents/admhelper-notice.do?id=92473&schM=view"},
   '광운대학교':{file:'kw-2027',pages:[3],hash:'51d5eea4990314bdf67f12e90810a234efc84f475e1e6cd4a7f63783dcc204d8',
     source:"https://iphak.jcoresystem.kr/upload_data/mojib/20261201112137_70.pdf",notice:"https://iphak.jcoresystem.kr/upload_data/mojib/20261201112137_70.pdf#page=4"},
   '가톨릭대학교':{file:'cuk-2027',pages:[5],hash:'39d94e40c7fccc6fc309d9bdbb80a11670a66485680c0ee9c3497cd54baf4a82',
@@ -48,7 +52,7 @@ const notes=document.querySelector('#textTable p'), gachonNotes=notes.textConten
 const swuSource='https://admission.swu.ac.kr/bbs/board.php?bo_table=flashpaper&sca=%ED%8E%B8%EC%9E%85%ED%95%99&sub_ck=1';
 const schoolName=s=>({가천대:gachon,서울여대:swu,항공대:kau,한국항공대:kau,수원대:'수원대학교',
   숙대:sookmyung,숙명대:sookmyung,숙명여대:sookmyung,건국대:konkuk,'건국대(서울)':konkuk,'건국대학교(서울)':konkuk,
-  경기대:kyonggi,'경기대(수원)':kyonggi,'경기대(서울)':kyonggi,국민대:kookmin,이화여대:ewha,이대:ewha,'광운대':'광운대학교','가톨릭대':'가톨릭대학교','단국대(죽전)':'단국대학교(죽전)','서울시립대':'서울시립대학교','단국대':'단국대학교(죽전)','단국대학교':'단국대학교(죽전)','단국대죽전':'단국대학교(죽전)',시립대:'서울시립대학교'}[s] || s);
+  경기대:kyonggi,'경기대(수원)':kyonggi,'경기대(서울)':kyonggi,국민대:kookmin,이화여대:ewha,이대:ewha,'광운대':'광운대학교','가톨릭대':'가톨릭대학교','단국대(죽전)':'단국대학교(죽전)','서울시립대':'서울시립대학교','단국대':'단국대학교(죽전)','단국대학교':'단국대학교(죽전)','단국대죽전':'단국대학교(죽전)',시립대:'서울시립대학교','숭실대':'숭실대학교','동덕여대':'동덕여자대학교'}[s] || s);
 function schoolValue(raw){
   const value=schoolName(raw.normalize('NFKC').trim().replace(/\s+/g,''));
   if(typeof value!=='string'||!value||value.length>80||/[\/\x00-\x1f]/.test(value)||/^\.\.?$/.test(value))throw Error('학교 이름을 확인해 주세요.');

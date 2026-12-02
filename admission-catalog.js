@@ -3,6 +3,8 @@ import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
 import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261201-integrity-1';
 
 export const GUIDE_SCHOOLS=new Map([
+  ['숭실대학교',{slug:'ssu',campuses:['서울']}],
+  ['동덕여자대학교',{slug:'ddu',campuses:['서울']}],
   ['광운대학교',{slug:'kw',campuses:['서울']}],['가톨릭대학교',{slug:'cuk',campuses:['성심','성의','성신']}],
   ['단국대학교',{slug:'dku',campuses:['죽전']}],['서울시립대학교',{slug:'uos',campuses:['서울']}],
   ['숙명여자대학교',{slug:'sookmyung',campuses:['서울']}],['건국대학교',{slug:'konkuk',campuses:['서울']}],
