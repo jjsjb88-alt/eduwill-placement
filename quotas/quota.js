@@ -1,3 +1,4 @@
+import {departmentMatcher} from '../department-search.js';
 import {account,login,logout,quotaAdmin,quotaGuide,quotaExcerpt,publishQuota} from '../application-store.js';
 import {gachonTrend,change,seatText} from './trend.js';
 
@@ -269,12 +270,12 @@ function showTrend({before,after,names}){
   $('trendTrack').replaceChildren(...headers.map(label=>new Option(label,label)));
   $('trendQuery').value='';
   function filter(){
-    const col=headers.indexOf($('trendTrack').value)+1,query=$('trendQuery').value.trim();
+    const col=headers.indexOf($('trendTrack').value)+1,matchesName=departmentMatcher($('trendQuery').value);
     const rows=[];
     for(const [name,pair] of names){
       const a=pair.before?.[col],b=pair.after?.[col];
       const label=name+(pair.oldName?' (2026 '+pair.oldName+')':'');
-      if(!label.includes(query)||(a==null&&b==null))continue;
+      if(!matchesName(label)||(a==null&&b==null))continue;
       rows.push(tableRow([label,seatText(pair,'before',col),seatText(pair,'after',col),pair.reorganized?'조직 개편':change(a,b)]));
     }
     if(!rows.length){

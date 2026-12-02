@@ -1,3 +1,4 @@
+import {departmentMatcher} from './department-search.js';
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
@@ -117,14 +118,14 @@
   function archiveRows(){
     if(!report||!historical||!$('archive').open)return;
     const {registry,links}=historical, school=$('archiveSchool').value, track=$('archiveTrack').value;
-    const linked=$('archiveSource').value==='links', q=normalize($('archiveQuery').value);
+    const linked=$('archiveSource').value==='links', matchesName=departmentMatcher($('archiveQuery').value);
     const frag=document.createDocumentFragment();
     let count=0;
     for(const [i,r] of (linked?links:registry).entries()){
       const [s,c,t,name,data]=linked?r:[r[0],'',r[1],r[2],r[3]];
       if(schoolBase(s)!==school||(track!=='전체'&&track!==t))continue;
       const names=linked?Object.values(data).flatMap(d=>Array.isArray(d[1])?d[1].map(id=>registry[id]?.[2]).filter(Boolean):[]):[];
-      if(![name,...names].some(n=>normalize(n).includes(q)))continue;
+      if(![name,...names].some(matchesName))continue;
       const block=el('details'), title=el('summary');
       title.textContent=[name,c||s.match(/\((.*)\)$/)?.[1],t+'편입'].filter(Boolean).join(' · ');
       block.append(title);
@@ -647,8 +648,9 @@
     $('schoolPastScores').hidden=!schoolScores.length;
     $('schoolPastScores').textContent=schoolScores.length?'기출 OMR · '+schoolScores.map(([year,,subject,score,max])=>year+' '+subject+' '+scoreText(score,max)).join(' · '):'';
     const q=normalize($('department').value),field=$('field').value,track=$('track').value;
+    const matchesName=departmentMatcher(q);
     const matching=(school?.rows||[]).filter(row=>reportModel.matchesTrack(track,row)&&
-      [row[0],...(row.admission.sources.map(s=>s.department)),...(school.majors?.[row[0]]||[]),row.admission.placement?.faculty||''].some(n=>normalize(n).includes(q)));
+      [row[0],...(row.admission.sources.map(s=>s.department)),...(school.majors?.[row[0]]||[]),row.admission.placement?.faculty||''].some(matchesName));
     const rows=matching.filter(row=>reportModel.matchesField(field,school.school,row));
     $('allFields').hidden=matching.length===rows.length;$('allFields').textContent='계열 전체로 보기 ('+matching.length+'건)';
     $('quotaSchool').hidden=!school;
@@ -691,7 +693,15 @@
       return out;
     }
     const elements=build(active);
-    if(!active.length&&school)elements.push(el('p',rows.length?'현재 판정에 사용할 학과가 없습니다. 아래 확인 자료에서 근거를 살펴보세요.':'검색 조건에 맞는 학과가 없습니다.','emptyAssessment'));
+    if(!active.length&&school){
+      let message='검색 조건에 맞는 학과가 없습니다.';
+      if(rows.length)message='현재 판정에 사용할 학과가 없습니다. 아래 확인 자료에서 근거를 살펴보세요.';
+      else if(matching.length){
+        const fields=matching.map(r=>isAirBusiness(school.school,r[0])?'인문':r[1]).filter(Boolean);
+        message=([...new Set(fields)].join('·')||'다른')+' 계열에 검색 결과가 있습니다. 위에서 ‘계열 전체로 보기’를 선택해 주세요.';
+      }
+      elements.push(el('p',message,'emptyAssessment'));
+    }
     if(review.length){const group=el('details',null,'reviewGroup');group.open=!!q||!active.length;group.append(el('summary','확인 필요 '+review.length+'개'),el('p','연결 근거 또는 모집·성적 정보를 확인한 뒤 현재 판정에 반영합니다.'),...build(review));elements.push(group);}
     if(closed.length){const group=el('details',null,'closedGroup');group.open=!!q;group.append(el('summary','2027 미선발 · 과거 자료 '+closed.length+'개'),...build(closed));elements.push(group);}
     $('rows').replaceChildren(...elements);sortChallengeDepartments($('rows'));$('rows').scrollTop=0;
