@@ -448,7 +448,7 @@ import {departmentMatcher} from './department-search.js';
     const catalog=await catalogModule.loadAdmissionCatalog(original.schools,{refresh});
     if(token!==serial)return;
     reportModel=model;historicalModel=historyModule;currentMatch=match;
-    if(access.examRadar)original.examFit=radar?.fitFields?{attempts:radar.attempts,fields:radar.fitFields}:undefined;
+    if(access.examRadar)original.examFit=undefined; // Legacy paper ranks are not calibrated ability.
     else original.examFit??=examFit?.loadFailed?undefined:examFit||undefined;
     original.pastScores=Array.isArray(pastScores)?pastScores:[];
     const data=model.prepareReport(original,catalog);

@@ -26,10 +26,10 @@ test('nine previously excluded units and their current aliases are consistently 
   for(const [s,n,t,c] of examples){const [r]=get(s,[row(n,t,c)]);assert.equal(r.admission.status,'not_offered',s+n);assert.equal(r.admission.label,'미선발');assert.equal(countsForSchool(r),false);assert.equal(r.admission.canApply,false);}
 });
 test('closed rows cannot move the school median or distance; schools without a 2027 guide stay provisional',()=>{
-  const data=run(school('국민대학교',[row('경영학부 경영학전공'),row('교육학과','학사'),row('유라시아학과','학사')]),school('연세대학교',[row('영어영문학과')]));
+  const data=run(school('국민대학교',[row('경영학부 경영학전공'),row('교육학과','학사'),row('유라시아학과','학사')]),school('덕성여자대학교',[row('영어영문학과')]));
   assert.equal(data.views['전체|전체'].find(v=>v[0]===0)[1],'안정');
   // Review 2026-12-01: hiding every non-guide school removed most of the counselling board.
-  const yonsei=data.schools[1].rows[0].admission;assert.equal(yonsei.status,'unverified');assert.equal(yonsei.provisional,true);
+  const unverified=data.schools[1].rows[0].admission;assert.equal(unverified.status,'unverified');assert.equal(unverified.provisional,true);
   assert.equal(data.views['전체|전체'].find(v=>v[0]===1)[1],'안정');
   assert.equal(data.integrity.ready,1);assert.equal(data.integrity.provisional,1);assert.equal(data.integrity.closed,2);assert.equal(data.integrity.review,0);
 });
@@ -79,7 +79,7 @@ test('school maximum and shared capacity retain their qualified meaning',()=>{
 for(const [name,{slug,campuses:places}] of GUIDE_SCHOOLS)test('official guide resolves exact entries: '+name,()=>{
   const guide=guides.get(slug);let checked=0;
   for(const [i,r] of guide.rows.entries())for(const [t,column] of [['일반',0],['학사',1]]){
-    const campus=slug==='kyonggi'||slug==='cuk'?r[1]:slug==='gachon'?(r[0].includes('Ⓜ')?'메디컬':'글로벌'):places[0];
+    const campus=['kyonggi','cuk','hongik','khu'].includes(slug)?r[1]:slug==='gachon'?(r[0].includes('Ⓜ')?'메디컬':'글로벌'):places[0];
     const resolved=catalog.resolve(name,r[0],t,campus);
     assert(resolved.entries.length,name+r[0]);
     if(guide.counseling){
