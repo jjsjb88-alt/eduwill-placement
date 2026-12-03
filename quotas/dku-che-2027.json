@@ -1,0 +1,1933 @@
+{
+  "headers": [
+    "계열",
+    "단과대학",
+    "일반",
+    "학사",
+    "일반·전적대성적",
+    "일반·실적우수",
+    "일반·보건",
+    "일반·의약학",
+    "일반·실기",
+    "학사·전적대성적",
+    "학사·보건",
+    "학사·실기",
+    "교육기회 배려",
+    "농어촌",
+    "재직자",
+    "의료인력"
+  ],
+  "rows": [
+    [
+      "아시아중동학부/중국학전공",
+      "인문",
+      "외국어",
+      15,
+      1,
+      15,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null
+    ],
+    [
+      "아시아중동학부/일본학전공",
+      "인문",
+      "외국어",
+      8,
+      1,
+      8,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null
+    ],
+    [
+      "아시아중동학부/몽골학전공",
+      "인문",
+      "외국어",
+      6,
+      1,
+      6,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "아시아중동학부/중동학전공",
+      "인문",
+      "외국어",
+      7,
+      1,
+      7,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "아시아중동학부/베트남학전공",
+      "인문",
+      "외국어",
+      3,
+      null,
+      3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null
+    ],
+    [
+      "유럽중남미학부/독일학전공",
+      "인문",
+      "외국어",
+      6,
+      null,
+      6,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "유럽중남미학부/프랑스학전공",
+      "인문",
+      "외국어",
+      4,
+      null,
+      4,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "유럽중남미학부/스페인중남미학전공",
+      "인문",
+      "외국어",
+      8,
+      1,
+      8,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "유럽중남미학부/러시아학전공",
+      "인문",
+      "외국어",
+      4,
+      1,
+      4,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null
+    ],
+    [
+      "유럽중남미학부/포르투갈브라질학전공",
+      "인문",
+      "외국어",
+      5,
+      null,
+      5,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "영어과",
+      "인문",
+      "외국어",
+      22,
+      1,
+      22,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "글로벌한국어과",
+      "인문",
+      "외국어",
+      1,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null
+    ],
+    [
+      "공공정책학과",
+      "인문",
+      "공공인재",
+      14,
+      1,
+      14,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "공공정책학과(야)",
+      "인문",
+      "공공인재",
+      13,
+      1,
+      13,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      5,
+      null
+    ],
+    [
+      "사회복지학과",
+      "인문",
+      "공공인재",
+      5,
+      1,
+      5,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "식품자원경제학과",
+      "인문",
+      "공공인재",
+      10,
+      1,
+      10,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "수학과",
+      "자연",
+      "과학기술",
+      11,
+      1,
+      11,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "물리학과",
+      "자연",
+      "과학기술",
+      10,
+      1,
+      10,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null
+    ],
+    [
+      "화학과",
+      "자연",
+      "과학기술",
+      13,
+      1,
+      13,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      1,
+      1,
+      null,
+      null
+    ],
+    [
+      "식품영양학과",
+      "자연",
+      "과학기술",
+      7,
+      1,
+      7,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "신소재공학과",
+      "자연",
+      "과학기술",
+      6,
+      1,
+      6,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null
+    ],
+    [
+      "에너지공학과",
+      "자연",
+      "과학기술",
+      13,
+      1,
+      13,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "경영공학과",
+      "자연",
+      "과학기술",
+      13,
+      1,
+      13,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null
+    ],
+    [
+      "제약공학과",
+      "자연",
+      "과학기술",
+      5,
+      1,
+      5,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "생명자원학부/식량생명공학전공",
+      "자연",
+      "바이오융합",
+      5,
+      1,
+      5,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null
+    ],
+    [
+      "생명자원학부/동물생명공학전공",
+      "자연",
+      "바이오융합",
+      7,
+      1,
+      7,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      2,
+      null,
+      null,
+      null
+    ],
+    [
+      "생명자원학부/환경원예학전공",
+      "자연",
+      "바이오융합",
+      9,
+      1,
+      9,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "생명자원학부/녹지조경학전공",
+      "자연",
+      "바이오융합",
+      6,
+      1,
+      6,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "의생명과학부/의생명시스템학전공",
+      "자연",
+      "바이오융합",
+      3,
+      1,
+      3,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "의생명과학부/생명과학전공",
+      "자연",
+      "바이오융합",
+      11,
+      1,
+      11,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "의생명과학부/미생물학전공",
+      "자연",
+      "바이오융합",
+      8,
+      1,
+      8,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "식품공학과",
+      "자연",
+      "바이오융합",
+      11,
+      1,
+      11,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "코스메디컬소재학과",
+      "자연",
+      "바이오융합",
+      2,
+      null,
+      2,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null
+    ],
+    [
+      "보건행정학과",
+      "인문",
+      "보건과학",
+      4,
+      1,
+      null,
+      null,
+      4,
+      null,
+      null,
+      null,
+      1,
+      null,
+      1,
+      null,
+      null,
+      null
+    ],
+    [
+      "임상병리학과",
+      "자연",
+      "보건과학",
+      4,
+      1,
+      null,
+      null,
+      4,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      4
+    ],
+    [
+      "물리치료학과",
+      "자연",
+      "보건과학",
+      3,
+      1,
+      null,
+      null,
+      3,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      4
+    ],
+    [
+      "치위생학과",
+      "자연",
+      "보건과학",
+      5,
+      1,
+      null,
+      null,
+      5,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      4
+    ],
+    [
+      "심리치료학과",
+      "자연",
+      "보건과학",
+      6,
+      1,
+      6,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "간호학과",
+      "자연",
+      "간호",
+      15,
+      null,
+      null,
+      null,
+      15,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "의학과",
+      "의학",
+      "의과",
+      15,
+      null,
+      null,
+      null,
+      null,
+      15,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "치의학과",
+      "의학",
+      "치과",
+      5,
+      null,
+      null,
+      null,
+      null,
+      5,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "약학과",
+      "약학",
+      "약학",
+      8,
+      null,
+      null,
+      null,
+      null,
+      8,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "미술학부/공예전공",
+      "예능",
+      "예술",
+      10,
+      null,
+      null,
+      null,
+      null,
+      null,
+      10,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "미술학부/동양화전공",
+      "예능",
+      "예술",
+      9,
+      null,
+      null,
+      null,
+      null,
+      null,
+      9,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "미술학부/서양화전공",
+      "예능",
+      "예술",
+      4,
+      null,
+      null,
+      null,
+      null,
+      null,
+      4,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "미술학부/조소전공",
+      "예능",
+      "예술",
+      2,
+      null,
+      null,
+      null,
+      null,
+      null,
+      2,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "문예창작과",
+      "예능",
+      "예술",
+      10,
+      2,
+      null,
+      null,
+      null,
+      null,
+      10,
+      null,
+      null,
+      2,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "뉴뮤직학부/뮤직테크놀러지전공/뮤직테크놀러지&퍼포먼스",
+      "예능",
+      "예술",
+      3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "뉴뮤직학부/재즈퍼포먼스전공/재즈피아노,재즈베이스,재즈드럼,재즈기타/관현악",
+      "예능",
+      "예술",
+      8,
+      null,
+      null,
+      null,
+      null,
+      null,
+      8,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "뉴뮤직학부/싱어송라이팅전공",
+      "예능",
+      "예술",
+      5,
+      null,
+      null,
+      null,
+      null,
+      null,
+      5,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "스포츠경영학과",
+      "체육",
+      "스포츠과학",
+      6,
+      1,
+      6,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "생활체육학과",
+      "체육",
+      "스포츠과학",
+      6,
+      1,
+      6,
+      null,
+      null,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "생활체육학과/배구(여)",
+      "체육",
+      "스포츠과학",
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/운동처방재활전공",
+      "체육",
+      "스포츠과학",
+      6,
+      null,
+      6,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/국제스포츠전공/축구(남)-MF",
+      "체육",
+      "스포츠과학",
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/축구(남)-FW",
+      "체육",
+      "스포츠과학",
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/축구(여)-GK",
+      "체육",
+      "스포츠과학",
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/축구(여)-DF",
+      "체육",
+      "스포츠과학",
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/축구(여)-FW",
+      "체육",
+      "스포츠과학",
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/야구(남)-우투수(오버핸드)",
+      "체육",
+      "스포츠과학",
+      2,
+      null,
+      null,
+      2,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/야구(남)-우익수(좌투좌타)",
+      "체육",
+      "스포츠과학",
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/태권도전공",
+      "체육",
+      "스포츠과학",
+      1,
+      null,
+      null,
+      1,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    [
+      "국제스포츠학부/골프전공",
+      "체육",
+      "스포츠과학",
+      3,
+      null,
+      null,
+      3,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  ],
+  "totals": [
+    null,
+    null,
+    418,
+    36,
+    295,
+    13,
+    31,
+    28,
+    51,
+    30,
+    4,
+    2,
+    9,
+    6,
+    5,
+    12
+  ],
+  "counseling": [
+    [
+      {
+        "seats": 15,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 8,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 6,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 7,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 3,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 6,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 4,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 8,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 4,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 5,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 22,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 14,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 13,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 5,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 10,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 11,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 10,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 13,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 7,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 6,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 13,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 13,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 5,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 5,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 7,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 9,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 6,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 3,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 11,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 8,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 11,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 2,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 4,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "인문",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 4,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 3,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 5,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 6,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 15,
+        "field": "자연",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 15,
+        "field": "의학",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 5,
+        "field": "의학",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 8,
+        "field": "약학",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 10,
+        "field": "예능",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 9,
+        "field": "예능",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 4,
+        "field": "예능",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 2,
+        "field": "예능",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 10,
+        "field": "예능",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 2,
+        "field": "예능",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 3,
+        "field": "예능",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 8,
+        "field": "예능",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 5,
+        "field": "예능",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 6,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 6,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      }
+    ],
+    [
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 6,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 2,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 1,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ],
+    [
+      {
+        "seats": 3,
+        "field": "체육",
+        "scoreNote": "2027 전형요소가 모의고사 성적 기준과 달라 배치 판정을 제공하지 않습니다."
+      },
+      null
+    ]
+  ],
+  "campus": "천안",
+  "source": "https://ipsi.dankook.ac.kr/bbs/fileview.php?bbsid=che_paper&file_seq=6984",
+  "pages": [
+    26,
+    27,
+    28
+  ],
+  "schedule": [
+    [
+      "원서접수",
+      "2026. 12. 7. 10:00 ~ 12. 10. 17:00"
+    ],
+    [
+      "보건·의약학 공인영어성적 온라인 입력",
+      "2026. 12. 7. 10:00 ~ 12. 11. 18:00"
+    ],
+    [
+      "의약학 필기고사",
+      "2026. 12. 22. 10:00~11:20"
+    ],
+    [
+      "실기고사",
+      "2026. 12. 30."
+    ],
+    [
+      "의약학 1단계 합격 발표",
+      "2026. 12. 30. 18:00"
+    ],
+    [
+      "서류 제출",
+      "2026. 12. 31. ~ 2027. 1. 4. 18:00"
+    ],
+    [
+      "의약학 면접",
+      "2027. 1. 21."
+    ],
+    [
+      "최초합격자 발표",
+      "2027. 2. 10. 18:00"
+    ],
+    [
+      "최초합격자 등록",
+      "2027. 2. 11. ~ 2. 12. 16:00"
+    ],
+    [
+      "충원합격 발표·등록",
+      "2027. 2. 15. ~ 2. 18. 18:00 발표 · 2. 19. 16:00 등록 마감"
+    ]
+  ],
+  "notes": "빈칸과 0은 모집요강의 전형별 표시를 따릅니다."
+}

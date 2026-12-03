@@ -8,6 +8,11 @@ const kookminSource='https://admission.kookmin.ac.kr/datafiles/contents/2027_%ED
 const gachonSource='https://admission.gachon.ac.kr/upload/BBS0021/20261123093522349J3D.PDF';
 const gachonHash='47830bd8d1b0f40e152ea6d6e8df00daa13e319d36817f2fb4a802d6194be434';
 const verified={
+  "한양대학교":{"file":"hanyang-2027","pages":[5],"hash":"616f83ff897eee7810f2d0ab4a70e20f56da123504c004c03bf61e528a2fc213","source":"https://go.hanyang.ac.kr/file/download.do?menu=mojib&file_no=541&type=pdf","notice":"https://go.hanyang.ac.kr/file/download.do?menu=mojib&file_no=541&type=pdf#page=4"},
+  "서강대학교":{"file":"sogang-2027","pages":[3],"hash":"0817931d229fa5bd634ea9238a284634877f509c54333452bf65e00790f4499d","source":"https://admission3.sogang.ac.kr/upload/GUIDES/20261201171420FV522U.pdf","notice":"https://admission3.sogang.ac.kr/upload/GUIDES/20261201171420FV522U.pdf#page=4"},
+  "고려대학교(서울)":{"file":"kor-2027","pages":[3,4],"hash":"30c9f52864e974b0b201f0ef5a4ed55c19787f90623c76408307dc4f09c7cc7e","source":"https://oku.korea.ac.kr/attach/202612/1796257284866_0.pdf","notice":"https://oku.korea.ac.kr/attach/202612/1796257284866_0.pdf#page=5"},
+  "단국대학교(천안)":{"file":"dku-che-2027","pages":[26,27,28],"hash":"f9e8178578d5417ea35c2b823308e82441227be9323128851870034718fb631d","source":"https://ipsi.dankook.ac.kr/bbs/fileview.php?bbsid=che_paper&file_seq=6984","notice":"https://ipsi.dankook.ac.kr/bbs/fileview.php?bbsid=che_paper&file_seq=6984#page=23"},
+  "아주대학교":{"file":"aju-2027","pages":[12],"hash":"eead575c41617d1263dfc5f68ebc77ebba1c2091aacebb644caa65cfe2e23027","source":"https://www.iajou.ac.kr/_common/new_download_file.php?menu=mojib&m_no=82&field=m_pdf","notice":"https://www.iajou.ac.kr/_common/new_download_file.php?menu=mojib&m_no=82&field=m_pdf#page=7"},
   '세종대학교':{file:'sejong-2027',pages:[4],hash:'90a13aa94be7b499860ee2ee90f6c8d4b2824f0f7e693bee217fcf20be2cdc6a',source:"https://ipsi.sejong.ac.kr/ipsi/transfer/notice.do?articleNo=2801&attachNo=2892&mode=download",notice:"https://ipsi.sejong.ac.kr/ipsi/transfer/notice.do?articleNo=2801&attachNo=2892&mode=download#page=3"},
   '경희대학교':{file:'khu-2027',pages:[12, 13],hash:'1c84c954e02e8c9b7183a3da8b3eeb9b55e12dae44b0aebf050aa7df66e3f493',source:"https://iphak.khu.ac.kr/file/download.do?ofn=2027%ED%95%99%EB%85%84%EB%8F%84+%EA%B2%BD%ED%9D%AC%EB%8C%80%ED%95%99%EA%B5%90+%ED%8E%B8%EC%9E%85%ED%95%99+%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95_fv.pdf&sfn=20261202024124441_2027%ED%95%99%EB%85%84%EB%8F%84+%EA%B2%BD%ED%9D%AC%EB%8C%80%ED%95%99%EA%B5%90+%ED%8E%B8%EC%9E%85%ED%95%99+%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95_fv.pdf",notice:"https://iphak.khu.ac.kr/file/download.do?ofn=2027%ED%95%99%EB%85%84%EB%8F%84+%EA%B2%BD%ED%9D%AC%EB%8C%80%ED%95%99%EA%B5%90+%ED%8E%B8%EC%9E%85%ED%95%99+%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95_fv.pdf&sfn=20261202024124441_2027%ED%95%99%EB%85%84%EB%8F%84+%EA%B2%BD%ED%9D%AC%EB%8C%80%ED%95%99%EA%B5%90+%ED%8E%B8%EC%9E%85%ED%95%99+%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95_fv.pdf#page=5"},
   '인하대학교':{file:'inha-2027',pages:[6, 7],hash:'710d141ee89ec1866ba80edf5cb583f33f5b46630970d6506b8d1360426bc5c4',
@@ -175,7 +180,7 @@ const notes=document.querySelector('#textTable p'), gachonNotes=notes.textConten
 const swuSource='https://admission.swu.ac.kr/bbs/board.php?bo_table=flashpaper&sca=%ED%8E%B8%EC%9E%85%ED%95%99&sub_ck=1';
 const schoolName=s=>({가천대:gachon,서울여대:swu,항공대:kau,한국항공대:kau,수원대:'수원대학교',
   숙대:sookmyung,숙명대:sookmyung,숙명여대:sookmyung,건국대:konkuk,'건국대(서울)':konkuk,'건국대학교(서울)':konkuk,
-  경기대:kyonggi,'경기대(수원)':kyonggi,'경기대(서울)':kyonggi,국민대:kookmin,이화여대:ewha,이대:ewha,'광운대':'광운대학교','가톨릭대':'가톨릭대학교','단국대(죽전)':'단국대학교(죽전)','서울시립대':'서울시립대학교','단국대':'단국대학교(죽전)','단국대학교':'단국대학교(죽전)','단국대죽전':'단국대학교(죽전)',시립대:'서울시립대학교','숭실대':'숭실대학교','동덕여대':'동덕여자대학교','인하대':'인하대학교','홍익대':'홍익대학교','연세대':'연세대학교(서울)','홍익대(서울)':'홍익대학교','홍익대(세종)':'홍익대학교','홍익대학교(서울)':'홍익대학교','홍익대학교(세종)':'홍익대학교','연세대(서울)':'연세대학교(서울)','연세대학교':'연세대학교(서울)',세종대:'세종대학교',경희대:'경희대학교','경희대(서울)':'경희대학교','경희대(국제)':'경희대학교','경희대학교(서울)':'경희대학교','경희대학교(국제)':'경희대학교'}[s] || s);
+  한양대:'한양대학교','한양대(서울)':'한양대학교','한양대학교(서울)':'한양대학교',서강대:'서강대학교',고려대:'고려대학교(서울)','고려대(서울)':'고려대학교(서울)',고려대학교:'고려대학교(서울)',아주대:'아주대학교','단국대(천안)':'단국대학교(천안)',경기대:kyonggi,'경기대(수원)':kyonggi,'경기대(서울)':kyonggi,국민대:kookmin,이화여대:ewha,이대:ewha,'광운대':'광운대학교','가톨릭대':'가톨릭대학교','단국대(죽전)':'단국대학교(죽전)','서울시립대':'서울시립대학교','단국대':'단국대학교(죽전)','단국대학교':'단국대학교(죽전)','단국대죽전':'단국대학교(죽전)',시립대:'서울시립대학교','숭실대':'숭실대학교','동덕여대':'동덕여자대학교','인하대':'인하대학교','홍익대':'홍익대학교','연세대':'연세대학교(서울)','홍익대(서울)':'홍익대학교','홍익대(세종)':'홍익대학교','홍익대학교(서울)':'홍익대학교','홍익대학교(세종)':'홍익대학교','연세대(서울)':'연세대학교(서울)','연세대학교':'연세대학교(서울)',세종대:'세종대학교',경희대:'경희대학교','경희대(서울)':'경희대학교','경희대(국제)':'경희대학교','경희대학교(서울)':'경희대학교','경희대학교(국제)':'경희대학교'}[s] || s);
 function schoolValue(raw){
   const value=schoolName(raw.normalize('NFKC').trim().replace(/\s+/g,''));
   if(typeof value!=='string'||!value||value.length>80||/[\/\x00-\x1f]/.test(value)||/^\.\.?$/.test(value))throw Error('학교 이름을 확인해 주세요.');
@@ -236,7 +241,8 @@ async function showVerified(id,school,guide){
   $('totals').replaceChildren(tableRow(['합계',...data.totals]));
   $('feedback').textContent='입학처 모집요강 원문 대조본';
   if(data.schedule){
-    showSchedule(school,guide.notice,data.schedule);
+    showSchedule(school,data.scheduleSource||guide.notice,data.schedule);
+    $('scheduleSource').textContent=data.scheduleSource?'입학처 필답시험 일정 공지 ↗':'입학처 모집요강 ↗';
     notes.textContent=data.notes;
     $('publishedPdf').after($('textTable'));
     $('textTable').hidden=false;
