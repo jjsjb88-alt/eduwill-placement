@@ -331,7 +331,7 @@ import {departmentMatcher} from './department-search.js';
     const unit=row[9];
     const currentLine=el('p',admissionText(row.admission));
     const heading=el('div',null,'seatHeading'),source=el('a','모집요강 보기 ↗');
-    source.href='quotas/?school='+encodeURIComponent(school.school);source.target='_blank';source.rel='noopener';
+    source.href='quotas/?school='+encodeURIComponent(row.admission.guideSlug==='dku-che'?'단국대학교(천안)':school.school);source.target='_blank';source.rel='noopener';
     heading.append(el('h3','2027 모집인원'),source);root.replaceChildren(heading,currentLine);
     if(row.admission.status==='offered'){const trend=el('div');root.append(trend);void showDepartmentTrend(trend,school.school,department,track);}
     if(!row[7])return;
@@ -438,14 +438,14 @@ import {departmentMatcher} from './department-search.js';
     if(access.examRadar&&!radarProfiles)radarProfiles=Promise.all([sign('radar-profiles:path'),sign('radar-profiles:key')])
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
     const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles]=await Promise.all([
-      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261202-sj-khu'),
-      import('./admission-catalog.js?v=20261203-guide-audit'),import('./history-evidence.js?v=20261201-integrity-1'),
+      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261203-complete-units'),
+      import('./admission-catalog.js?v=20261203-complete-units'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
       access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles
     ]);
     if(token!==serial)return;
     $('status').textContent='올해 모집 여부와 판정 근거를 확인하고 있습니다…';
-    const catalog=await catalogModule.loadAdmissionCatalog(original.schools,{refresh});
+    const catalog=await catalogModule.loadAdmissionCatalog(original.schools,{refresh,includeAll:true});
     if(token!==serial)return;
     reportModel=model;historicalModel=historyModule;currentMatch=match;
     if(access.examRadar)original.examFit=radar?.fitFields?{attempts:radar.attempts,fields:radar.fitFields}:undefined;
@@ -469,11 +469,11 @@ import {departmentMatcher} from './department-search.js';
     $('report').hidden=false;renderSchools();
   }
   function renderIntegrity(data){
-    const {ready,provisional=0,review,closed,duplicates,guideErrors}=data.integrity;
+    const {ready,provisional=0,review,guideOnly,closed,duplicates,guideErrors}=data.integrity;
     $('integrityCounts').replaceChildren(...[
-      ['모집 확인',ready,'ready'],['모집표 미연결',provisional,'provisional'],['확인 필요',review,'review'],['미선발',closed,'closed']
-    ].filter(([,n,kind])=>n||kind!=='provisional').map(([label,n,kind])=>{const chip=el('span',null,'integrityCount '+kind);chip.append(el('b',String(n)),el('span',label));return chip;}));
-    $('integrityNote').textContent='미선발·확인 필요 학과는 학교 판정에서 제외합니다.'+
+      ['모집 확인',ready,'ready'],['모집표 미연결',provisional,'provisional'],['확인 필요',review,'review'],['성적 자료 없음',guideOnly,'guideOnly'],['미선발',closed,'closed']
+    ].filter(([,n,kind])=>n||!['provisional','guideOnly'].includes(kind)).map(([label,n,kind])=>{const chip=el('span',null,'integrityCount '+kind);chip.append(el('b',String(n)),el('span',label));return chip;}));
+    $('integrityNote').textContent='미선발·확인 필요·성적 자료 없음 학과는 학교 판정에서 제외합니다.'+
       (provisional?' 2027 모집표가 아직 연결되지 않은 대학은 과거 합격 구간 기준 참고 판정이며, 모집 여부는 모집요강으로 확인해 주세요.':'')+
       (duplicates?' 같은 모집단위 '+duplicates+'건을 중복 없이 정리했습니다.':'');
     const warnings=[...(guideErrors.length?['일부 대학 모집표를 불러오지 못해 해당 판정을 보류했습니다.']:[]),
@@ -602,7 +602,8 @@ import {departmentMatcher} from './department-search.js';
     if(state.provisional&&state.eligible)return '2027 모집표 미연결';
     if(state.status!=='offered')return state.issues.find(i=>['guide-load','unverified-guide','unknown-admission'].includes(i.code))?.text||'올해 모집 확인 필요';
     return state.entries.map(e=>{
-      const group=e.group&&shownGroups?JSON.stringify([e.campus||state.currentCampus,track,e.group]):null;
+      const pool=e.group||(e.shared?e.unit:null);
+      const group=pool&&shownGroups?JSON.stringify([e.campus||state.currentCampus,track,pool]):null;
       const shown=group&&shownGroups.has(group);
       if(group)shownGroups.add(group);
       return [e.label,Number.isFinite(e.seats)&&!shown?e.seats+'명':''].filter(Boolean).join(' ')||(shown?'공동 모집':'');
@@ -616,7 +617,7 @@ import {departmentMatcher} from './department-search.js';
         state.eligible?(row[6]?'연결된 과거 자료로 추정한 비교 구간입니다. 아래 원기록과 추정 근거를 확인해 주세요.':'같은 모집단위의 과거 합격자 구간과 비교한 결과입니다.'):state.issues.map(i=>i.text).join(' '),'assessmentNote'));
     const facts=el('dl',null,'evidenceFacts');
     for(const [term,value] of [['현재 캠퍼스',state.currentCampus||'미기재'],['과거 캠퍼스',state.evidenceCampuses.join(' · ')||'원장 미기재'],
-      ['명칭 연결',state.match==='direct'?'현재 명칭 일치':'과거 명칭 연결'],['모집 기준',admissionText(state)]]){
+      ['명칭 연결',state.guideOnly?'2027 모집요강':state.match==='direct'?'현재 명칭 일치':'과거 명칭 연결'],['모집 기준',admissionText(state)]]){
       const pair=el('div');pair.append(el('dt',term),el('dd',value));facts.append(pair);
     }
     if(state.naturalEnglish){
@@ -658,21 +659,22 @@ import {departmentMatcher} from './department-search.js';
     if(school)$('quotaSchool').href='quotas/?school='+encodeURIComponent(school.school);
     $('quotaSchool').textContent='2027 모집인원·전형일정 ↗';
     $('fieldBasis').hidden=!school;$('fieldBasis').textContent='자연계 중 필기 영어만 보는 모집단위는 인문·자연에서 모두 볼 수 있습니다.';
-    const active=rows.filter(r=>r.admission.eligible),review=rows.filter(r=>!r.admission.eligible&&!r[14]),closed=rows.filter(r=>r[14]);
+    const active=rows.filter(r=>r.admission.eligible),guideOnly=rows.filter(r=>r.admission.guideOnly),
+      review=rows.filter(r=>!r.admission.eligible&&!r.admission.guideOnly&&!r[14]),closed=rows.filter(r=>r[14]);
     const provisional=active.filter(r=>r.admission.provisional).length;
-    $('schoolIntegrity').textContent=school?(provisional===active.length&&active.length?'2027 모집표 미연결 · 참고 판정 '+active.length:'판정 '+active.length+(provisional?' (모집표 미연결 '+provisional+')':''))+' · 확인 필요 '+review.length+' · 미선발 '+closed.length:'';
+    $('schoolIntegrity').textContent=school?(provisional===active.length&&active.length?'2027 모집표 미연결 · 참고 판정 '+active.length:'판정 '+active.length+(provisional?' (모집표 미연결 '+provisional+')':''))+' · 확인 필요 '+review.length+(guideOnly.length?' · 성적 자료 없음 '+guideOnly.length:'')+' · 미선발 '+closed.length:'';
     $('schoolIntegrity').hidden=!school;
     const reasons=new Map((school?.rows||[]).map((row,i)=>[row,school.reasons?.[i]]));
-    const lineRows=new Map();
+    const lineRows=new Map(),shownGroups=new Set();
     function build(list){
-      const out=[],groups=new Map(),shownGroups=new Set();
+      const out=[],groups=new Map();
       const compactKau=track==='전체'&&school?.school===kauName&&list.filter(row=>row[0]===airBusiness).length>1;
       for(const row of list){
         const [name,f,c,t,b,marker,estimate]=row,state=row.admission;
         const compact=compactKau&&name===airBusiness;
         const line=el('div',null,'dept'),title=el('div'),verdict=el('div',null,'verdict');
         lineRows.set(line,row);
-        const heading=track==='전체'?t+'편입':name;
+        const heading=track==='전체'?(t==='특별전형'?t:t+'편입'):name;
         const meta=el('small',[state.naturalEnglish&&f!=='이학·사회'?'자연':f,c,track==='전체'?'':t+'편입'].filter(Boolean).join(' · '));
         title.append(el('b',heading));
         if(!compact)title.append(meta);
@@ -712,7 +714,7 @@ import {departmentMatcher} from './department-search.js';
       return out;
     }
     const elements=build(active);
-    if(!active.length&&school){
+    if(!active.length&&!guideOnly.length&&school){
       let message='검색 조건에 맞는 학과가 없습니다.';
       if(rows.length)message='현재 판정에 사용할 학과가 없습니다. 아래 확인 자료에서 근거를 살펴보세요.';
       else if(matching.length){
@@ -721,6 +723,8 @@ import {departmentMatcher} from './department-search.js';
       }
       elements.push(el('p',message,'emptyAssessment'));
     }
+    if(guideOnly.length){const group=el('details',null,'reviewGroup');group.dataset.admissionOnly='true';group.open=!!q||!active.length;
+      group.append(el('summary','2027 모집 확인 · 성적 자료 없음 '+guideOnly.length+'개'),...build(guideOnly));elements.push(group);}
     if(review.length){const group=el('details',null,'reviewGroup');group.open=!!q||!active.length;group.append(el('summary','확인 필요 '+review.length+'개'),el('p','연결 근거 또는 모집·성적 정보를 확인한 뒤 현재 판정에 반영합니다.'),...build(review));elements.push(group);}
     if(closed.length){const group=el('details',null,'closedGroup');group.open=!!q;group.append(el('summary','2027 미선발 · 과거 자료 '+closed.length+'개'),...build(closed));elements.push(group);}
     $('rows').replaceChildren(...elements);sortChallengeDepartments($('rows'));$('rows').scrollTop=0;

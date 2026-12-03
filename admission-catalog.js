@@ -1,3 +1,4 @@
+import {guideInventory} from './guide-inventory.js?v=20261203-complete-units';
 import {seatLookup} from './quotas/counseling-seats.js?v=20261203-guide-audit';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
 import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261202-sj-khu';
@@ -57,15 +58,19 @@ function naturalEnglishUnit(slug,row){
   }
 }
 export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
-  const lookups=new Map(),englishUnits=new Map();
-  for(const slug of [...GUIDE_SCHOOLS.values()].flatMap(guideSlugs)){
+  const lookups=new Map(),englishUnits=new Map(),inventory=new Map();
+  for(const [school,config] of GUIDE_SCHOOLS)for(const slug of guideSlugs(config)){
     const guide=guides instanceof Map?guides.get(slug):guides[slug];
     if(!guide)continue;
     lookups.set(slug,['gachon','kau'].includes(slug)?simpleLookup(guide,slug):seatLookup(guide,slug));
+    const recorded=inventory.get(school)||{units:[],majors:{}};
+    recorded.units.push(...guideInventory(guide,slug,config,row=>naturalEnglishUnit(slug,row)));
+    Object.assign(recorded.majors,guide.majors);
+    inventory.set(school,recorded);
     englishUnits.set(slug,new Set(guide.rows.filter(row=>naturalEnglishUnit(slug,row)).map(row=>normalizeUnit(row[0]))));
   }
   return {
-    errors:[...errors],
+    errors:[...errors],inventory,
     resolve(school,name,track,campus=''){
       const parsed=schoolIdentity(school),config=GUIDE_SCHOOLS.get(parsed.school),place=normalizeCampus(campus||parsed.campus);
       if(!config)return {status:'unverified',label:'올해 모집 확인 전',entries:[]};
@@ -94,8 +99,9 @@ export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
 }
 
 const cache=new Map();
-export async function loadAdmissionCatalog(schools,{fetchGuide,refresh=false}={}){
-  const slugs=[...new Set(schools.flatMap(s=>guideSlugs(GUIDE_SCHOOLS.get(schoolIdentity(s.school).school))))];
+export async function loadAdmissionCatalog(schools,{fetchGuide,refresh=false,includeAll=false}={}){
+  const slugs=includeAll?[...GUIDE_SCHOOLS.values()].flatMap(guideSlugs):
+    [...new Set(schools.flatMap(s=>guideSlugs(GUIDE_SCHOOLS.get(schoolIdentity(s.school).school))))];
   const guides=new Map(),errors=new Set();
   await Promise.all(slugs.map(async slug=>{
     try{

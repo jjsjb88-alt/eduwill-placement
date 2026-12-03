@@ -192,12 +192,48 @@ export function matchesField(field,school,row){
   return field==='전체'||field===actual||actual==='이학·사회'||
     (row.admission?.naturalEnglish&&(field==='인문'||field==='자연'));
 }
-export function prepareReport(original,catalog){
-  const data=structuredClone(original);data.views={};data.integrity={ready:0,provisional:0,review:0,closed:0,duplicates:0,guideErrors:catalog.errors||[]};
-  for(const school of data.schools){
-    reconcileSchool(school,catalog,data.metrics);
+function fillPublishedUnits(schools,catalog){
+  if(!catalog.inventory)return;
+  const schoolsByIdentity=new Map(),covered=new Set();
+  for(const school of schools){
+    const {school:base,campus}=schoolIdentity(school.school);
+    schoolsByIdentity.set(JSON.stringify([base,campus]),school);
     for(const row of school.rows){
-      data.integrity[row.admission.eligible?(row.admission.provisional?'provisional':'ready'):['not_offered','restricted'].includes(row.admission.status)?'closed':'review']++;
+      const state=row.admission;
+      if(state.status==='offered')covered.add(state.id);
+    }
+  }
+  for(const [name,{units,majors}] of catalog.inventory){
+    const baseKey=JSON.stringify([name,'']);
+    for(const {name:unit,field,campus,track,entries,slug} of units){
+      const id=unitIdentity(name,campus,track,unit);
+      if(covered.has(id))continue;
+      const key=JSON.stringify([name,campus]);
+      let school=schoolsByIdentity.get(key)||schoolsByIdentity.get(baseKey);
+      if(!school){
+        school={school:name,rows:[],reasons:[]};
+        schools.push(school);schoolsByIdentity.set(baseKey,school);
+      }
+      const row=[unit,field,campus,track,'판정 자료 없음',null,null,null,[]];
+      row.admission={id,year:ADMISSION_YEAR,version:MODEL_VERSION,status:'offered',entries,currentCampus:campus,
+        evidenceCampuses:[],match:'direct',issues:[problem('guide-only','배치 판정에 사용할 과거 합격 성적 자료가 없습니다.')],
+        sources:[],recordAliases:[],duplicateCount:0,guideSlug:slug,guideOnly:true,eligible:false,canApply:track!=='특별전형',
+        naturalEnglish:entries.some(entry=>entry.naturalEnglish),label:'성적 자료 없음'};
+      school.rows.push(row);school.reasons.push('');
+      covered.add(id);
+    }
+    for(const [key,school] of schoolsByIdentity)if(JSON.parse(key)[0]===name)
+      school.majors={...majors,...school.majors};
+  }
+}
+
+export function prepareReport(original,catalog){
+  const data=structuredClone(original);data.views={};data.integrity={ready:0,provisional:0,review:0,guideOnly:0,closed:0,duplicates:0,guideErrors:catalog.errors||[]};
+  for(const school of data.schools)reconcileSchool(school,catalog,data.metrics);
+  fillPublishedUnits(data.schools,catalog);
+  for(const school of data.schools){
+    for(const row of school.rows){
+      data.integrity[row.admission.guideOnly?'guideOnly':row.admission.eligible?(row.admission.provisional?'provisional':'ready'):['not_offered','restricted'].includes(row.admission.status)?'closed':'review']++;
       data.integrity.duplicates+=row.admission.duplicateCount;
     }
   }
