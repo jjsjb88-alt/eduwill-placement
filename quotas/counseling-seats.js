@@ -1,4 +1,4 @@
-import {normalizeCampus} from '../admission-identity.js?v=20261203-guide-audit';
+import {normalizeCampus} from '../admission-identity.js?v=20261204-cau-tuk-dgu';
 const normalizeUnit=name=>name.normalize('NFKC').replace(/[\s·ㆍ・-]/gu,'').toLowerCase();
 
 // Sookmyung's advanced-department assignment notice, article 216487.
@@ -234,7 +234,7 @@ function currentGuideSeatLookup(guide,school){
     if(!index.get(key).includes(entry))index.get(key).push(entry);
   }
   guide.rows.forEach(([name,campus],i)=>{
-    const entry={name,campus:guide.campus||(['cuk','hongik','khu'].includes(school)?campus:school==='dku'?'죽전':['uos','kw','yonsei','sejong'].includes(school)?'서울':undefined),tracks:guide.counseling[i]};
+    const entry={name,campus:guide.campus||(['교정','캠퍼스'].includes(guide.headers[0])?campus:school==='dku'?'죽전':['uos','kw','yonsei','sejong'].includes(school)?'서울':undefined),tracks:guide.counseling[i]};
     add(full,name,entry);
     // 자율전공은 같은 학과의 별도 전형이므로 이름 전체로만 찾는다.
     if(name.includes('캠퍼스자율전공'))return;

@@ -1,6 +1,6 @@
-import {normalizeCampus} from './admission-identity.js?v=20261202-sj-khu';
+import {normalizeCampus} from './admission-identity.js?v=20261204-cau-tuk-dgu';
 
-const metadata=new Set(['계열','계열·학부','전형 계열','캠퍼스','교정','대학','단과대학','주요 선발 유형','일반 우선선발','학사 우선선발','학사 대학별 규모']);
+const metadata=new Set(['계열','계열·학부','전형 계열','캠퍼스','교정','대학','단과대학','주요 선발 유형','일반 우선선발','학사 우선선발','학사 대학별 규모','일반선발 고사','대학·학부']);
 const tracks=['일반','학사'];
 const nonNumericSeats=/^(?:약간명?|제한없음|별도선발)$/u;
 const gachonHumanities=new Set('경영학과 회계세무학과 관광경영학과 의료산업경영학과 미디어커뮤니케이션학과 경제학과 사회복지학과 유아교육학과 심리학과 패션산업학과 한국어문학과 영미어문학과 법학과 경찰행정학과 행정학과'.split(' '));
@@ -24,6 +24,13 @@ function admissionField(slug,name,field,college){
   return '';
 }
 
+export function examRouteEntry(entry,route){
+  const {routes,scoreNote,...base}=entry;
+  return {...base,unit:entry.unit+' ('+route.label+')',label:route.label,seats:route.seats,
+    naturalEnglish:entry.field==='자연'&&route.label==='영어',
+    ...(route.label==='포트폴리오'&&{scoreNote})};
+}
+
 export function guideInventory(guide,slug,config,isNaturalEnglish){
   const cols=guide.headers.map((label,i)=>({i:i+1,label}));
   const campusCol=cols.find(c=>['교정','캠퍼스'].includes(c.label))?.i;
@@ -31,7 +38,7 @@ export function guideInventory(guide,slug,config,isNaturalEnglish){
   const collegeCol=cols.find(c=>['대학','단과대학'].includes(c.label))?.i;
   const ordinary=tracks.map(track=>cols.filter(c=>c.label===track||[track+'(정원 내)',track+' 정원',track+' 최대'].includes(c.label)));
   const standardCols=new Set(ordinary.flatMap(cs=>cs.map(c=>c.i)));
-  const special=cols.filter(c=>!standardCols.has(c.i)&&!metadata.has(c.label)&&!(slug==='dku-che'&&/^(일반|학사)·/u.test(c.label)));
+  const special=cols.filter(c=>!standardCols.has(c.i)&&!metadata.has(c.label)&&!(['dku-che','tuk'].includes(slug)&&/^(일반|학사)·/u.test(c.label)));
   const units=[];
   for(const [i,row] of guide.rows.entries()){
     const raw=row[0],name=raw.replace(/[*★Ⓜ❖]+$/u,'');
@@ -47,7 +54,12 @@ export function guideInventory(guide,slug,config,isNaturalEnglish){
       const shared=(slug==='kau'||slug==='kyonggi')&&guide.majors?.[raw]?name:undefined;
       const entry={...common,seats:rule?.seats??(col?row[col.i]:undefined),label:col?.label.endsWith('최대')?'최대':'',...rule};
       if(shared){entry.group=shared;entry.label='공동 모집';}
-      units.push({...base,track,entries:[entry]});
+      if(entry.routes){
+        for(const route of entry.routes){
+          const item=examRouteEntry(entry,route);
+          units.push({...base,name:item.unit,track,entries:[item]});
+        }
+      }else units.push({...base,track,entries:[entry]});
       standard=true;
     }
     if(standard)continue;

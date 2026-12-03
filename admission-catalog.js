@@ -1,9 +1,12 @@
-import {guideInventory} from './guide-inventory.js?v=20261203-complete-units';
-import {seatLookup} from './quotas/counseling-seats.js?v=20261203-guide-audit';
+import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261204-cau-tuk-dgu';
+import {seatLookup} from './quotas/counseling-seats.js?v=20261204-cau-tuk-dgu';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
-import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261202-sj-khu';
+import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261204-cau-tuk-dgu';
 
 export const GUIDE_SCHOOLS=new Map([
+  ["중앙대학교",{"slug":"cau","campuses":["서울","다빈치"]}],
+  ["한국공학대학교",{"slug":"tuk","campuses":["시흥"]}],
+  ["동국대학교",{"slug":"dgu","campuses":["서울","바이오메디"]}],
   ['한양대학교',{slug:'hanyang',campuses:['서울']}],['서강대학교',{slug:'sogang',campuses:['서울']}],
   ['고려대학교',{slug:'kor',campuses:['서울']}],['아주대학교',{slug:'aju',campuses:['수원']}],
   ['세종대학교',{slug:'sejong',campuses:['서울']}],['경희대학교',{slug:'khu',campuses:['서울','국제']}],
@@ -47,6 +50,7 @@ function naturalEnglishUnit(slug,row){
     case 'sookmyung': return ['생명시스템학부','인공지능공학부','컴퓨터과학전공','데이터사이언스전공','의류학과','식품영양학과'].includes(name);
     case 'kookmin': return ['산림기후환경학과','식품영양학과'].includes(name);
     case 'kw': return ['건축학과(5년제)','스포츠융합과학과'].includes(name);
+    case 'cau': return name==='간호학과';
     case 'cuk': return name==='간호학과';
     case 'uos': return name==='조경학과';
     case 'ssu': return name==='건축학부 실내건축전공';
@@ -74,6 +78,7 @@ export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
     resolve(school,name,track,campus=''){
       const parsed=schoolIdentity(school),config=GUIDE_SCHOOLS.get(parsed.school),place=normalizeCampus(campus||parsed.campus);
       if(!config)return {status:'unverified',label:'올해 모집 확인 전',entries:[]};
+      if(parsed.school==='동국대학교'&&place==='WISE')return {status:'unverified',label:'WISE 올해 확정 모집 확인 전',entries:[]};
       if(parsed.school==='한양대학교'&&place==='ERICA')return {status:'unverified',label:'ERICA 올해 확정 모집 확인 전',entries:[]};
       if(place&&!config.campuses.includes(place))return {status:'unknown',label:'해당 캠퍼스 모집 확인 필요',entries:[]};
       const slug=config.campusSlugs?.[place]??config.slug;
@@ -82,11 +87,18 @@ export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
       if(!place&&['dku','yonsei'].includes(config.slug))return {status:'unknown',label:'과거 기록의 캠퍼스 확인 필요',entries:[]};
       const normalized=normalizeTrack(track);
       if(!['일반','학사'].includes(normalized))return {status:'unknown',label:'해당 전형 모집 확인 필요',entries:[]};
-      const entries=lookup(name,normalized,place)||[];
+      const lane=slug==='tuk'&&normalized==='일반'?/_(영어|수학|면접|포트폴리오)$/u.exec(name):null;
+      const query=lane?name.slice(0,-lane[0].length):name;
+      const entries=(lookup(query,normalized,place)||[]).map(entry=>{
+        if(!lane||entry.status!=='offered')return entry;
+        const label=lane[1]==='면접'?'포트폴리오':lane[1];
+        const route=entry.routes?.find(item=>item.label===label);
+        return route?examRouteEntry(entry,route):{...entry,seats:null,label:label+' 미선발',status:'not_offered'};
+      });
       const placement=lookup.describe?.(name,normalized,place);
       const clean=entries.map(entry=>{
         const status=entry.status||(/미선발/u.test(entry.label||'')?'not_offered':/재직자만/u.test(entry.label||'')?'restricted':'unknown');
-        const naturalEnglish=status==='offered'&&englishUnits.get(slug).has(normalizeUnit(entry.unit||name));
+        const naturalEnglish=status==='offered'&&(entry.naturalEnglish??englishUnits.get(slug).has(normalizeUnit(entry.unit||name)));
         return {...entry,status,naturalEnglish,unit:entry.unit||name,target:placement?.name&&!placement.name.includes(' · ')?placement.name:entry.unit||name,
           campus:normalizeCampus(entry.campus||placement?.campus||place||(config.campuses.length===1?config.campuses[0]:'')),
           label:entry.label||'',match:entry.match||'verified'};
