@@ -8,13 +8,15 @@ import {assessHistoricalLink} from '../history-evidence.js';
 import {createApplicationPolicy,confirmedKeys,planApplicationChange} from '../application-policy.js';
 import {campuses} from '../unit-names.js';
 
-const guides=new Map([...GUIDE_SCHOOLS.values()].map(({slug})=>[slug,JSON.parse(readFileSync(new URL('../quotas/'+slug+'-2027.json',import.meta.url)))]));
+const guides=new Map([...GUIDE_SCHOOLS.values()].flatMap(({slug,campusSlugs})=>[slug,...Object.values(campusSlugs??{})]).map(slug=>[slug,JSON.parse(readFileSync(new URL('../quotas/'+slug+'-2027.json',import.meta.url)))]));
 const catalog=createAdmissionCatalog(guides);
 const point=(value=90,low=70,high=80,subject='영어')=>({subject,low,high,value});
 const row=(name,track='일반',campus='',band='안정',value=90)=>[name,'인문',campus,track,band,null,null,null,[point(value)]];
 const school=(name,rows)=>({school:name,rows,reasons:rows.map(()=> '합성 검증 자료')});
 const run=(...schools)=>prepareReport({schools,metrics:['90.0','80.0']},catalog);
-const get=(name,rows)=>run(school(name,rows)).schools[0].rows;
+// The board also includes current guide entries with no historical score.
+const historicalRows=school=>school.rows.filter(r=>!r.admission.guideOnly);
+const get=(name,rows)=>historicalRows(run(school(name,rows)).schools[0]);
 
 test('nine previously excluded units and their current aliases are consistently closed',()=>{
   const examples=[
@@ -26,19 +28,30 @@ test('nine previously excluded units and their current aliases are consistently 
   for(const [s,n,t,c] of examples){const [r]=get(s,[row(n,t,c)]);assert.equal(r.admission.status,'not_offered',s+n);assert.equal(r.admission.label,'미선발');assert.equal(countsForSchool(r),false);assert.equal(r.admission.canApply,false);}
 });
 test('closed rows cannot move the school median or distance; schools without a 2027 guide stay provisional',()=>{
-  const data=run(school('국민대학교',[row('경영학부 경영학전공'),row('교육학과','학사'),row('유라시아학과','학사')]),school('연세대학교',[row('영어영문학과')]));
-  assert.equal(data.views['전체|전체'].find(v=>v[0]===0)[1],'안정');
-  // Review 2026-12-01: hiding every non-guide school removed most of the counselling board.
-  const yonsei=data.schools[1].rows[0].admission;assert.equal(yonsei.status,'unverified');assert.equal(yonsei.provisional,true);
-  assert.equal(data.views['전체|전체'].find(v=>v[0]===1)[1],'안정');
-  assert.equal(data.integrity.ready,1);assert.equal(data.integrity.provisional,1);assert.equal(data.integrity.closed,2);assert.equal(data.integrity.review,0);
+  const closed=['교육학과','유라시아학과'].map(name=>{
+    const item=row(name,'학사','','도전');
+    item[8]=[point(90,95,99)];
+    return item;
+  });
+  const data=run(school('국민대학교',[row('경영학부 경영학전공'),...closed]),
+    school('연세대학교',[row('영어영문학과','일반','서울')]),school('가상대학교',[row('영어영문학과')]));
+  for(const i of [0,1,2])assert.equal(data.views['전체|전체'].find(v=>v[0]===i)[1],'안정');
+  assert.equal(schoolCutoffDistance(data.schools[0].rows),0);
+  assert(data.schools[0].rows.some(r=>r.admission.guideOnly));
+  assert(data.schools[0].rows.filter(r=>r.admission.guideOnly).every(r=>!countsForSchool(r)));
+  const yonsei=historicalRows(data.schools[1])[0].admission;
+  assert.equal(yonsei.status,'offered');assert.equal(yonsei.entries[0].seats,3);
+  const provisional=historicalRows(data.schools[2])[0].admission;
+  assert.equal(provisional.status,'unverified');assert.equal(provisional.provisional,true);
+  assert.equal(data.integrity.ready,2);assert.equal(data.integrity.provisional,1);assert.equal(data.integrity.closed,2);assert.equal(data.integrity.review,0);
 });
 test('canonical and legacy finance names collapse to one complete source per track',()=>{
   const rows=['일반','학사'].flatMap(t=>['경영학부 경영학전공','재무금융회계학부/재무금융전공','파이낸스회계학부/파이낸스보험경영학전공'].map(n=>row(n,t)));
   const s=school('국민대학교',rows),result=run(s),reverse=run(school(s.school,rows.toReversed()));
-  assert.equal(result.schools[0].rows.length,2);assert.equal(result.integrity.duplicates,4);
-  for(const r of result.schools[0].rows){assert.equal(r.admission.sources.length,3);assert.equal(r.admission.eligible,true);assert.equal(r[8].length,1);}
-  const signature=d=>d.schools[0].rows.map(r=>[r.admission.id,r[8],r.admission.label]).sort();
+  const resolved=historicalRows(result.schools[0]);
+  assert.equal(resolved.length,2);assert.equal(result.integrity.duplicates,4);
+  for(const r of resolved){assert.equal(r.admission.sources.length,3);assert.equal(r.admission.eligible,true);assert.equal(r[8].length,1);}
+  const signature=d=>historicalRows(d.schools[0]).map(r=>[r.admission.id,r[8],r.admission.label]).sort();
   assert.deepEqual(signature(result),signature(reverse));assert.deepEqual(signature(run(...result.schools)),signature(result));
   assert.equal(s.rows.length,6,'input is immutable');
 });
@@ -54,6 +67,7 @@ test('all registry entries with mixed campuses remain excluded with an unspecifi
   let cases=0;
   for(const [s,items] of Object.entries(campuses))for(const [key,places] of Object.entries(items))if(places.length>1){
     const [t,n]=key.split('|'),result=get(s,[row(n,t)]);cases++;
+    assert(result.length,s+key);
     for(const r of result){assert.equal(r.admission.eligible,false,s+key);assert.equal(r.admission.canApply,false);assert(r.admission.issues.some(i=>i.code==='mixed-campus'));}
   }
   assert(cases>=15);
@@ -63,12 +77,18 @@ test('explicit campus resolves mixed history; distinct campuses never merge',()=
   const [held]=get('경기대학교',[mixed]);assert.equal(held.admission.eligible,false);
   const [clear]=get('경기대학교',[row('경제학과','일반','수원캠퍼스')]);assert.equal(clear.admission.eligible,true);
   const separate=get('한양대학교',[row('경영학부','일반','서울'),row('경영학부','일반','ERICA')]);assert.equal(separate.length,2);assert.notEqual(separate[0].admission.id,separate[1].admission.id);
+  assert.deepEqual(separate.map(r=>[r.admission.currentCampus,r.admission.status]).sort(),[['ERICA','unverified'],['서울','offered']]);
   assert.equal(normalizeCampus('에리카 캠퍼스'),'ERICA');
 });
 test('medical campus symbols and campus suffixes normalize without losing their meaning',()=>{
   assert.equal(normalizeUnit('간호학과Ⓜ'),normalizeUnit('간호학과'));
   const entry=catalog.resolve('가천대학교','간호학과','일반','메디컬').entries[0];assert.equal(entry.status,'offered');assert.equal(entry.campus,'메디컬');
   assert.equal(catalog.resolve('단국대학교(천안)','국어국문학과','일반').status,'unknown');
+  const cheonan=guides.get('dku-che'), general=cheonan.headers.indexOf('일반')+1;
+  const enrolled=cheonan.rows.find(r=>Number.isFinite(r[general])&&r[general]>0);
+  assert(enrolled);
+  const cheonanEntry=catalog.resolve('단국대학교(천안)',enrolled[0],'일반').entries[0];
+  assert.equal(cheonanEntry.status,'offered');assert.equal(cheonanEntry.campus,'천안');assert.equal(cheonanEntry.seats,enrolled[general]);
   assert.equal(catalog.resolve('단국대학교(죽전)','국어국문학과','일반').status,'offered');
 });
 test('school maximum and shared capacity retain their qualified meaning',()=>{
@@ -76,18 +96,22 @@ test('school maximum and shared capacity retain their qualified meaning',()=>{
   const cuk=catalog.resolve('가톨릭대학교','국어국문학과','일반','성심').entries[0];assert.equal(cuk.seats,8);assert(cuk.label.includes('공동'));
   const kau=catalog.resolve('한국항공대학교','공과대학','일반').entries[0];assert.equal(kau.seats,31);assert.equal(kau.label,'공동 모집');
 });
-for(const [name,{slug,campuses:places}] of GUIDE_SCHOOLS)test('official guide resolves exact entries: '+name,()=>{
-  const guide=guides.get(slug);let checked=0;
-  for(const [i,r] of guide.rows.entries())for(const [t,column] of [['일반',0],['학사',1]]){
-    const campus=slug==='kyonggi'||slug==='cuk'?r[1]:slug==='gachon'?(r[0].includes('Ⓜ')?'메디컬':'글로벌'):places[0];
-    const resolved=catalog.resolve(name,r[0],t,campus);
-    assert(resolved.entries.length,name+r[0]);
-    if(guide.counseling){
-      const expected=guide.counseling[i][column];
-      assert.equal(resolved.status,expected&&expected.seats!==0?'offered':'not_offered',name+r[0]+t);
-      if(expected)assert.equal(resolved.entries[0].seats,expected.seats);
+for(const [name,{slug:main,campuses:places,campusSlugs}] of GUIDE_SCHOOLS)test('official guide resolves exact entries: '+name,()=>{
+  let checked=0;
+  for(const slug of [main,...Object.values(campusSlugs??{})]){
+    const guide=guides.get(slug),campusColumn=guide.headers.findIndex(h=>h==='캠퍼스'||h==='교정')+1;
+    for(const [i,r] of guide.rows.entries())for(const [t,column] of [['일반',0],['학사',1]]){
+      const campus=guide.campus||(campusColumn?r[campusColumn]:slug==='gachon'?(r[0].includes('Ⓜ')?'메디컬':'글로벌'):places[0]);
+      const resolved=catalog.resolve(name,r[0],t,campus);
+      assert(resolved.entries.length,[name,campus,r[0],t].join(' '));
+      if(guide.counseling){
+        const expected=guide.counseling[i][column], context=[name,campus,r[0],t].join(' ');
+        assert.equal(resolved.status,expected&&expected.seats!==0?'offered':'not_offered',context);
+        assert.equal(resolved.entries[0].campus,normalizeCampus(campus),context);
+        if(expected)assert.equal(resolved.entries[0].seats,expected.seats,context);
+      }
+      checked++;
     }
-    checked++;
   }
   assert(checked>10);
 });
@@ -135,10 +159,14 @@ test('all application plans reject blocked units while allowing cancellation of 
   const records=new Set([legacyRecordKey(record)]);assert.equal(planApplicationChange(record,false,records,policy).length,1);
 });
 test('one old department cannot automatically confirm two successor choices',()=>{
-  const data=run(school('건국대학교',[row('건축학부','일반','서울')]));assert.equal(data.schools[0].rows.length,2);
-  const policy=createApplicationPolicy(data.schools),oldKey=data.schools[0].rows[0].admission.recordAliases[0],records=new Set([oldKey]);
+  const data=run(school('건국대학교',[row('건축학부','일반','서울')]));
+  const successors=historicalRows(data.schools[0]);
+  assert.equal(successors.length,2);
+  const oldRecord={school:'건국대학교',campus:'서울',department:'건축학부',field:'인문',track:'일반',verdict:'이전 지원 기록'};
+  const oldKey=legacyRecordKey(oldRecord),records=new Set([oldKey]),policy=createApplicationPolicy(data.schools);
+  for(const successor of successors)assert(successor.admission.recordAliases.includes(oldKey));
   for(const entry of policy.values())assert.deepEqual(confirmedKeys(entry.record,records,policy),[]);
-  assert.equal(planApplicationChange({school:'건국대학교',campus:'서울',department:'건축학부',field:'인문',track:'일반',verdict:'이전 지원 기록'},false,records,policy).length,1);
+  assert.equal(planApplicationChange(oldRecord,false,records,policy).length,1);
 });
 
 test('missing campus and malformed points stay reviewable without inventing a campus',()=>{

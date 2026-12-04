@@ -188,9 +188,10 @@ function tableRow(cells,heading=false){
   });
   return tr;
 }
-function showSchedule(school,source,rows){
+function showSchedule(school,source,rows,hasExamNotice=false){
   $('scheduleTitle').textContent=school+' 2027학년도 전형일정';
   $('scheduleSource').href=officialUrl(source);
+  $('scheduleSource').textContent=hasExamNotice?'입학처 필답시험 일정 공지 ↗':'입학처 일정 안내 ↗';
   $('scheduleRows').replaceChildren(...rows.map(row=>tableRow(row)));
   $('schedule').hidden=false;
 }
@@ -212,8 +213,7 @@ async function showVerified(id,school,guide){
   $('totals').replaceChildren(tableRow(['합계',...data.totals]));
   $('feedback').textContent='입학처 모집요강 원문 대조본';
   if(data.schedule){
-    showSchedule(school,data.scheduleSource||guide.notice,data.schedule);
-    $('scheduleSource').textContent=data.scheduleSource?'입학처 필답시험 일정 공지 ↗':'입학처 모집요강 ↗';
+    showSchedule(school,data.scheduleSource||guide.notice,data.schedule,!!data.scheduleSource);
     notes.textContent=data.notes;
     $('publishedPdf').after($('textTable'));
     $('textTable').hidden=false;
@@ -360,7 +360,7 @@ $('file').onchange=async()=>{
   const known=Object.entries(verified).find(([,g])=>g.hash===digest);
   if(known&&id===editId){
     const [school,g]=known;
-    $('college').value=school;$('source').value=g.source;$('pages').value=g.page;
+    $('college').value=school;$('source').value=g.source;$('pages').value=(g.pages??[g.page]).join(', ');
     $('fileInfo').textContent='입학처에서 확인한 '+school+' 원본과 일치합니다.';
   }
 };

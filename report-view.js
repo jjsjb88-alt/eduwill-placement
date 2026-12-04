@@ -190,6 +190,7 @@ import {departmentMatcher} from './department-search.js';
   }
   function renderCriteria(root,row){
     const charts=row[8];
+    if(row.admission?.guideOnly){root.append(el('p','이 모집단위의 과거 합격 성적 자료가 없습니다.','criteriaNote'));return;}
     if(row.admission&&!row.admission.eligible){root.append(el('p','현재 지원 판정에 반영하지 않는 과거 비교 자료입니다.','criteriaNote'));return;}
     if(!charts?.length){
       if(row[4]==='판정 자료 없음'){
@@ -760,7 +761,7 @@ import {departmentMatcher} from './department-search.js';
     if(!visible.some(([i])=>i===selected))selected=visible[0]?.[0]??null;
     $('count').textContent=visible.length+'개교';
     $('bands').replaceChildren(...bands.map(b=>{
-      const btn=el('button',b==='판정 자료 없음'?'확인 필요':b);btn.setAttribute('aria-pressed',String(b===band));
+      const btn=el('button',b);btn.setAttribute('aria-pressed',String(b===band));
       btn.onclick=()=>{band=b;$('department').value='';renderSchools();};return btn;
     }));
     $('schoolBand').replaceChildren();
@@ -771,7 +772,7 @@ import {departmentMatcher} from './department-search.js';
       const school=report.schools[i], grades=school.rows.filter(r=>r.admission.eligible &&
         reportModel.matchesField(field,school.school,r) && matchesTrack(track,r));
       const estimated=grades.length>0 && grades.every(r=>r[6]);
-      const schoolBadge=badge(b==='판정 자료 없음'?'확인 필요':b);
+      const schoolBadge=badge(b);
       if(estimated)schoolBadge.append(' (예상)');
       const btn=el('button'), name=el('span',school.school,'schoolName');
       btn.append(name);

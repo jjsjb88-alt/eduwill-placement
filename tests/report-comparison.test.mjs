@@ -28,3 +28,10 @@ test('malformed historical points are omitted without crashing a review panel',(
   const r=['가상','인문','','일반','안정',null,null,null,[null,{value:80},{subject:'영어',low:80,high:70,value:90}]],root=new Node('div');
   r.admission={eligible:false};assert.doesNotThrow(()=>renderComparison(root,r));assert.equal(root.children.length,1);
 });
+
+test('a guide-only entry explains that historical scores are unavailable',()=>{
+  const row=['가상','인문','','일반','판정 자료 없음'],root=new Node('div');
+  row.admission={guideOnly:true,eligible:false};
+  renderComparison(root,row);
+  assert.match(root.textContent,/과거 합격 성적 자료가 없습니다/);
+});
