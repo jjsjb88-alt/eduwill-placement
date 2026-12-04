@@ -1,9 +1,10 @@
 import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261204-cau-tuk-dgu';
-import {seatLookup} from './quotas/counseling-seats.js?v=20261204-cau-tuk-dgu';
+import {seatLookup} from './quotas/counseling-seats.js?v=20261204-swu';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
 import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261204-cau-tuk-dgu';
 
 export const GUIDE_SCHOOLS=new Map([
+  ['서울여자대학교',{slug:'swu',campuses:['서울']}],
   ["중앙대학교",{"slug":"cau","campuses":["서울","다빈치"]}],
   ["한국공학대학교",{"slug":"tuk","campuses":["시흥"]}],
   ["동국대학교",{"slug":"dgu","campuses":["서울","바이오메디"]}],
@@ -56,6 +57,7 @@ function naturalEnglishUnit(slug,row){
     case 'ssu': return name==='건축학부 실내건축전공';
     case 'ewha': return (row[1]==='신산업융합대학'&&row[2]==='자연')||row[1]==='간호대학';
     case 'suwon': return row[1]==='자연';
+    case 'swu': return row[1]==='자연';
     case 'ddu': return row[1]==='자연'&&row[3]==='영어필답';
     case 'kau': return name==='자유전공학부(이학/사회적성)';
     default: return false;

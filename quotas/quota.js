@@ -8,6 +8,7 @@ const kookminSource='https://admission.kookmin.ac.kr/datafiles/contents/2027_%ED
 const gachonSource='https://admission.gachon.ac.kr/upload/BBS0021/20261123093522349J3D.PDF';
 const gachonHash='47830bd8d1b0f40e152ea6d6e8df00daa13e319d36817f2fb4a802d6194be434';
 const verified={
+  [swu]:{"file":"swu-2027","pages":[5],"hash":"36fc09bbddb67689b93d56bf5bde7a742dad360b07e21fb9ab3962d5940c054f","source":"https://admission.swu.ac.kr/bbs/board.php?bo_table=flashpaper&sca=%ED%8E%B8%EC%9E%85%ED%95%99&sub_ck=1","notice":"https://admission.swu.ac.kr/bbs/board.php?bo_table=notice&sca=%ED%8E%B8%EC%9E%85%ED%95%99&wr_id=29302"},
   "중앙대학교":{"file":"cau-2027","pages":[6,7],"hash":"d6eecef3ead66c5aa454c1bb142237013ef56fdea099ba5a5b625c66c7a2076d","source":"https://admission.cau.ac.kr/file/pdfDown.pdf?ofn=%EC%A4%91%EC%95%99%EB%8C%80%ED%95%99%EA%B5%90_2027%ED%95%99%EB%85%84%EB%8F%84+%ED%8E%B8%EC%9E%85%ED%95%99+%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95%28%EB%94%94%EC%9E%90%EC%9D%B8%29_1130_VF.pdf&sfn=20261203024812477_1265875424a9472ebc41b53b796065f7.pdf","notice":"https://admission.cau.ac.kr/file/pdfDown.pdf?ofn=%EC%A4%91%EC%95%99%EB%8C%80%ED%95%99%EA%B5%90_2027%ED%95%99%EB%85%84%EB%8F%84+%ED%8E%B8%EC%9E%85%ED%95%99+%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95%28%EB%94%94%EC%9E%90%EC%9D%B8%29_1130_VF.pdf&sfn=20261203024812477_1265875424a9472ebc41b53b796065f7.pdf#page=10"},
   "한국공학대학교":{"file":"tuk-2027","pages":[17],"hash":"09ee1b5476bb011518addf04e055963a8b809feae96e883417f3cfd0de4e29d5","source":"https://iphak.tukorea.ac.kr/bbs/fileview.php?bbsid=guide&file_seq=2050&save_file_nm=guide_20261203095138_b8efe5a4a5a11931.pdf","notice":"https://iphak.tukorea.ac.kr/bbs/fileview.php?bbsid=guide&file_seq=2050&save_file_nm=guide_20261203095138_b8efe5a4a5a11931.pdf#page=18"},
   "동국대학교":{"file":"dgu-2027","pages":[6,7],"hash":"a6cfb9e104801d28c1b00e8c5b31e5402fa4a5e52cba18dc17cd7404fe23ce2c","source":"https://ipsi.dongguk.edu/upload/file/20261203162101DQKXT8.PDF","notice":"https://ipsi.dongguk.edu/upload/file/20261203162101DQKXT8.PDF#page=5"},
@@ -142,39 +143,6 @@ const schedules={
       [
         "충원 최종 등록",
         "2027. 2. 19. 12:00까지"
-      ]
-    ]
-  },
-  "서울여자대학교": {
-    "source": "https://admission.swu.ac.kr/bbs/board.php?bo_table=notice&sca=%ED%8E%B8%EC%9E%85%ED%95%99",
-    "rows": [
-      [
-        "원서접수",
-        "2026. 12. 8. 10:00 ~ 12. 10. 17:00 예정"
-      ],
-      [
-        "온라인 서류제출",
-        "2026. 12. 28. 10:00 ~ 2027. 1. 4. 17:00 예정"
-      ],
-      [
-        "고사장 발표",
-        "2027. 1. 12. 예정"
-      ],
-      [
-        "영어고사",
-        "2027. 1. 16. 예정"
-      ],
-      [
-        "실기고사",
-        "2027. 1. 22. 예정 · 미술 10:00~13:00 · 체육 10:00부터"
-      ],
-      [
-        "최초합격자 발표",
-        "2027. 2. 5. 18:00 예정"
-      ],
-      [
-        "최초합격자 등록",
-        "2027. 2. 10. 10:00 ~ 2. 11. 13:00 예정"
       ]
     ]
   }
@@ -317,7 +285,6 @@ async function lookup(raw){
   if(Object.hasOwn(schedules,school)){
     const {source,rows}=schedules[school];
     showSchedule(school,source,rows);
-    if(school===swu)$('scheduleTitle').textContent=school+' 2027학년도 전형일정(예정 · 11월 27일 공지 기준)';
   }
   $('feedback').textContent='모집표 조회 중…';
   try{
