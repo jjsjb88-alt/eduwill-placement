@@ -1,7 +1,7 @@
 import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261207-hufs';
-import {seatLookup} from './quotas/counseling-seats.js?v=20261208-transfer';
+import {seatLookup} from './quotas/counseling-seats.js?v=20261208-department-links';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
-import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261208-transfer';
+import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261208-department-links';
 
 export const GUIDE_SCHOOLS=new Map([
   ['명지대학교',{slug:'myongji',campuses:['서울','용인']}],
@@ -82,7 +82,7 @@ export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
   return {
     errors:[...errors],inventory,
     resolve(school,name,track,campus=''){
-      const parsed=schoolIdentity(school),config=GUIDE_SCHOOLS.get(parsed.school),place=normalizeCampus(campus||parsed.campus);
+      const parsed=schoolIdentity(school),config=GUIDE_SCHOOLS.get(parsed.school),place=normalizeCampus(campus||parsed.campus,parsed.school);
       if(!config)return {status:'unverified',label:'올해 모집 확인 전',entries:[]};
       if(parsed.school==='동국대학교'&&place==='WISE')return {status:'unverified',label:'WISE 올해 확정 모집 확인 전',entries:[]};
       if(parsed.school==='한양대학교'&&place==='ERICA')return {status:'unverified',label:'ERICA 올해 확정 모집 확인 전',entries:[]};

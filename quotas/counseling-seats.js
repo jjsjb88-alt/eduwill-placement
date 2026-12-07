@@ -226,7 +226,13 @@ function ewhaSeatLookup(guide){
 }
 
 function currentGuideSeatLookup(guide,school){
-  const unitKey=name=>normalizeUnit(name.replace(/\(\d년제\)$/u,'').replace(/[·:／/]/gu,' ').replace(/\((죽전|서울)\)$/u,''));
+  const unitKey=name=>{
+    const clean=name.replace(/\(\d년제\)$/u,'').replace(/[·:／/]/gu,' ').replace(/\((죽전|서울)\)$/u,'');
+    return normalizeUnit(school==='seoultech'?clean.replace(/[()]/gu,' '):clean);
+  };
+  const requireVerifiedName=['myongji','syu','seoultech'].includes(school);
+  const aliases=new Map(Object.entries(guide.aliases||{}).map(([name,target])=>[unitKey(name),target]));
+  const fieldColumn=guide.headers.indexOf('계열')+1;
   const full=new Map(), abbreviated=new Map();
   function add(index,name,entry){
     const key=unitKey(name);
@@ -234,10 +240,11 @@ function currentGuideSeatLookup(guide,school){
     if(!index.get(key).includes(entry))index.get(key).push(entry);
   }
   guide.rows.forEach(([name,campus],i)=>{
-    const entry={name,campus:guide.campus||(['교정','캠퍼스'].includes(guide.headers[0])?campus:school==='dku'?'죽전':['uos','kw','yonsei','sejong'].includes(school)?'서울':undefined),tracks:guide.counseling[i]};
+    const entry={name,campus:guide.campus||(['교정','캠퍼스'].includes(guide.headers[0])?campus:school==='dku'?'죽전':['uos','kw','yonsei','sejong'].includes(school)?'서울':undefined),tracks:guide.counseling[i],
+      field:school==='myongji'?guide.rows[i][fieldColumn]:undefined};
     add(full,name,entry);
     // 자율전공은 같은 학과의 별도 전형이므로 이름 전체로만 찾는다.
-    if(name.includes('캠퍼스자율전공'))return;
+    if(requireVerifiedName||name.includes('캠퍼스자율전공'))return;
     const major=name.match(/\(([^()]+전공)\)$/u)?.[1]||name.split(' ').at(-1);
     add(abbreviated,major,entry);
     const stem=major.replace(/(?:과|학부|전공)$/u,'');
@@ -258,14 +265,16 @@ function currentGuideSeatLookup(guide,school){
     if(column<0)return null;
     const key=unitKey(name), leaf=unitKey(name.split('/').at(-1).trim());
     const campusEligible=entry=>!entry.campus||!campus||normalizeCampus(campus)===normalizeCampus(entry.campus);
-    const alias=guide.aliases?.[name]??(['sejong','khu','swu','hufs','myongji','seoultech'].includes(school)?guide.aliases?.[name.split('/').at(-1).trim()]:undefined);
-    const matches=(alias&&full.get(unitKey(alias)))||full.get(key)||full.get(leaf)||abbreviated.get(key)||abbreviated.get(leaf)||[];
+    const alias=requireVerifiedName?aliases.get(key):guide.aliases?.[name]??(['sejong','khu','swu','hufs'].includes(school)?guide.aliases?.[name.split('/').at(-1).trim()]:undefined);
+    const exact=full.get(key)||(!requireVerifiedName&&full.get(leaf));
+    const matches=(alias&&full.get(unitKey(alias)))||exact||abbreviated.get(key)||abbreviated.get(leaf)||[];
     const eligible=matches.filter(campusEligible);
     if(eligible.length!==1)return [{label:'모집단위 확인 필요'}];
     const row=eligible[0], seat=row.tracks[column];
-    const official=unitKey(row.name)===key?'':row.name;
+    const official=unitKey(row.name)===key||(school==='myongji'&&seat?.group)?'':row.name;
     const label=[official,seat?.label??(seat?'':'미선발')].filter(Boolean).join(' ');
-    return [{...seat,label,campus:row.campus,unit:row.name,match:alias?'verified':full.get(key)||full.get(leaf)?'exact':'short',status:!seat||seat.seats===0?'not_offered':'offered'}];
+    return [{...seat,label,campus:row.campus,unit:row.name,...(row.field&&{field:row.field}),
+      match:alias?'verified':exact?'exact':'short',status:!seat||seat.seats===0?'not_offered':'offered'}];
   };
 }
 

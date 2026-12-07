@@ -1,5 +1,5 @@
 import directory,{campuses,pendingNames} from './unit-names.js?v=20261126-admission-unitssejong';
-import {ADMISSION_YEAR,MODEL_VERSION,normalizeTrack,normalizeUnit,normalizeCampus,campusList,schoolIdentity,unitIdentity,legacyRecordKey} from './admission-identity.js?v=20261208-transfer';
+import {ADMISSION_YEAR,MODEL_VERSION,normalizeTrack,normalizeUnit,normalizeCampus,campusList,schoolIdentity,unitIdentity,legacyRecordKey} from './admission-identity.js?v=20261208-department-links';
 
 const order=['도전','적정','안정'];
 const multipleCampusSchools=new Set([...Object.keys(campuses),'가천대학교','가톨릭대학교']);
@@ -112,8 +112,8 @@ export function reconcileSchool(school,catalog,metrics){
   const groups=new Map();
   for(const {row:original,reason} of school._originalRows){
     const track=normalizeTrack(original[3]),lookupKey=track+'|'+normalizeUnit(original[0]);
-    const evidence=campusList(original[2]||schoolInfo.campus||original[11]||campusIndices.get(base)?.get(lookupKey)||[]);
-    const explicit=campusList(original[2]||schoolInfo.campus);
+    const evidence=campusList(original[2]||schoolInfo.campus||original[11]||campusIndices.get(base)?.get(lookupKey)||[],base);
+    const explicit=campusList(original[2]||schoolInfo.campus,base);
     const targets=index?.get(lookupKey)?.filter(u=>!explicit.length||!u.campus||explicit.includes(normalizeCampus(u.campus)))||[];
     for(const unit of targets.length?targets:[null]){
       const place=evidence.length===1?evidence[0]:normalizeCampus(unit?.campus||schoolInfo.campus);
@@ -139,6 +139,8 @@ export function reconcileSchool(school,catalog,metrics){
         if(!['offered','not_offered','restricted'].includes(status))issues.push(problem(status==='unavailable'?'guide-load':status==='unverified'?'unverified-guide':'unknown-admission',resolution.label||'올해 모집 여부를 확인해야 합니다.'));
         const scoreIssues=validateVerdict(row,metrics);
         if(entry.status==='offered'&&entry.scoreNote)scoreIssues.push(problem('selection-method',entry.scoreNote));
+        if(base==='명지대학교'&&status==='offered'&&entry.field==='인문'&&original[1]==='자연')
+          scoreIssues.push(problem('selection-method','2027학년도 영어 필기 전형과 과거 자연계열 성적은 직접 비교할 수 없습니다.'));
         const source=sourceFor(school.school,original,reason);
         const id=unitIdentity(base,currentCampus||evidence.join('·'),track,name);
         const state={id,year:ADMISSION_YEAR,version:MODEL_VERSION,status,entries:[entry],placement:resolution.placement,

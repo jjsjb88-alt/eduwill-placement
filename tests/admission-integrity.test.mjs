@@ -96,6 +96,43 @@ test('school maximum and shared capacity retain their qualified meaning',()=>{
   const cuk=catalog.resolve('가톨릭대학교','국어국문학과','일반','성심').entries[0];assert.equal(cuk.seats,8);assert(cuk.label.includes('공동'));
   const kau=catalog.resolve('한국항공대학교','공과대학','일반').entries[0];assert.equal(kau.seats,31);assert.equal(kau.label,'공동 모집');
 });
+test('Myongji legacy campus labels restore valid verdicts without changing the field filter',()=>{
+  const spatial=row('건축학부/공간디자인전공','일반','자연');
+  spatial[1]='자연';
+  const [business,mechanical,design]=get('명지대학교',[
+    row('경영정보학과'),row('기계공학과'),spatial
+  ]);
+  assert.deepEqual([business[2],business.admission.entries[0].seats,business.admission.eligible],['서울',5,true]);
+  assert.deepEqual([mechanical[0],mechanical[2],mechanical.admission.entries[0].seats,mechanical.admission.eligible],['기계시스템공학부 기계공학전공','용인',13,true]);
+  assert.deepEqual([design[0],design[1],design[2],design.admission.entries[0].seats,design.admission.eligible],['공간디자인학과','인문','용인',3,false]);
+  assert(design.admission.issues.some(i=>i.code==='selection-method'));
+  assert.equal(catalog.resolve('명지대학교(자연캠퍼스)','경영정보학과','일반').status,'unknown');
+  assert.equal(normalizeCampus('인문','경기대학교'),'인문');
+});
+test('Myongji physical education aliases retain one Yongin shared intake of eight',()=>{
+  const data=run(school('명지대학교',['체육학부/체육학전공,사회체육학전공','체육학전공','스포츠산업학전공'].map(name=>row(name,'일반','자연'))));
+  const group=data.schools[0].rows.filter(r=>r.admission.entries.some(e=>e.group&&e.seats===8));
+  assert.equal(group.length,1);
+  assert.equal(group[0][2],'용인');
+  assert.equal(group[0].admission.entries[0].label,'공동 모집');
+  assert.equal(group[0].admission.sources.length,3);
+  assert.equal(group[0].admission.eligible,false);
+});
+test('verified Sahmyook and SeoulTech renames preserve quotas and ambiguous splits remain unlinked',()=>{
+  const [english]=get('삼육대학교',[row('영어영문학부')]);
+  assert.equal(english[0],'영어영문학과');
+  assert.equal(english.admission.eligible,true);
+  assert.equal(catalog.resolve('삼육대학교','동물생명자원학과','일반').status,'not_offered');
+  const [food]=get('서울과학기술대학교',[row('식품공학과')]);
+  assert.equal(food[0],'식품생명공학과');
+  assert.equal(food.admission.status,'offered');
+  assert.equal(food.admission.eligible,false);
+  assert.equal(catalog.resolve('서울과학기술대학교','기계시스템디자인공학과','일반').status,'unknown');
+  assert.equal(catalog.resolve('서울과학기술대학교','전자IT미디어공학과','일반').status,'unknown');
+  assert.equal(catalog.resolve('서울과학기술대학교','전자IT미디어공학과/IT미디어공학프로그램','일반').entries[0].unit,'ICT융합공학과');
+  assert.equal(catalog.resolve('서울과학기술대학교','건축학부/건축공학전공','일반').entries[0].match,'exact');
+  assert.equal(catalog.resolve('명지대학교','미술사학과','일반','인문').status,'unknown');
+});
 for(const [name,{slug:main,campuses:places,campusSlugs}] of GUIDE_SCHOOLS)test('official guide resolves exact entries: '+name,()=>{
   let checked=0;
   for(const slug of [main,...Object.values(campusSlugs??{})]){
