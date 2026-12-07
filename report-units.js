@@ -1,5 +1,5 @@
 import directory,{campuses,pendingNames} from './unit-names.js?v=20261126-admission-unitssejong';
-import {ADMISSION_YEAR,MODEL_VERSION,normalizeTrack,normalizeUnit,normalizeCampus,campusList,schoolIdentity,unitIdentity,legacyRecordKey} from './admission-identity.js?v=20261204-cau-tuk-dgu';
+import {ADMISSION_YEAR,MODEL_VERSION,normalizeTrack,normalizeUnit,normalizeCampus,campusList,schoolIdentity,unitIdentity,legacyRecordKey} from './admission-identity.js?v=20261207-hufs';
 
 const order=['도전','적정','안정'];
 const multipleCampusSchools=new Set([...Object.keys(campuses),'가천대학교','가톨릭대학교']);

@@ -1,9 +1,10 @@
-import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261204-cau-tuk-dgu';
-import {seatLookup} from './quotas/counseling-seats.js?v=20261204-swu';
+import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261207-hufs';
+import {seatLookup} from './quotas/counseling-seats.js?v=20261207-hufs';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
-import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261204-cau-tuk-dgu';
+import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261207-hufs';
 
 export const GUIDE_SCHOOLS=new Map([
+  ['한국외국어대학교',{slug:'hufs',campuses:['서울','글로벌']}],
   ['서울여자대학교',{slug:'swu',campuses:['서울']}],
   ["중앙대학교",{"slug":"cau","campuses":["서울","다빈치"]}],
   ["한국공학대학교",{"slug":"tuk","campuses":["시흥"]}],

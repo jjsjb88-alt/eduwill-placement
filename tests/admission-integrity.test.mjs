@@ -79,7 +79,8 @@ test('school maximum and shared capacity retain their qualified meaning',()=>{
 for(const [name,{slug,campuses:places}] of GUIDE_SCHOOLS)test('official guide resolves exact entries: '+name,()=>{
   const guide=guides.get(slug);let checked=0;
   for(const [i,r] of guide.rows.entries())for(const [t,column] of [['일반',0],['학사',1]]){
-    const campus=slug==='kyonggi'||slug==='cuk'?r[1]:slug==='gachon'?(r[0].includes('Ⓜ')?'메디컬':'글로벌'):places[0];
+    const campusColumn=guide.headers.findIndex(h=>h==='캠퍼스'||h==='교정')+1;
+    const campus=guide.campus||(campusColumn?r[campusColumn]:slug==='gachon'?(r[0].includes('Ⓜ')?'메디컬':'글로벌'):places[0]);
     const resolved=catalog.resolve(name,r[0],t,campus);
     assert(resolved.entries.length,name+r[0]);
     if(guide.counseling){
@@ -150,4 +151,19 @@ test('missing campus and malformed points stay reviewable without inventing a ca
 test('identical score rows keep distinct historical explanations after deduplication',()=>{
   const s=school('국민대학교',[row('경영학부 경영학전공'),row('경영학부 경영학전공')]);s.reasons=['2021년 합성 4건','2022년 합성 5건'];
   const [r]=run(s).schools[0].rows;assert.equal(r.admission.sources.length,2);assert.deepEqual(r.admission.sources.map(s=>s.reason).sort(),s.reasons.sort());
+});
+
+test('Hankuk University of Foreign Studies applies campus, documented renames and bachelor maxima',()=>{
+  const seoul=catalog.resolve('한국외국어대학교(서울)','인도어과','일반');
+  assert.equal(seoul.status,'offered');
+  assert.equal(seoul.entries[0].unit,'인도·남아시아학과');
+  assert.equal(seoul.entries[0].campus,'서울');
+  assert.equal(seoul.entries[0].seats,4);
+  const global=catalog.resolve('한국외국어대학교(글로벌)','공과대학/정보통신공학과','학사');
+  assert.equal(global.status,'offered');
+  assert.equal(global.entries[0].unit,'AI로봇공학과');
+  assert.equal(global.entries[0].label,'AI로봇공학과 최대');
+  assert.equal(global.entries[0].seats,1);
+  assert.equal(catalog.resolve('한국외국어대학교(서울)','AI로봇공학과','일반').status,'unknown');
+  assert.equal(catalog.resolve('한국외국어대학교(글로벌)','우크라이나학과','일반').status,'not_offered');
 });

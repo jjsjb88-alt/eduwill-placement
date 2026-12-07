@@ -438,8 +438,8 @@ import {departmentMatcher} from './department-search.js';
     if(access.examRadar&&!radarProfiles)radarProfiles=Promise.all([sign('radar-profiles:path'),sign('radar-profiles:key')])
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
     const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles]=await Promise.all([
-      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261204-cau-tuk-dgu'),
-      import('./admission-catalog.js?v=20261204-swu'),import('./history-evidence.js?v=20261201-integrity-1'),
+      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261207-hufs'),
+      import('./admission-catalog.js?v=20261207-hufs'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
       access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles
     ]);

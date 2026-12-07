@@ -258,7 +258,7 @@ function currentGuideSeatLookup(guide,school){
     if(column<0)return null;
     const key=unitKey(name), leaf=unitKey(name.split('/').at(-1).trim());
     const campusEligible=entry=>!entry.campus||!campus||normalizeCampus(campus)===normalizeCampus(entry.campus);
-    const alias=guide.aliases?.[name]??(['sejong','khu','swu'].includes(school)?guide.aliases?.[name.split('/').at(-1).trim()]:undefined);
+    const alias=guide.aliases?.[name]??(['sejong','khu','swu','hufs'].includes(school)?guide.aliases?.[name.split('/').at(-1).trim()]:undefined);
     const matches=(alias&&full.get(unitKey(alias)))||full.get(key)||full.get(leaf)||abbreviated.get(key)||abbreviated.get(leaf)||[];
     const eligible=matches.filter(campusEligible);
     if(eligible.length!==1)return [{label:'모집단위 확인 필요'}];
