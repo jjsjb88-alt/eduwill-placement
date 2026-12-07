@@ -17,7 +17,7 @@ export function campusList(value){
   const items=Array.isArray(value)?value:String(value??'').split(/[·ㆍ,／/|]/u);
   return [...new Set(items.map(normalizeCampus).filter(Boolean))].sort();
 }
-const namedCampuses=/^(.*대학교)\s*\((서울|국제|글로벌|수원|죽전|천안|ERICA|에리카|글로컬|WISE|미래|세종|다빈치|안성|바이오메디|바이오메디컬|시흥|성심|성의|성신)(?:\s*캠퍼스)?\)$/iu;
+const namedCampuses=/^(.*대학교)\s*\((서울|국제|글로벌|수원|용인|죽전|천안|ERICA|에리카|글로컬|WISE|미래|세종|다빈치|안성|바이오메디|바이오메디컬|시흥|성심|성의|성신)(?:\s*캠퍼스)?\)$/iu;
 export function schoolIdentity(value){
   const raw=String(value??'').normalize('NFKC').trim(), match=raw.match(namedCampuses);
   return {school:match?match[1]:raw,campus:match?normalizeCampus(match[2]):''};

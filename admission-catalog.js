@@ -1,9 +1,12 @@
 import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261207-hufs';
-import {seatLookup} from './quotas/counseling-seats.js?v=20261207-hufs';
+import {seatLookup} from './quotas/counseling-seats.js?v=20261208-transfer';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
-import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261207-hufs';
+import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261208-transfer';
 
 export const GUIDE_SCHOOLS=new Map([
+  ['명지대학교',{slug:'myongji',campuses:['서울','용인']}],
+  ['삼육대학교',{slug:'syu',campuses:['서울']}],
+  ['서울과학기술대학교',{slug:'seoultech',campuses:['서울']}],
   ['한국외국어대학교',{slug:'hufs',campuses:['서울','글로벌']}],
   ['서울여자대학교',{slug:'swu',campuses:['서울']}],
   ["중앙대학교",{"slug":"cau","campuses":["서울","다빈치"]}],

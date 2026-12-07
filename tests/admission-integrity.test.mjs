@@ -195,3 +195,26 @@ test('Hankuk University of Foreign Studies applies campus, documented renames an
   assert.equal(catalog.resolve('한국외국어대학교(글로벌)','우크라이나학과','일반').status,'not_offered');
 });
 
+test('Myongji keeps campuses separate and displays shared sports quota once',()=>{
+  const one=catalog.resolve('명지대학교(용인)','컴퓨터정보통신공학부 컴퓨터공학전공','일반');
+  assert.equal(one.entries[0].seats,11);
+  assert.equal(one.entries[0].campus,'용인');
+  assert.equal(catalog.resolve('명지대학교(서울)','컴퓨터정보통신공학부 컴퓨터공학전공','일반').status,'unknown');
+  const sport=['체육학전공','스포츠산업학전공'].map(n=>catalog.resolve('명지대학교(용인)',n,'일반').entries[0]);
+  assert.equal(sport[0].group,sport[1].group);
+  assert.equal(sport[0].seats,8);
+  assert.equal(catalog.inventory.get('명지대학교').units.filter(u=>u.name===sport[0].unit&&u.track==='일반').length,1);
+});
+test('Sahmyook and SeoulTech distinguish exam methods and non-applicable tracks',()=>{
+  const comp=catalog.resolve('삼육대학교','컴퓨터공학부','일반','서울').entries[0];
+  assert.equal(comp.naturalEnglish,true);
+  assert.equal(comp.seats,9);
+  const pharma=catalog.resolve('삼육대학교','약학과','일반','서울').entries[0];
+  assert.equal(pharma.naturalEnglish,false);
+  assert.match(pharma.scoreNote,/화학·생물/);
+  const eng=catalog.resolve('서울과학기술대학교','산업공학과-산업정보시스템전공','일반','서울').entries[0];
+  assert.equal(eng.seats,1);
+  assert.match(eng.label,/대학수학/);
+  assert.equal(catalog.resolve('서울과학기술대학교','컴퓨터공학과','학사','서울').status,'not_offered');
+  assert(catalog.inventory.get('서울과학기술대학교').units.some(u=>u.name==='영어과'&&u.track==='특별전형'));
+});
