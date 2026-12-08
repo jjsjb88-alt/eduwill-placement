@@ -1,9 +1,10 @@
-import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261208-duksung';
+import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261209-skku';
 import {seatLookup} from './quotas/counseling-seats.js?v=20261208-department-links';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
 import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261208-department-links';
 
 export const GUIDE_SCHOOLS=new Map([
+  ['성균관대학교',{slug:'skku',campuses:['인문사회과학','자연과학']}],
   ['덕성여자대학교',{slug:'duksung',campuses:['서울']}],
   ['명지대학교',{slug:'myongji',campuses:['서울','용인']}],
   ['삼육대학교',{slug:'syu',campuses:['서울']}],

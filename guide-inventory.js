@@ -38,7 +38,8 @@ export function guideInventory(guide,slug,config,isNaturalEnglish){
   const collegeCol=cols.find(c=>['대학','단과대학'].includes(c.label))?.i;
   const ordinary=tracks.map(track=>cols.filter(c=>c.label===track||[track+'(정원 내)',track+' 정원',track+' 최대'].includes(c.label)));
   const standardCols=new Set(ordinary.flatMap(cs=>cs.map(c=>c.i)));
-  const special=cols.filter(c=>!standardCols.has(c.i)&&!metadata.has(c.label)&&!(['dku-che','tuk'].includes(slug)&&/^(일반|학사)·/u.test(c.label)));
+  const special=cols.filter(c=>!standardCols.has(c.i)&&!metadata.has(c.label)&&!(['dku-che','tuk'].includes(slug)&&/^(일반|학사)·/u.test(c.label))
+    &&!(slug==='skku'&&['유형1 일반','유형2 일반'].includes(c.label)));
   const units=[];
   for(const [i,row] of guide.rows.entries()){
     const raw=row[0],name=raw.replace(/[*★Ⓜ❖]+$/u,'');
