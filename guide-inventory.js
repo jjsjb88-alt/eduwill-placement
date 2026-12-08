@@ -62,7 +62,7 @@ export function guideInventory(guide,slug,config,isNaturalEnglish){
       }else units.push({...base,track,entries:[entry]});
       standard=true;
     }
-    if(standard)continue;
+    if(standard&&slug!=='duksung')continue;
     const entries=special.flatMap(({i,label})=>{
       const n=row[i], stated=typeof n==='string'?n.replace(/\s/g,''):'';
       if(Number.isFinite(n)&&n>0)return [{...common,naturalEnglish:false,label,seats:n}];

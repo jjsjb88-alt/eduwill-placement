@@ -8,6 +8,7 @@ const kookminSource='https://admission.kookmin.ac.kr/datafiles/contents/2027_%ED
 const gachonSource='https://admission.gachon.ac.kr/upload/BBS0021/20261123093522349J3D.PDF';
 const gachonHash='47830bd8d1b0f40e152ea6d6e8df00daa13e319d36817f2fb4a802d6194be434';
 const verified={
+  '덕성여자대학교':{file:'duksung-2027',pages:[5],hash:'ae0e6a4ec359f520e1bbb82bf4a7f8eb426c7e98dcfb325bcbb78101e11f09e7',source:'https://enter.duksung.ac.kr/upload_data/mojib/20261207170438_33.pdf',notice:'https://enter.duksung.ac.kr/upload_data/mojib/20261207170438_33.pdf#page=6'},
   '명지대학교':{"file":"myongji-2027","pages":[3,4],"hash":"dcf432f78fe394f761181599e1bcc6708bdbc51ad1deecab90cd20b8ca634605","source":"https://iphak.mju.ac.kr/pages/?b=B_1_1&bn=30976&cate=%ED%8E%B8%EC%9E%85%ED%95%99&m=read&p=25","notice":"https://iphak.mju.ac.kr/pages/?b=B_1_1&bn=30976&cate=%ED%8E%B8%EC%9E%85%ED%95%99&m=read&p=25"},
   '삼육대학교':{"file":"syu-2027","pages":[11],"hash":"f2859b9ed25e940f1a700fe51e5401877d14ebc1f8f8922d940f960be1537b17","source":"https://ipsi.syu.ac.kr/","notice":"https://ipsi.syu.ac.kr/"},
   '서울과학기술대학교':{"file":"seoultech-2027","pages":[4],"hash":"69e9055a2436c97a1e90b9022c5eb9ccfb3b61b6d76dcd71a905aa19b33c771c","source":"https://admission.seoultech.ac.kr/","notice":"https://admission.seoultech.ac.kr/"},

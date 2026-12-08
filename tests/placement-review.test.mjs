@@ -27,7 +27,7 @@ function releasedKeys(schoolName,raw){
 }
 
 test('schools without a structured 2027 guide keep a provisional verdict instead of being hidden',()=>{
-  const data=run(school('덕성여자대학교',[row('영어영문학과'),row('사학과','일반','',90,95,99)]),school('국민대학교',[row('경영학부 경영학전공')]));
+  const data=run(school('가상대학교',[row('영어영문학과'),row('사학과','일반','',90,95,99)]),school('국민대학교',[row('경영학부 경영학전공')]));
   const [eng,eco]=data.schools[0].rows;
   for(const r of [eng,eco]){
     assert.equal(r.admission.status,'unverified','admission must not be invented as offered');
@@ -36,7 +36,7 @@ test('schools without a structured 2027 guide keep a provisional verdict instead
   assert.equal(eng.admission.label,'안정');assert.equal(eco.admission.label,'도전');
   assert.notEqual(data.views['전체|전체'].find(v=>v[0]===0)[1],'판정 자료 없음');
   assert.equal(data.integrity.provisional,2);assert.equal(data.integrity.ready,1);
-  const policy=createApplicationPolicy(data.schools),record={...policy.get(legacyRecordKey({school:'덕성여자대학교',campus:'',department:'영어영문학전공',field:'인문',track:'일반'})).record,verdict:'안정'};
+  const policy=createApplicationPolicy(data.schools),record={...policy.get(legacyRecordKey({school:'가상대학교',campus:'',department:'영어영문학과',field:'인문',track:'일반'})).record,verdict:'안정'};
   assert.equal(planApplicationChange(record,true,new Set(),policy).length,1);
 });
 test('provisional status never overrides guide-school uncertainty, closures or campus problems',()=>{

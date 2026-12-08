@@ -133,6 +133,15 @@ test('verified Sahmyook and SeoulTech renames preserve quotas and ambiguous spli
   assert.equal(catalog.resolve('서울과학기술대학교','건축학부/건축공학전공','일반').entries[0].match,'exact');
   assert.equal(catalog.resolve('명지대학교','미술사학과','일반','인문').status,'unknown');
 });
+test('Duksung uses verified 2027 regular and special seats and keeps non-written exams out of placement',()=>{
+  const [english,pharmacy]=get('덕성여자대학교',[row('영어영문학과'),row('약학과')]);
+  assert.deepEqual([english[0],english.admission.entries[0].seats,english.admission.eligible],['영어영문학전공',1,true]);
+  assert.deepEqual([pharmacy.admission.entries[0].seats,pharmacy.admission.eligible],[13,false]);
+  assert(pharmacy.admission.issues.some(i=>i.code==='selection-method'));
+  const software=catalog.inventory.get('덕성여자대학교').units.filter(u=>u.name==='디지털소프트웨어공학부');
+  assert.deepEqual(software.map(u=>[u.track,u.entries.map(e=>e.seats)]),[['일반',[7]],['특별전형',[1,6]]]);
+  assert.equal(software[0].entries[0].naturalEnglish,true);
+});
 for(const [name,{slug:main,campuses:places,campusSlugs}] of GUIDE_SCHOOLS)test('official guide resolves exact entries: '+name,()=>{
   let checked=0;
   for(const slug of [main,...Object.values(campusSlugs??{})]){
