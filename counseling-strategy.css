@@ -118,3 +118,63 @@ dialog.strategy-dialog {
   .strat-table tbody td:last-child { border-top:1px solid #e8eee9; }
 }
 
+
+.strat-tabs {
+  display:flex; gap:.42rem; flex-wrap:wrap; margin:.65rem 0 .75rem; padding:.23rem;
+  border:1px solid var(--line); border-radius:.58rem; background:#fcfdfb;
+}
+.strat-tabs button {
+  margin:0; padding:.45rem .72rem; background:transparent; color:var(--ink); border:1px solid transparent;
+  border-radius:.35rem; font-size:.87rem; font-weight:750;
+}
+.strat-tabs button[aria-pressed=true] { background:#174c42; border-color:#174c42; color:#fff; }
+.strat-tabs button[aria-pressed=false] { border-color:#dce5e0; }
+.strat-school-controls {
+  display:grid; grid-template-columns:1fr 1.1fr 1.15fr .9fr 1fr; gap:.4rem .64rem; margin:.65rem 0 .45rem;
+}
+.strat-school-controls label { display:grid; min-width:0; gap:.15rem; color:var(--muted); font-size:.76rem; font-weight:700; }
+.strat-school-controls input,.strat-school-controls select {
+  min-width:0; width:100%; height:2.15rem; margin:0; border:1px solid #cbd9d2; border-radius:.4rem;
+  padding:.25rem .36rem; background:#fff; color:var(--ink); font-size:.81rem;
+}
+.strat-school-row {
+  display:grid; grid-template-columns:minmax(0,1.02fr) minmax(0,1.32fr) repeat(2,minmax(0,1fr)) minmax(0,.88fr);
+  gap:.45rem .7rem; align-items:start; font-size:.79rem; line-height:1.35; padding:.55rem .55rem .55rem 1.4rem;
+}
+.strat-school-head { color:#36534a; letter-spacing:-.02em; background:#e7f0e9; border-radius:.35rem; font-weight:750; }
+.strat-school-item { border-bottom:1px solid var(--line); }
+.strat-school-item > summary { position:relative; cursor:pointer; list-style:none; }
+.strat-school-item > summary::-webkit-details-marker { display:none; }
+.strat-school-item > summary::before { content:'›'; position:absolute; color:#296457; font-size:1.05rem; font-weight:800; left:.49rem; top:.43rem; }
+.strat-school-item[open] > summary::before { transform:rotate(90deg); }
+.strat-school-item > summary:hover,.strat-school-item[open] > summary { background:#f1f7f2; }
+.strat-school-deadline small,.strat-school-row small,.strat-major small { display:block; color:var(--muted); font-size:.72rem; margin:.12rem 0 0; }
+.strat-school-name > strong,.strat-school-lead > strong { display:block; }
+.strat-school-name > strong { font-size:.9rem; }
+.strat-school-gap { display:flex; align-items:center; flex-wrap:wrap; gap:.25rem; }
+.strat-school-gap strong,.strat-school-quota strong { font-variant-numeric:tabular-nums; }
+.strat-school-lead .strat-school-gap { margin-top:.16rem; }
+.strat-school-quota > small { display:none; }
+.strat-school-quota > strong { display:inline-block; margin-right:.2rem; }
+.strat-school-details { padding:.65rem .65rem .55rem 1.4rem; font-size:.79rem; }
+.strat-school-detail-top { display:flex; justify-content:space-between; flex-wrap:wrap; gap:.4rem; padding-bottom:.3rem; }
+.strat-school-detail-top a,.strat-major a { color:#16574a; text-underline-offset:.13em; }
+.strat-school-detail-top a + a { margin-left:.45rem; }
+.strat-major { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr) minmax(0,1fr); gap:.18rem .5rem; padding:.43rem .2rem; border-bottom:1px solid #e6eee7; }
+.strat-major > span > .strat-badge { margin-left:.18rem; }
+.strat-major-note { grid-column:1/-1; }
+.strat-unscored { margin:.52rem 0 .24rem; }
+.strat-unscored summary { color:var(--muted); cursor:pointer; font-weight:700; }
+.strat-school-foot { padding-top:.25rem; }
+.strat-school-exams { margin:.4rem 0; padding:.4rem .55rem; border-radius:.35rem; background:#f2f6f2; }
+.strat-school-exams li + li { margin-top:.24rem; }
+@media (max-width:680px) {
+  .strat-school-controls { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .strat-school-head { display:none; }
+  .strat-school-row { grid-template-columns:repeat(2,minmax(0,1fr)); padding:.48rem .35rem .48rem 1.2rem; }
+  .strat-school-lead { min-width:0; }
+  .strat-school-deadline { grid-column:1/-1; }
+  .strat-school-deadline small { display:inline; margin-left:.28rem; }
+  .strat-school-quota > small { display:block; }
+  .strat-school-details { padding-left:.65rem; }
+}

@@ -1,3 +1,5 @@
+import {schoolPanel} from './strategy-school-view.js?v=20261209-all';
+
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
   if (text != null) node.textContent = text;
@@ -184,9 +186,9 @@ function timeline(schedule) {
   return panel;
 }
 
-export function renderStrategyDocument(student, strategy) {
+export function renderStrategyDocument(report, strategy, catalog) {
   const header = el('header', null, 'strat-hero');
-  const heading = title('strategyTitle',student+' 지원 전략');
+  const heading = title('strategyTitle',report.name+' 지원 전략');
   header.append(el('p','2027학년도 · 인문 편입', 'strat-kicker'),heading,
     el('p', strategy.summary, 'strat-summary'),
     el('p',strategy.date+' 상담안 · 영어 백분위 '+strategy.scoreBasis,'strat-basis'));
@@ -227,7 +229,29 @@ export function renderStrategyDocument(student, strategy) {
     alternate.append(...alternatives.map(line=>el('p',line,'strat-note')));
     optional.push(alternate);
   }
-  return [header,metrics,feature,...optional,timeline(schedule),shortlist(rows),follow,evidenceFooter()];
+  const overview=el('div');
+  overview.id='strategyOverview';
+  overview.append(metrics,feature,...optional,timeline(schedule),shortlist(rows),follow,evidenceFooter());
+  const {panel,countTotal}=schoolPanel(report,catalog,rows);
+  panel.hidden=true;
+  const navigation=el('nav',null,'strat-tabs');
+  navigation.setAttribute('aria-label','지원 전략 보기 전환');
+  const overviewTab=el('button','추천 요약');
+  const schoolsTab=el('button','대학 전체 비교 '+countTotal+'개');
+  overviewTab.setAttribute('aria-controls',overview.id);
+  schoolsTab.setAttribute('aria-controls',panel.id);
+  for(const button of [overviewTab,schoolsTab])button.type='button';
+  function showSchools(active){
+    overview.hidden=active;
+    panel.hidden=!active;
+    overviewTab.setAttribute('aria-pressed',String(!active));
+    schoolsTab.setAttribute('aria-pressed',String(active));
+  }
+  overviewTab.onclick=()=>showSchools(false);
+  schoolsTab.onclick=()=>showSchools(true);
+  navigation.append(overviewTab,schoolsTab);
+  showSchools(false);
+  return [header,navigation,overview,panel];
 }
 function evidenceFooter() {
   const footer = el('footer',null,'strat-foot');

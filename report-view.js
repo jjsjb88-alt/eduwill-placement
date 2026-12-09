@@ -1,5 +1,5 @@
 import {departmentMatcher} from './department-search.js';
-import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-comparison';
+import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-all';
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
@@ -11,7 +11,7 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-compar
   const isAirBusiness=(school,name)=>school===kauName&&name===airBusiness;
   const matchesTrack=(track,row)=>reportModel.matchesTrack(track,row);
   let access, master, report, selected, band, serial=0;
-  let reportModel, currentMatch, historicalModel;
+  let reportModel, currentMatch, historicalModel, reportCatalog;
   let radarProfiles, analysisRow;
   const supplementIndexes=new Map();
   const el=(tag,text,cls)=>{
@@ -26,7 +26,7 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-compar
   $('closeStrategy').onclick=()=>strategyDialog.close();
   $('openStrategy').onclick=()=>{
     if(!report||!strategyDocument)return;
-    $('strategyDocument').replaceChildren(...renderStrategyDocument(report.name,strategyDocument));
+    $('strategyDocument').replaceChildren(...renderStrategyDocument(report,strategyDocument,reportCatalog));
     strategyDialog.showModal();
     strategyDialog.scrollTop=0;
   };
@@ -109,7 +109,7 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-compar
   function resetReport(){
     window.applicationRecords.select(null);
     if(strategyDialog.open)strategyDialog.close();
-    strategyDocument=null;
+    strategyDocument=null;reportCatalog=null;
     $('strategyTools').hidden=true;
     $('strategyDocument').replaceChildren();
     report=null;selected=null;$('report').hidden=true;
@@ -453,7 +453,7 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-compar
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
     const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles,strategy]=await Promise.all([
       loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261208-department-links'),
-      import('./admission-catalog.js?v=20261209-skku'),import('./history-evidence.js?v=20261201-integrity-1'),
+      import('./admission-catalog.js?v=20261209-all'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
       access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles,
       access.counselingStrategy&&loadSupplement(match,'counseling-strategy')
@@ -462,7 +462,7 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-compar
     $('status').textContent='올해 모집 여부와 판정 근거를 확인하고 있습니다…';
     const catalog=await catalogModule.loadAdmissionCatalog(original.schools,{refresh,includeAll:true});
     if(token!==serial)return;
-    reportModel=model;historicalModel=historyModule;currentMatch=match;
+    reportModel=model;historicalModel=historyModule;currentMatch=match;reportCatalog=catalog;
     if(access.examRadar)original.examFit=radar?.fitFields?{attempts:radar.attempts,fields:radar.fitFields}:undefined;
     else original.examFit??=examFit?.loadFailed?undefined:examFit||undefined;
     original.pastScores=Array.isArray(pastScores)?pastScores:[];

@@ -83,6 +83,12 @@ export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
   }
   return {
     errors:[...errors],inventory,
+    publishedGuides(school){
+      return guideSlugs(GUIDE_SCHOOLS.get(school)).flatMap(slug=>{
+        const guide=guides instanceof Map?guides.get(slug):guides[slug];
+        return guide?[guide]:[];
+      });
+    },
     resolve(school,name,track,campus=''){
       const parsed=schoolIdentity(school),config=GUIDE_SCHOOLS.get(parsed.school),place=normalizeCampus(campus||parsed.campus,parsed.school);
       if(!config)return {status:'unverified',label:'올해 모집 확인 전',entries:[]};
