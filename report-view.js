@@ -1,4 +1,5 @@
 import {departmentMatcher} from './department-search.js';
+import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-comparison';
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
@@ -20,30 +21,12 @@ import {departmentMatcher} from './department-search.js';
     return node;
   };
   const badge=b=>el('span',b,'band '+b);
-  const strategySections=[
-    ['first','먼저 확보할 지원'],
-    ['reach','지원 폭을 넓힐 학교'],
-    ['overlap','시험이 겹칠 때'],
-    ['checks','상담에서 먼저 확인할 것'],
-  ];
   let strategyDocument;
   const strategyDialog=$('strategyDialog');
   $('closeStrategy').onclick=()=>strategyDialog.close();
   $('openStrategy').onclick=()=>{
     if(!report||!strategyDocument)return;
-    const {date,scoreBasis,summary}=strategyDocument;
-    const heading=el('h2',report.name+' 지원 전략');
-    heading.id='strategyTitle';
-    const nodes=[heading,el('p',date+' 작성 · 인문 일반편입 상담안 · 영어 백분위 '+scoreBasis,'strategy-basis'),
-      el('p',summary,'strategy-thesis')];
-    for(const [key,title] of strategySections){
-      const section=el('section');
-      const list=el('ul');
-      list.append(...strategyDocument[key].map(line=>el('li',line)));
-      section.append(el('h3',title),list);
-      nodes.push(section);
-    }
-    $('strategyDocument').replaceChildren(...nodes);
+    $('strategyDocument').replaceChildren(...renderStrategyDocument(report.name,strategyDocument));
     strategyDialog.showModal();
     strategyDialog.scrollTop=0;
   };
@@ -488,7 +471,7 @@ import {departmentMatcher} from './department-search.js';
     data.supplementWarnings=[...(examFit?.loadFailed?['기출 궁합 자료']:[]),...(pastScores?.loadFailed?['기출 OMR 성적']:[])];
     if(radar?.loadFailed||profiles===false)data.supplementWarnings.push('기출 영역 분석');
     if(strategy?.loadFailed)data.supplementWarnings.push('지원 전략 문서');
-    if(strategy&&typeof strategy.summary==='string'&&strategySections.every(([key])=>Array.isArray(strategy[key]))){
+    if(strategy&&typeof strategy.summary==='string'&&['first','reach','overlap','checks'].every(key=>Array.isArray(strategy[key]))){
       strategyDocument=strategy;
       $('strategyTools').hidden=false;
     }
