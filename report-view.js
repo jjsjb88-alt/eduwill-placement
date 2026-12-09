@@ -20,6 +20,33 @@ import {departmentMatcher} from './department-search.js';
     return node;
   };
   const badge=b=>el('span',b,'band '+b);
+  const strategySections=[
+    ['first','먼저 확보할 지원'],
+    ['reach','지원 폭을 넓힐 학교'],
+    ['overlap','시험이 겹칠 때'],
+    ['checks','상담에서 먼저 확인할 것'],
+  ];
+  let strategyDocument;
+  const strategyDialog=$('strategyDialog');
+  $('closeStrategy').onclick=()=>strategyDialog.close();
+  $('openStrategy').onclick=()=>{
+    if(!report||!strategyDocument)return;
+    const {date,scoreBasis,summary}=strategyDocument;
+    const heading=el('h2',report.name+' 지원 전략');
+    heading.id='strategyTitle';
+    const nodes=[heading,el('p',date+' 작성 · 인문 일반편입 상담안 · 영어 백분위 '+scoreBasis,'strategy-basis'),
+      el('p',summary,'strategy-thesis')];
+    for(const [key,title] of strategySections){
+      const section=el('section');
+      const list=el('ul');
+      list.append(...strategyDocument[key].map(line=>el('li',line)));
+      section.append(el('h3',title),list);
+      nodes.push(section);
+    }
+    $('strategyDocument').replaceChildren(...nodes);
+    strategyDialog.showModal();
+    strategyDialog.scrollTop=0;
+  };
   const challengeGaps=new WeakMap();
   function gapText(distance){
     if(distance==null)return '차이 미산출';
@@ -98,6 +125,10 @@ import {departmentMatcher} from './department-search.js';
   }
   function resetReport(){
     window.applicationRecords.select(null);
+    if(strategyDialog.open)strategyDialog.close();
+    strategyDocument=null;
+    $('strategyTools').hidden=true;
+    $('strategyDocument').replaceChildren();
     report=null;selected=null;$('report').hidden=true;
     analysisRow=null;$('schoolAnalysis').hidden=true;
     for(const id of ['analysisTitle','analysisUnit','radarCard','percentileCard','radarFocus'])$(id).replaceChildren();
@@ -437,11 +468,12 @@ import {departmentMatcher} from './department-search.js';
   async function choose(match,token,{refresh=false}={}){
     if(access.examRadar&&!radarProfiles)radarProfiles=Promise.all([sign('radar-profiles:path'),sign('radar-profiles:key')])
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
-    const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles]=await Promise.all([
+    const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles,strategy]=await Promise.all([
       loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261208-department-links'),
       import('./admission-catalog.js?v=20261209-skku'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
-      access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles
+      access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles,
+      access.counselingStrategy&&loadSupplement(match,'counseling-strategy')
     ]);
     if(token!==serial)return;
     $('status').textContent='올해 모집 여부와 판정 근거를 확인하고 있습니다…';
@@ -455,6 +487,11 @@ import {departmentMatcher} from './department-search.js';
     data.radar=radar?.loadFailed?false:radar;data.profiles=profiles;
     data.supplementWarnings=[...(examFit?.loadFailed?['기출 궁합 자료']:[]),...(pastScores?.loadFailed?['기출 OMR 성적']:[])];
     if(radar?.loadFailed||profiles===false)data.supplementWarnings.push('기출 영역 분석');
+    if(strategy?.loadFailed)data.supplementWarnings.push('지원 전략 문서');
+    if(strategy&&typeof strategy.summary==='string'&&strategySections.every(([key])=>Array.isArray(strategy[key]))){
+      strategyDocument=strategy;
+      $('strategyTools').hidden=false;
+    }
     for(const school of data.schools)for(const row of school.rows)
       if(row.admission.eligible&&row[4]==='도전')challengeGaps.set(row,model.schoolCutoffDistance([row]));
     report=data;$('choices').replaceChildren();$('status').textContent='';

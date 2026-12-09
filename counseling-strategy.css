@@ -1,0 +1,49 @@
+.strategy-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin: .75rem 0 1.25rem;
+}
+
+dialog.strategy-dialog {
+  width: min(100% - 1.5rem, 44rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  overflow: auto;
+  border: 1px solid #b9c4ba;
+  border-radius: .75rem;
+  color: #203e33;
+  background: #fffefa;
+}
+
+.strategy-dialog::backdrop {
+  background: rgb(18 35 30 / .55);
+}
+
+.strategy-dialog .strategy-bar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .65rem clamp(1rem, 4vw, 2rem);
+  border-bottom: 1px solid #d5d8cc;
+  color: #203e33;
+  background: #f3f4ec;
+}
+
+.strategy-dialog article {
+  padding: clamp(1rem, 4vw, 2rem);
+  overflow-wrap: anywhere;
+}
+
+.strategy-dialog article > p { margin-top: .7rem; }
+.strategy-dialog .strategy-basis { color: #58655d; font-size: .88rem; }
+.strategy-dialog .strategy-thesis { font-weight: 700; }
+.strategy-dialog section { margin-top: 1.3rem; padding-top: 1rem; border-top: 1px solid #d5d8cc; }
+.strategy-dialog h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.strategy-dialog ul { margin: 0; padding-left: 1.25rem; }
+.strategy-dialog li + li { margin-top: .45rem; }
