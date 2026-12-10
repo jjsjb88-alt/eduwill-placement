@@ -1,6 +1,86 @@
 import {departmentMatcher} from './department-search.js';
 import {renderStrategyDocument} from './counseling-strategy.js?v=20261210-hs-smu';
 'use strict';
+/* Staff-only practice signal from observed national mocks and comparable papers. */
+(function(root){
+  'use strict';
+  const dayMs = 86400000;
+  const time = value => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
+    const t = Date.parse(value + 'T00:00:00Z');
+    return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === value ? t : NaN;
+  };
+  const bupyeong = value => /^(?:에듀윌(?:편입)?)?부평(?:편입(?:학원)?|학원|캠퍼스|분원|점)?$/.test(String(value ?? '').replace(/\s/g, ''));
+  const nationwide = value => /^(?:에듀윌(?:편입)?\s*)?전국(?:\s*모의고사)?(?:\s*영어)?$/.test(String(value ?? '').trim());
+
+  function observations(record) {
+    if (!record || record.estimated || !Number.isFinite(record.val) ||
+        !nationwide(record.exam_series)) return [];
+    const from = time(record.period?.from), to = time(record.period?.to);
+    const sameYear = Number.isFinite(from) && Number.isFinite(to) && from <= to &&
+      record.period.from.slice(0, 4) === record.period.to.slice(0, 4);
+    return (record.records || []).flatMap(r => {
+      const value = r.normalized?.value;
+      if (r.attended === false || r.is_summary || !Number.isFinite(value) || value < 0 || value > 100 ||
+          /수학|주간|선행|배치고사/.test(r.label || '')) return [];
+      const explicit = String(r.label || '').match(/\b(20\d{2})[-./]\s?(\d{1,2})[-./]\s?(\d{1,2})(?!\d)/);
+      let date;
+      if (explicit) {
+        date = time(explicit[1] + '-' + explicit[2].padStart(2, '0') + '-' + explicit[3].padStart(2, '0'));
+        if ((Number.isFinite(from) && date < from) || (Number.isFinite(to) && date > to)) return [];
+      } else if (sameYear) {
+        const month = Number(String(r.label || '').match(/(?:^|\D)(1[0-2]|0?[1-9])\s*월/)?.[1]);
+        if (month >= 1 && month <= 12) {
+          date = Date.UTC(Number(record.period.from.slice(0, 4)), month, 0);
+          if (date < from || date > to) return [];
+        }
+      }
+      return Number.isFinite(date) ? [{date, value}] : [];
+    });
+  }
+
+  function estimate(grid, percentile, max) {
+    const i = grid.findIndex(r => r[0] >= percentile);
+    if (i < 0) return null;
+    const hi = grid[i], lo = hi[0] === percentile ? hi : grid[i - 1];
+    if (!lo || hi[0] - lo[0] > 10 || hi[4] !== max || lo[4] !== max) return null;
+    return {
+      expected: lo === hi ? hi[1] : lo[1] + (hi[1] - lo[1]) * (percentile - lo[0]) / (hi[0] - lo[0]),
+      error: Math.max(lo[2], hi[2]), n: Math.min(lo[3], hi[3])
+    };
+  }
+
+  function review({branch, attempts, mock, reference}) {
+    const results = new Map();
+    if (!bupyeong(branch) || attempts.some(a => a.branch && !bupyeong(a.branch))) return results;
+    const scores = observations(mock);
+    const bySchool = new Map();
+    const used = new Set();
+    for (const a of attempts) {
+      if (!bupyeong(a.branch) || !Number.isFinite(a.score) || !Number.isFinite(a.max)) continue;
+      const id = a.year + '|' + a.stem, date = time(a.date);
+      if (used.has(id) || !Number.isFinite(date) || !reference?.[id]) continue;
+      const [closest] = scores.filter(s => s.date <= date && date - s.date <= 60 * dayMs).sort((x, y) => y.date - x.date);
+      if (!closest || new Set(scores.filter(s => s.date === closest.date).map(s => s.value)).size > 1) continue;
+      const predicted = estimate(reference[id], closest.value, a.max);
+      if (!predicted) continue;
+      used.add(id);
+      const gap = predicted.expected - a.score;
+      if (gap <= predicted.error) continue;
+      const rows = bySchool.get(a.school) || [];
+      rows.push({...a, ...predicted, gap, percentile:closest.value});
+      bySchool.set(a.school, rows);
+    }
+    for (const [school, rows] of bySchool) {
+      if (new Set(rows.map(r => String(r.year))).size >= 2) results.set(school, rows);
+    }
+    return results;
+  }
+
+  root.BupyeongPractice = {bupyeong, review};
+})(typeof window !== 'undefined' ? window : module.exports);
+
+const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68,24.55,51,100],[20,35.68,24.55,51,100],[30,37.67,24.55,51,100],[40,39.67,24.55,51,100],[50,41.67,24.55,51,100],[60,43.66,24.55,51,100],[70,45.66,24.55,51,100],[80,47.65,24.55,51,100],[90,49.65,24.55,51,100]],"2022|건국대학교_인문예체능":[[10,37.56,18.5,51,100],[20,42.12,18.5,51,100],[30,46.68,18.5,51,100],[40,51.24,18.5,51,100],[50,55.8,18.5,51,100],[60,60.36,18.5,51,100],[70,64.92,18.5,51,100],[80,69.47,18.5,51,100],[90,74.03,18.5,51,100]],"2022|서강대학교_일반편입":[[10,36.88,18.52,48,100],[20,39.96,18.52,48,100],[30,43.03,18.52,48,100],[40,46.11,18.52,48,100],[50,49.18,18.52,48,100],[60,52.26,18.52,48,100],[70,55.34,18.52,48,100],[80,58.41,18.52,48,100],[90,61.49,18.52,48,100]],"2022|서울여자대학교_영어오전반":[[20,47.57,20.89,47,100],[30,50.58,20.89,47,100],[40,53.58,20.89,47,100],[50,56.59,20.89,47,100],[60,59.6,20.89,47,100],[70,62.6,20.89,47,100],[80,65.61,20.89,47,100],[90,68.62,20.89,47,100]],"2022|성균관대학교_인문계":[[10,31.33,18.52,52,100],[20,35.66,18.52,52,100],[30,39.98,18.52,52,100],[40,44.31,18.52,52,100],[50,48.64,18.52,52,100],[60,52.96,18.52,52,100],[70,57.29,18.52,52,100],[80,61.62,18.52,52,100],[90,65.94,18.52,52,100]],"2022|숭실대학교_인문계":[[10,42.82,19.53,55,100],[20,45.94,19.53,55,100],[30,49.07,19.53,55,100],[40,52.19,19.53,55,100],[50,55.32,19.53,55,100],[60,58.45,19.53,55,100],[70,61.57,19.53,55,100],[80,64.7,19.53,55,100],[90,67.82,19.53,55,100]],"2022|인하대학교_영어인문":[[10,28.24,13.49,49,70],[20,30.2,13.49,49,70],[30,32.16,13.49,49,70],[40,34.12,13.49,49,70],[50,36.08,13.49,49,70],[60,38.04,13.49,49,70],[70,40,13.49,49,70],[80,41.96,13.49,49,70],[90,43.92,13.49,49,70]],"2023|건국대학교_인문예체능":[[20,49.6,22.7,46,100],[30,52.05,22.7,46,100],[40,54.49,22.7,46,100],[50,56.93,22.7,46,100],[60,59.38,22.7,46,100],[70,61.82,22.7,46,100],[80,64.26,22.7,46,100],[90,66.7,22.7,46,100]],"2023|서강대학교_일반편입":[[10,39.68,20.68,37,100],[20,43.09,20.68,37,100],[30,46.49,20.68,37,100],[40,49.9,20.68,37,100],[50,53.31,20.68,37,100],[60,56.71,20.68,37,100],[70,60.12,20.68,37,100],[80,63.52,20.68,37,100],[90,66.93,20.68,37,100]],"2023|서울여자대학교_영어오전반":[[50,60.5,17.9,28,100],[60,62.87,17.9,28,100],[70,65.24,17.9,28,100],[80,67.61,17.9,28,100]],"2023|숭실대학교_인문계":[[10,55.41,14.47,41,100],[20,58.22,14.47,41,100],[30,61.03,14.47,41,100],[40,63.84,14.47,41,100],[50,66.64,14.47,41,100],[60,69.45,14.47,41,100],[70,72.26,14.47,41,100],[80,75.07,14.47,41,100],[90,77.88,14.47,41,100]],"2023|한국외국어대학교_T1A형":[[10,44.64,20.52,52,100],[20,47.28,20.52,52,100],[30,49.92,20.52,52,100],[40,52.57,20.52,52,100],[50,55.21,20.52,52,100],[60,57.85,20.52,52,100],[70,60.5,20.52,52,100],[80,63.14,20.52,52,100],[90,65.78,20.52,52,100]],"2024|가천대학교_영어A형":[[10,40.64,22.66,34,100],[20,43.32,22.66,34,100],[30,46,22.66,34,100],[50,51.36,22.66,34,100],[60,54.04,22.66,34,100],[70,56.71,22.66,34,100],[80,59.39,22.66,34,100],[90,62.07,22.66,34,100]],"2024|건국대학교_인문예체능":[[10,43.07,20.52,39,100],[20,46.68,20.52,39,100],[30,50.28,20.52,39,100],[40,53.89,20.52,39,100],[50,57.5,20.52,39,100],[60,61.11,20.52,39,100],[70,64.71,20.52,39,100],[80,68.32,20.52,39,100],[90,71.93,20.52,39,100]],"2024|서강대학교_일반편입":[[10,42.09,20.27,38,100],[20,45.19,20.27,38,100],[30,48.28,20.27,38,100],[40,51.37,20.27,38,100],[50,54.47,20.27,38,100],[60,57.56,20.27,38,100],[70,60.65,20.27,38,100],[80,63.75,20.27,38,100],[90,66.84,20.27,38,100]],"2024|서울여자대학교_영어오전반":[[10,50.4,21.21,34,100],[20,52.49,21.21,34,100],[30,54.58,21.21,34,100],[40,56.67,21.21,34,100],[50,58.77,21.21,34,100],[60,60.86,21.21,34,100],[70,62.95,21.21,34,100],[80,65.04,21.21,34,100],[90,67.14,21.21,34,100]],"2024|성균관대학교_인문계":[[20,51.87,18.71,31,100],[30,53.7,18.71,31,100],[40,55.53,18.71,31,100],[50,57.36,18.71,31,100],[60,59.19,18.71,31,100],[70,61.02,18.71,31,100],[80,62.85,18.71,31,100],[90,64.68,18.71,31,100]],"2024|숭실대학교_인문계":[[10,51.51,16.41,34,100],[20,53.21,16.41,34,100],[30,54.9,16.41,34,100],[40,56.6,16.41,34,100],[50,58.3,16.41,34,100],[60,60,16.41,34,100],[70,61.69,16.41,34,100],[80,63.39,16.41,34,100],[90,65.09,16.41,34,100]],"2024|한국외국어대학교_T1A형":[[20,45.61,26.05,36,100],[30,48.56,26.05,36,100],[40,51.5,26.05,36,100],[50,54.44,26.05,36,100],[60,57.39,26.05,36,100],[70,60.33,26.05,36,100],[80,63.28,26.05,36,100],[90,66.22,26.05,36,100]],"2024|한양대학교_영어A형":[[10,34.8,21.57,35,91],[20,37.68,21.57,35,91],[30,40.57,21.57,35,91],[40,43.45,21.57,35,91],[50,46.33,21.57,35,91],[60,49.21,21.57,35,91],[70,52.09,21.57,35,91],[80,54.98,21.57,35,91],[90,57.86,21.57,35,91]],"2025|가천대학교_영어A형":[[10,43.68,32.35,36,100],[20,45.8,32.35,36,100],[30,47.92,32.35,36,100],[40,50.04,32.35,36,100],[50,52.16,32.35,36,100],[60,54.29,32.35,36,100],[70,56.41,32.35,36,100],[80,58.53,32.35,36,100],[90,60.65,32.35,36,100]],"2025|건국대학교_인문예체능":[[10,53.35,19.05,40,100],[20,55.83,19.05,40,100],[30,58.31,19.05,40,100],[40,60.79,19.05,40,100],[50,63.27,19.05,40,100],[60,65.75,19.05,40,100],[70,68.23,19.05,40,100],[80,70.71,19.05,40,100],[90,73.19,19.05,40,100]],"2025|서강대학교_일반편입":[[30,48.19,20.89,37,100],[40,49.97,20.89,37,100],[50,51.75,20.89,37,100],[60,53.53,20.89,37,100],[70,55.31,20.89,37,100],[80,57.09,20.89,37,100],[90,58.87,20.89,37,100]],"2025|서울여자대학교_영어오전반":[[30,54.1,23.83,35,100],[40,57.07,23.83,35,100],[50,60.03,23.83,35,100],[60,63,23.83,35,100],[70,65.96,23.83,35,100],[80,68.93,23.83,35,100],[90,71.89,23.83,35,100]],"2025|성균관대학교_인문계":[[40,51.52,19.87,33,100],[50,54.55,19.87,33,100],[60,57.58,19.87,33,100],[70,60.61,19.87,33,100],[80,63.64,19.87,33,100],[90,66.67,19.87,33,100]],"2025|숭실대학교_인문계":[[30,60.04,14.76,38,100],[40,62.69,14.76,38,100],[50,65.34,14.76,38,100],[60,67.99,14.76,38,100],[70,70.63,14.76,38,100],[80,73.28,14.76,38,100],[90,75.93,14.76,38,100]],"2025|아주대학교_인문계열":[[30,22.61,13.01,36,50],[40,24.13,13.01,36,50],[50,25.65,13.01,36,50],[60,27.16,13.01,36,50],[70,28.68,13.01,36,50],[80,30.2,13.01,36,50],[90,31.71,13.01,36,50]],"2025|한국외국어대학교_T1A형":[[10,42.29,19.9,39,100],[20,46.35,19.9,39,100],[30,50.41,19.9,39,100],[40,54.47,19.9,39,100],[50,58.53,19.9,39,100],[60,62.59,19.9,39,100],[70,66.65,19.9,39,100],[80,70.71,19.9,39,100],[90,74.77,19.9,39,100]],"2025|한양대학교_영어A형":[[30,46.37,18.07,36,100],[40,49.15,18.07,36,100],[50,51.93,18.07,36,100],[60,54.72,18.07,36,100],[70,57.5,18.07,36,100],[80,60.28,18.07,36,100],[90,63.07,18.07,36,100]]};
 (() => {
   const $ = id => document.getElementById(id);
   const utf8 = s => new TextEncoder().encode(s);
@@ -106,7 +186,102 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261210-hs-smu
       return JSON.parse(new TextDecoder().decode(clear));
     }catch{ return {loadFailed:true}; }
   }
+  // Confirm only the metadata absent from the encrypted score rows. Inputs stay in this lookup.
+  const practiceForms = new Map();
+  const practiceChecks = new Map();
+  for (const [id, grid] of Object.entries(PRACTICE_REFERENCE)) {
+    const [year, stem] = id.split('|'), school = stem.split('_')[0];
+    const key = year + '|' + school;
+    if (!practiceForms.has(key)) practiceForms.set(key, []);
+    practiceForms.get(key).push({stem, max:grid[0][4]});
+  }
+  function practiceInputs(data, school) {
+    if (!window.BupyeongPractice.bupyeong(data?.branch)) return [];
+    const candidates = (data.pastScores || []).flatMap(([year,name,subject,score,max]) => {
+      if (subject !== '영어' || (school && name !== school) ||
+          !Number.isFinite(score) || !Number.isFinite(max) || max<=0 || score<0 || score>max) return [];
+      const id=year+'|'+name, forms=(practiceForms.get(id)||[]).filter(f=>f.max===max);
+      return forms.length ? [{id,year,school:name,score,max,forms}] : [];
+    });
+    const count=new Map();
+    for(const r of candidates) count.set(r.id,(count.get(r.id)||0)+1);
+    return candidates.filter(r=>count.get(r.id)===1);
+  }
+  function practiceMock(data) {
+    const records=(data?.history||[]).flatMap(([rawDate,kind,subject,,score])=>{
+      const m=String(rawDate??'').match(/^(20\d{2})[.-]\s?(\d{1,2})[.-]\s?(\d{1,2})\.?$/);
+      if (!m || subject!=='영어' || !/^전국(?:\s|$|_)|^전국모의고사/.test(String(kind??'')) ||
+          score==null || !/^\d+(?:\.\d+)?$/.test(String(score))) return [];
+      const value=Number(score);
+      if(value<0||value>100)return [];
+      return [{label:m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0')+' 전국 모의 영어',normalized:{value}}];
+    });
+    return records.length ? {val:records[0].normalized.value,exam_series:'전국 모의고사 영어',records} : null;
+  }
+  function practiceResults(data) {
+    const mock=practiceMock(data);
+    if(!mock)return new Map();
+    const attempts=practiceInputs(data).flatMap(r=>{
+      const c=practiceChecks.get(r.id);
+      return c?.confirmed && c.date && r.forms.some(f=>f.stem===c.stem)
+        ? [{...r,branch:data.branch,stem:c.stem,date:c.date}] : [];
+    });
+    return window.BupyeongPractice.review({branch:data.branch,attempts,mock,reference:PRACTICE_REFERENCE});
+  }
+  function showPractice(data,school,marks) {
+    const host=$('schoolPractice');
+    host.replaceChildren();
+    const rows=school ? practiceInputs(data,school) : [];
+    host.hidden=rows.length<2||!practiceMock(data);
+    if(host.hidden)return;
+    const details=el('details'), summary=el('summary','백분위 대비 기출 점검');
+    const flagged=marks.get(school);
+    details.open=!!flagged||host.dataset.openSchool===school;
+    details.ontoggle=()=>{if(details.isConnected)host.dataset.openSchool=details.open?school:'';};
+    details.append(summary,el('p','기출 원본에서 시험지 형과 최초 응시일을 확인하면 해당 날짜 직전 60일 안의 전국 모의 영어 성적을 불러와 비교합니다.'));
+    const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+    for (const r of rows) {
+      const saved=practiceChecks.get(r.id) || {};
+      const group=el('fieldset'), form=el('select'), date=el('input');
+      const label=(text,input)=>{const node=el('label',text+' ');node.append(input);return node;};
+      group.append(el('legend',r.year+'학년도 · '+scoreText(r.score,r.max)));
+      form.append(new Option('시험지 선택',''),...r.forms.map(f=>new Option(f.stem.split('_').slice(1).join(' '),f.stem)));
+      form.value=saved.stem||'';
+      date.type='date';date.max=today;date.value=saved.date||'';
+      const checked=el('input');checked.type='checkbox';checked.checked=!!saved.confirmed;
+      function update(){
+        const valid=!!form.value&&!!date.value&&date.value<=today;
+        checked.disabled=!valid;
+        if(!valid)checked.checked=false;
+        practiceChecks.set(r.id,{stem:form.value,date:date.value,confirmed:valid&&checked.checked});
+      }
+      checked.disabled=!form.value||!date.value;
+      form.onchange=date.onchange=()=>{
+        const prior=checked.checked;
+        checked.checked=false;update();
+        if(prior){host.dataset.openSchool=school;renderSchools();}
+      };
+      checked.onchange=()=>{
+        update();host.dataset.openSchool=school;renderSchools();
+        const controls=$('schoolPractice').querySelectorAll('input[type=checkbox]');
+        controls[rows.indexOf(r)]?.focus();
+      };
+      group.append(label('시험지',form),label('최초 응시일',date),label('시험지·최초 응시 확인',checked));
+      details.append(group);
+    }
+    if(flagged){
+      const list=el('ul');
+      for(const r of flagged)list.append(el('li',r.year+'학년도 · 모의 백분위 '+r.percentile.toFixed(1)+
+        ' · 실제 '+r.score.toFixed(1)+'점 / 예상 '+r.expected.toFixed(1)+'점 · '+r.gap.toFixed(1)+
+        '점 낮음 · 과거 오차 폭 '+r.error.toFixed(1)+'점'));
+      details.append(el('p','예상보다 크게 낮은 기출 '+flagged.length+'회'),list,
+        el('p','예상 점수는 과거 OMR 저장일로 검증한 참고값입니다. 시험지의 미응답 위치와 반복 오답을 먼저 확인하세요.'));
+    }
+    host.append(details);
+  }
+
   function resetReport(){
+    practiceChecks.clear();$('schoolPractice').hidden=true;$('schoolPractice').replaceChildren();$('schoolPractice').dataset.openSchool='';
     window.applicationRecords.select(null);
     if(strategyDialog.open)strategyDialog.close();
     strategyDocument=null;reportCatalog=null;
@@ -666,6 +841,7 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261210-hs-smu
     window.applicationRecords.clearPreview();
     const school=selected==null?null:report.schools[selected];
     $('school').textContent=school?.school||'학과별 결과';
+    showPractice(report,school?.school,practiceResults(report));
     const schoolScores=(report?.pastScores||[]).filter(([,name])=>name===school?.school);
     $('schoolPastScores').hidden=!schoolScores.length;
     $('schoolPastScores').textContent=schoolScores.length?'기출 OMR · '+schoolScores.map(([year,,subject,score,max])=>year+' '+subject+' '+scoreText(score,max)).join(' · '):'';
@@ -773,6 +949,7 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261210-hs-smu
     const field=$('field').value, track=$('track').value;
     const view=report.views[field+'|'+track];
     const visible=view.filter(([,b])=>band==='전체'||b===band);
+    const practice=practiceResults(report);
     const fitting=new Set(report.examFit?.fields?.[field]);
     const fits=([i,b])=>b!=='판정 자료 없음'&&fitting.has(report.schools[i].school);
     $('fitNote').hidden=!visible.some(fits);
@@ -796,6 +973,9 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261210-hs-smu
       const btn=el('button'), name=el('span',school.school,'schoolName');
       btn.append(name);
       if(fits(entry))btn.append(el('small','기출 궁합 좋음','schoolFit'));
+      if(practice.has(school.school)){
+        const mark=el('small','백분위 대비 기출 점검','practiceFlag');mark.dataset.practiceFlag=school.school;btn.append(mark);
+      }
       if(b==='도전')btn.append(el('small',gapText(distance),'schoolGap'));
       if(grades.length&&grades.every(r=>r.admission.provisional))btn.append(el('small','모집 확인 전','schoolProvisional'));
       btn.append(schoolBadge);

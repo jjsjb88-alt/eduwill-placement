@@ -169,3 +169,5 @@ polygon.studentShape{fill-opacity:.13}.paperShape{fill:#ab7248;stroke:#ab7248;st
 @media(max-width:959px){.analysisBody{grid-template-columns:1fr}#radarCard{border-right:0;border-bottom:1px solid var(--line)}}
 .dept .englishExamBadge{display:inline-block;margin-right:.45rem;padding:.06rem .42rem;border:1px solid #acbea9;border-radius:3px;background:#e8f0e2;color:#24492b;font-size:.78rem;font-weight:700}
 .englishSubject{color:#24492b;font-weight:700}
+
+#schoolPractice{margin:8px 0 16px}#schoolPractice details{border:1px solid #aec9be;border-radius:8px;padding:10px 12px}#schoolPractice summary{cursor:pointer;font-weight:700}#schoolPractice p,#schoolPractice li{font-size:.86rem}#schoolPractice fieldset{display:flex;flex-wrap:wrap;gap:.5rem;min-width:0;margin:8px 0;padding:8px;border:1px solid #d4ded8}#schoolPractice label{display:flex;align-items:center;gap:4px;max-width:100%;flex-wrap:wrap;font-size:.8rem}#schoolPractice select{max-width:100%}#schools .practiceFlag{color:#1b604b;font-weight:700;overflow-wrap:anywhere}
