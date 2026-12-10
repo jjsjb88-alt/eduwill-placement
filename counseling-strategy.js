@@ -1,4 +1,4 @@
-import {schoolPanel} from './strategy-school-view.js?v=20261209-all';
+import {schoolPanel} from './strategy-school-view.js?v=20261210-hs-smu';
 
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);

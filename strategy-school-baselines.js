@@ -15,6 +15,7 @@ export const schoolBaselines = Object.freeze({
   "동덕여자대학교": [124,30],
   "명지대학교": [237,50,"https://addon.jinhakapply.com/RatioV1/RatioH/Ratio10650661.html"],
   "삼육대학교": [172,23,"https://addon.jinhakapply.com/RatioV1/RatioH/Ratio10760651.html"],
+  "상명대학교": [268,51],
   "서강대학교": [96,31,"https://addon.jinhakapply.com/RatioV1/RatioH/Ratio12050451.html"],
   "서울과학기술대학교": [137,0],
   "서울시립대학교": [104,29],

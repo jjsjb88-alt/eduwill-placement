@@ -230,7 +230,7 @@ function currentGuideSeatLookup(guide,school){
     const clean=name.replace(/\(\d년제\)$/u,'').replace(/[·:／/]/gu,' ').replace(/\((죽전|서울)\)$/u,'');
     return normalizeUnit(school==='seoultech'?clean.replace(/[()]/gu,' '):clean);
   };
-  const requireVerifiedName=['myongji','syu','seoultech'].includes(school);
+  const requireVerifiedName=['myongji','syu','seoultech','hansung','smu-seoul','smu-cheonan'].includes(school);
   const aliases=new Map(Object.entries(guide.aliases||{}).map(([name,target])=>[unitKey(name),target]));
   const fieldColumn=guide.headers.indexOf('계열')+1;
   const full=new Map(), abbreviated=new Map();
@@ -241,7 +241,7 @@ function currentGuideSeatLookup(guide,school){
   }
   guide.rows.forEach(([name,campus],i)=>{
     const entry={name,campus:guide.campus||(['교정','캠퍼스'].includes(guide.headers[0])?campus:school==='dku'?'죽전':['uos','kw','yonsei','sejong'].includes(school)?'서울':undefined),tracks:guide.counseling[i],
-      field:school==='myongji'?guide.rows[i][fieldColumn]:undefined};
+      field:['myongji','hansung','smu-seoul','smu-cheonan'].includes(school)?guide.rows[i][fieldColumn]:undefined};
     add(full,name,entry);
     // 자율전공은 같은 학과의 별도 전형이므로 이름 전체로만 찾는다.
     if(requireVerifiedName||name.includes('캠퍼스자율전공'))return;

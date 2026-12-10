@@ -1,9 +1,11 @@
 import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261209-skku';
-import {seatLookup} from './quotas/counseling-seats.js?v=20261208-department-links';
+import {seatLookup} from './quotas/counseling-seats.js?v=20261210-hs-smu';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
 import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261208-department-links';
 
 export const GUIDE_SCHOOLS=new Map([
+  ['한성대학교',{slug:'hansung',campuses:['서울']}],
+  ['상명대학교',{slug:'smu-seoul',campuses:['서울','천안'],campusSlugs:{천안:'smu-cheonan'}}],
   ['성균관대학교',{slug:'skku',campuses:['인문사회과학','자연과학']}],
   ['덕성여자대학교',{slug:'duksung',campuses:['서울']}],
   ['명지대학교',{slug:'myongji',campuses:['서울','용인']}],
@@ -94,6 +96,7 @@ export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
       if(!config)return {status:'unverified',label:'올해 모집 확인 전',entries:[]};
       if(parsed.school==='동국대학교'&&place==='WISE')return {status:'unverified',label:'WISE 올해 확정 모집 확인 전',entries:[]};
       if(parsed.school==='한양대학교'&&place==='ERICA')return {status:'unverified',label:'ERICA 올해 확정 모집 확인 전',entries:[]};
+      if(parsed.school==='상명대학교'&&!place)return {status:'unknown',label:'서울·천안 캠퍼스 확인 필요',entries:[]};
       if(place&&!config.campuses.includes(place))return {status:'unknown',label:'해당 캠퍼스 모집 확인 필요',entries:[]};
       const slug=config.campusSlugs?.[place]??config.slug;
       const lookup=lookups.get(slug);

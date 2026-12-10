@@ -1,4 +1,4 @@
-import {compareSchools} from './strategy-school-model.js?v=20261209-all';
+import {compareSchools} from './strategy-school-model.js?v=20261210-hs-smu';
 
 const el=(tag,text,cls)=>{
   const node=document.createElement(tag);
@@ -85,6 +85,7 @@ function renderSchool(data,track) {
     const links=el('span');
     if(data.guide)links.append(source(data.current.every(v=>v==null)?'2027 입학처 안내 ↗':'2027 모집표 ↗',data.guide));
     if(data.school==='단국대학교')links.append(source('천안 2027 모집표 ↗','./quotas/?school='+encodeURIComponent('단국대학교(천안)')));
+    if(data.school==='상명대학교')links.append(source('천안 2027 모집표 ↗','./quotas/?school='+encodeURIComponent('상명대학교(천안)')));
     if(data.before.some(v=>v!=null))links.append(source('2026 모집 근거 ↗',data.source));
     heading.append(links);
     detail.append(heading);

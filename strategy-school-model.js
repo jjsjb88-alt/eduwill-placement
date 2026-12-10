@@ -1,10 +1,11 @@
 import {schoolIdentity,unitIdentity} from './admission-identity.js?v=20261208-department-links';
-import {schoolBaselines,schoolBaselineSource} from './strategy-school-baselines.js?v=20261209-all';
+import {schoolBaselines,schoolBaselineSource} from './strategy-school-baselines.js?v=20261210-hs-smu';
 import {unitBaselines} from './strategy-unit-baselines.js?v=20261209-all';
 
 export const rates2026 = 'https://jjsjb88-alt.github.io/transfer-rates-dashboard/';
 const hanseongPlan = 'https://enter.hansung.ac.kr/api/file/get?ignoreDestFilename=1&path=board%2F3769200a-9e1c-4e67-9404-9faefad18b33.pdf';
 const scopeLabels = {
+  '상명대학교':'서울·천안 합계',
   '한양대학교':'서울 · ERICA 2027 별도 확인',
   '동국대학교':'서울 · WISE 2027 별도 확인',
   '단국대학교':'죽전·천안 합계',
@@ -126,6 +127,7 @@ export function compareSchools(report,catalog,track,focusRows=[]) {
       guide:guides.length?'./quotas/?school='+encodeURIComponent(school):school==='한성대학교'?hanseongPlan:null,
       selection:school.includes('여자대학교')?'여대 지원 자격 확인':
         school==='서울시립대학교'?'공인영어·1단계 통과 확인':
+          school==='상명대학교'?'서울은 공인영어 중심, 천안은 전적대 성적 중심. 두 캠퍼스 복수지원 불가.':
           school==='서울과학기술대학교'?'희망 학과의 필기 과목·전형방법 확인':
             school==='고려대학교'||school==='연세대학교'?'모집단위별 전형방법으로 별도 검토':null};
   });

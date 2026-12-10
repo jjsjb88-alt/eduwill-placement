@@ -11,11 +11,15 @@ const catalog=await loadAdmissionCatalog([],{includeAll:true,fetchGuide:slug=>
 const empty=()=>({name:'가상 검수',metrics:['78.0','—'],schools:[{school:'한성대학교',rows:[]}]});
 
 test('school comparison keeps the entire catalog, including an unpublished school',()=>{
-  const result=compareSchools(prepareReport(empty(),catalog),catalog,'일반');
+  const pending={...empty(),schools:[{school:'미공개대학교',rows:[]}]};
+  const result=compareSchools(prepareReport(pending,catalog),catalog,'일반');
   assert.equal(result.length,GUIDE_SCHOOLS.size+1);
   const schools=new Map(result.map(s=>[s.school,s]));
-  assert.deepEqual(schools.get('한성대학교').current,[null,null]);
-  assert.equal(schools.get('한성대학교').status,'2027 모집 확인 대기');
+  assert.deepEqual(schools.get('미공개대학교').current,[null,null]);
+  assert.equal(schools.get('미공개대학교').status,'2027 모집 확인 대기');
+  assert.deepEqual(schools.get('한성대학교').current,[144,29]);
+  assert.deepEqual(schools.get('상명대학교').current,[247,44]);
+  assert.deepEqual(schools.get('상명대학교').dates,['12/28 18:00','12/30 18:00']);
   assert.equal(schools.get('서강대학교').status,'성적 비교 보류');
   assert.deepEqual(schools.get('서강대학교').current,[107,31]);
   assert.deepEqual(schools.get('한국외국어대학교').current,[395,65]);
@@ -35,6 +39,23 @@ test('published arts classification keeps an old humanities row out of the compa
   ]}]};
   const school=compareSchools(prepareReport(fake,catalog),catalog,'일반').find(s=>s.school==='경기대학교');
   assert.ok(!school.units.some(u=>u.major==='서예전공'));
+});
+
+test('Hansung exam routes and Sangmyung campus quotas distinguish methods and shared totals',()=>{
+  const unit=(school,name,track,campus)=>catalog.resolve(school,name,track,campus).entries[0];
+  const hansung='한성대학교',sangmyung='상명대학교';
+  assert.equal(unit(hansung,'크리에이티브인문학부(주)','일반','서울').seats,16);
+  assert.equal(unit(hansung,'IT공과대학(주)','일반','서울').label.endsWith('영어·수학'),true);
+  assert.equal(unit(hansung,'IT공과대학(주)','학사','서울').naturalEnglish,true);
+  assert.equal(unit(hansung,'IT공과대학(야)','일반','서울').status,'not_offered');
+  assert.equal(catalog.resolve(sangmyung,'경영학부','일반').status,'unknown');
+  const fixed=unit(sangmyung,'경상계열 공동','일반','서울');
+  const cap=unit(sangmyung,'경영학부','일반','서울');
+  assert.deepEqual([fixed.seats,fixed.group,cap.seats,cap.label,cap.group],[25,'경상계열 공동',11,'최대',undefined]);
+  assert.match(cap.scoreNote,/공인영어/);
+  assert.match(unit(sangmyung,'글로벌금융경영학부','일반','천안').scoreNote,/전적대학 성적/);
+  for(const [school,total] of [[hansung,2],[sangmyung,4]])
+    assert.equal(catalog.publishedGuides(school).flatMap(g=>g.schedule).filter(([label])=>/원서접수|서류제출|서류·포트폴리오/.test(label)).length,total);
 });
 
 test('campus and track with unresolved or provisional scores are preserved but never rank',()=>{

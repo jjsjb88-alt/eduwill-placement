@@ -1,5 +1,5 @@
 import {departmentMatcher} from './department-search.js';
-import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-all';
+import {renderStrategyDocument} from './counseling-strategy.js?v=20261210-hs-smu';
 'use strict';
 (() => {
   const $ = id => document.getElementById(id);
@@ -452,8 +452,8 @@ import {renderStrategyDocument} from './counseling-strategy.js?v=20261209-all';
     if(access.examRadar&&!radarProfiles)radarProfiles=Promise.all([sign('radar-profiles:path'),sign('radar-profiles:key')])
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
     const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles,strategy]=await Promise.all([
-      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261208-department-links'),
-      import('./admission-catalog.js?v=20261209-all'),import('./history-evidence.js?v=20261201-integrity-1'),
+      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261210-hs-smu'),
+      import('./admission-catalog.js?v=20261210-hs-smu'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
       access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles,
       access.counselingStrategy&&loadSupplement(match,'counseling-strategy')

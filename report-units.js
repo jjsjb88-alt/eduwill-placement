@@ -2,7 +2,7 @@ import directory,{campuses,pendingNames} from './unit-names.js?v=20261126-admiss
 import {ADMISSION_YEAR,MODEL_VERSION,normalizeTrack,normalizeUnit,normalizeCampus,campusList,schoolIdentity,unitIdentity,legacyRecordKey} from './admission-identity.js?v=20261208-department-links';
 
 const order=['도전','적정','안정'];
-const multipleCampusSchools=new Set([...Object.keys(campuses),'가천대학교','가톨릭대학교']);
+const multipleCampusSchools=new Set([...Object.keys(campuses),'가천대학교','가톨릭대학교','상명대학교']);
 const indices=new Map(),campusIndices=new Map(),pendingIndices=new Map(),releasedIndices=new Map();
 for(const [school,tracks] of Object.entries(directory)){
   const index=new Map();
@@ -139,6 +139,9 @@ export function reconcileSchool(school,catalog,metrics){
         if(!['offered','not_offered','restricted'].includes(status))issues.push(problem(status==='unavailable'?'guide-load':status==='unverified'?'unverified-guide':'unknown-admission',resolution.label||'올해 모집 여부를 확인해야 합니다.'));
         const scoreIssues=validateVerdict(row,metrics);
         if(entry.status==='offered'&&entry.scoreNote)scoreIssues.push(problem('selection-method',entry.scoreNote));
+        if(base==='한성대학교'&&entry.status==='offered'&&entry.label.endsWith('영어·수학')&&
+          (!Array.isArray(row[8])||!row[8].some(point=>point?.subject?.includes('수학'))))
+          scoreIssues.push(problem('selection-method','일반편입 영어·수학 전형은 수학 비교 자료도 필요합니다.'));
         if(base==='명지대학교'&&status==='offered'&&entry.field==='인문'&&original[1]==='자연')
           scoreIssues.push(problem('selection-method','2027학년도 영어 필기 전형과 과거 자연계열 성적은 직접 비교할 수 없습니다.'));
         const source=sourceFor(school.school,original,reason);
