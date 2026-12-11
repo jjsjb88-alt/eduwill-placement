@@ -186,4 +186,6 @@ polygon.studentShape{fill-opacity:.13}.paperShape{fill:#ab7248;stroke:#ab7248;st
 .floorPanel .floorLine { padding:7px 0; border-bottom:1px solid #e4e6de }
 .floorPanel .floorLine summary { font-weight:400 }
 .floorPanel .floorGuide { margin:14px 0 }
-.floorPanel select { padding:5px; margin:4px 0 }
+.floorPanel select { padding:5px; margin:4px 8px 4px 0 }
+.floorPanel .floorYears { margin:12px 0 }
+.floorPanel .lowBadge { display:inline-block; background:#e1ebdf; color:#174b39; font-size:12px; font-weight:600; line-height:1.6; padding:2px 8px; margin:4px 0 4px 8px; border-radius:3px }

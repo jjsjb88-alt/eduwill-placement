@@ -13,6 +13,13 @@ export function matchedFloors(rows,school,unit) {
   return exact.filter(r=>!campus(r[0])||location);
 }
 
+export function yearPattern(trend){
+  if(!trend||!trend[2])return '비교 보류';
+  const [,hits,years]=trend;
+  if(hits>=2&&2*hits>years)return '반복 낮음';
+  return hits?'일부 연도':'해당 없음';
+}
+
 export function floorPanels(el,load){
   let request;
   const fetchData=()=>request??=load().catch(error=>{request=null;throw error;});
@@ -29,8 +36,22 @@ export function floorPanels(el,load){
     root.append(el('p','하단은 합격 사례를 백분위순으로 정렬했을 때 아래에서 25% 부근의 값입니다. 한 사례의 최근 응시월 최대 3개의 중앙값을 사용합니다. 대학의 합격 최저점과는 다릅니다.','floorNote'),
       el('p','2015–2022 합격자 원장 · 학교·전형·과목별 5건 이상. 예비번호는 2019–2022 내부 예비순위표와 가천대 2022 대학 발표에서 같은 학년도·전형·학과로 확인한 값입니다. 번호는 충원 인원과 다를 수 있습니다. 판정에 가산하지 않습니다.','floorNote'));
   }
+  const criteria='같은 대학·캠퍼스 표기, 전형, 계열, 과목의 다른 학과와 해마다 비교합니다. 해당 학과 3건 이상, 다른 학과 3곳 이상에서 총 10건 이상일 때 하단과 중앙값이 모두 3p 이상 낮았던 해를 셉니다. 비교 연도의 과반이면서 2개년 이상이면 ‘반복 낮음’입니다. 과거의 과목별 경향이며 현재 판정에는 반영하지 않습니다.';
+  function yearly(block,trend,sub,field,isList){
+    if(!trend)return;
+    const [,hits,years,dq,dm,history]=trend,kind=yearPattern(trend);
+    const detail=el('details',null,'floorYears');
+    const summary=years?field+' '+sub+' · '+years+'개년 중 '+hits+'개년 낮음':'비교 보류 · 연도별 표본 확인';
+    const heading=el('summary',summary);
+    if(kind==='반복 낮음'&&!isList)heading.append(el('span',kind,'lowBadge'));
+    detail.append(heading);
+    if(years)detail.append(el('p','연도별 차이의 중앙값　하단 '+point(dq)+'p · 중앙값 '+point(dm)+'p'));
+    detail.append(table(['학년도','표본','하단','중앙값','비교 표본','하단 차이','중앙값 차이','표시'],history.map(([y,n,q,m,c,a,b,d,e,hit])=>[y,n,q?.toFixed(1)??'—',m?.toFixed(1)??'—',c??'—',c?point(d)+'p':'—',c?point(e)+'p':'—',hit?'낮음':c?'':'보류' ])),
+      el('p',criteria+' 계열을 특정하기 어렵거나 표본이 적으면 비교를 보류합니다.','floorNote'));
+    block.append(detail);
+  }
   function details(root,rows){
-    for(const [s,t,d,sub,n,q,school,ys,pairs,field,peer,size] of rows){
+    for(const [s,t,d,sub,n,q,school,ys,pairs,field,peer,size,trend] of rows){
       const block=el('div',null,'floorUnit');
       block.append(el('b',d+' · '+sub+' 백분위'),el('small',s+' · '+t+' · '+yearText(ys)+' · '+n+'건'));
       const stats=el('dl');
@@ -38,7 +59,8 @@ export function floorPanels(el,load){
         const item=el('div');item.append(el('dt',k),el('dd',v));stats.append(item);
       }
       block.append(stats);
-      if(peer!=null)block.append(el('small','같은 대학·전형·과목에서 계열이 확인된 '+size+'건 기준'));
+      if(peer!=null)block.append(el('small','전체 기간의 계열 하단은 같은 대학·전형·과목 '+size+'건 기준입니다. 아래 연도별 비교에서는 이 학과를 제외합니다.'));
+      yearly(block,trend,sub,field,root.classList.contains('floorLine'));
       if(pairs.length){
         block.append(table(['학년도','표본','학과 하단','모집','최종 예비','출처'],pairs.map(([y,c,v,seats,r])=>[y,c+'건',v==null?'3건 미만':v.toFixed(1),seats+'명',r===0?'0번':r+'번',s==='가천대학교'&&y===2022?'대학 발표':'내부 취합'])));
       }else block.append(el('small','동일 연도 예비번호 미확인 · 충원 규모는 판단 보류'));
@@ -70,19 +92,24 @@ export function floorPanels(el,load){
       if(list.length)root.append(table(['대학·캠퍼스','전형','과목','표본','하단'],list.map(([s,t,sub,n,q])=>[s,t,sub,n+'건',q.toFixed(1)])));
       const filter=el('select');filter.setAttribute('aria-label','비교 과목');
       for(const sub of ['영어','수학'])filter.add(new Option(sub+' 백분위',sub));
-      const result=el('div');root.append(filter,result);
+      const mode=el('select');mode.setAttribute('aria-label','학과별 하단 경향');
+      for(const k of ['전체 학과','반복 낮음','일부 연도','비교 보류'])mode.add(new Option(k,k));
+      const result=el('div');root.append(filter,mode,result);
       function draw(){
-        const rows=data.rows.filter(r=>keep(r)&&matches(r[2])&&r[3]===filter.value);
+        const all=data.rows.filter(r=>keep(r)&&matches(r[2])&&r[3]===filter.value);
+        const rows=all.filter(r=>!mode.selectedIndex||yearPattern(r[12])===mode.value);
         rows.sort((a,b)=>a[5]-b[5]||a[2].localeCompare(b[2],'ko'));
         result.replaceChildren(el('p',rows.length+'개 학과·전형 · 하단이 낮은 순서입니다. 학과를 열면 연도별 예비번호가 표시됩니다.'));
+        result.append(el('small',criteria,'floorNote'));
         for(const r of rows){
           const line=el('details',null,'floorLine');
           line.append(el('summary',[r[2],campus(r[0]),r[1],r[5].toFixed(1)+' · '+r[4]+'건',r[8].length?'예비 '+r[8].length+'개년':''].filter(Boolean).join('  ·  ')));
+          if(yearPattern(r[12])==='반복 낮음')line.firstChild.append(el('span','반복 낮음 · '+r[12][1]+'/'+r[12][2]+'개년','lowBadge'));
           line.addEventListener('toggle',()=>{if(line.open&&line.children.length===1)details(line,[r]);});
           result.append(line);
         }
       }
-      filter.onchange=draw;draw();
+      filter.onchange=mode.onchange=draw;draw();
       const guide=el('details',null,'floorGuide');
       guide.append(el('summary','백분위 하단이 낮으면 예비번호도 더 많이 돌까요?'),
         el('p','대학·캠퍼스, 전형, 학년도와 계열을 맞춰 비교해도 일관된 경향을 확인하기 어려웠습니다. 예비번호는 해당 모집단위의 실제 기록을 참고하세요.'),

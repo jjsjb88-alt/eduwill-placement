@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {matchedFloors} from '../floor-history.js';
+import {matchedFloors,yearPattern} from '../floor-history.js';
 const history=[
   ['경기대학교(수원)','일반','경영학과','영어'],
   ['경기대학교(서울)','일반','경영학과','영어'],
@@ -18,4 +18,9 @@ test('현재 모집단위에 연결된 원장 학과명만 참고한다',()=>{
   assert.deepEqual(matchedFloors(history,'가천대학교',d),[history[3]]);
   d.admission.sources[0].campus='메디컬';
   assert.deepEqual(matchedFloors(history,'가천대학교',d),[]);
+});
+test('하단과 중앙값 동반 하락이 과반이면서 두 해 이상이어야 반복으로 표시한다',()=>{
+  for(const [hits,years,pattern] of [[0,0,'비교 보류'],[1,1,'일부 연도'],[2,4,'일부 연도'],[2,3,'반복 낮음'],[0,3,'해당 없음']]){
+    assert.equal(yearPattern([65,hits,years]),pattern);
+  }
 });
