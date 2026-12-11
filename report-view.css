@@ -171,3 +171,19 @@ polygon.studentShape{fill-opacity:.13}.paperShape{fill:#ab7248;stroke:#ab7248;st
 .englishSubject{color:#24492b;font-weight:700}
 
 #schoolPractice{margin:8px 0 16px}#schoolPractice details{border:1px solid #aec9be;border-radius:8px;padding:10px 12px}#schoolPractice summary{cursor:pointer;font-weight:700}#schoolPractice p,#schoolPractice li{font-size:.86rem}#schoolPractice fieldset{display:flex;flex-wrap:wrap;gap:.5rem;min-width:0;margin:8px 0;padding:8px;border:1px solid #d4ded8}#schoolPractice label{display:flex;align-items:center;gap:4px;max-width:100%;flex-wrap:wrap;font-size:.8rem}#schoolPractice select{max-width:100%}#schools .practiceFlag{color:#1b604b;font-weight:700;overflow-wrap:anywhere}
+.floorPanel { margin:14px 0; border-top:1px solid #ced9cf; border-bottom:1px solid #ced9cf; color:#203d35; padding:12px 0; line-height:1.6; font-size:14px; font-variant-numeric:tabular-nums }
+.floorPanel summary { cursor:pointer; font-weight:600; font-size:14px; color:#164d40 }
+.floorPanel > div { padding:10px 2px 0 }
+.floorPanel .floorUnit { margin:10px 0 14px; padding:12px; background:#f2f5ed; border-left:3px solid #466c58 }
+.floorPanel small,.floorPanel .floorNote { display:block; color:#52635d; font-size:12px; margin:5px 0 }
+.floorPanel dl { display:flex; flex-wrap:wrap; gap:10px 26px; margin:12px 0 }
+.floorPanel dt { font-size:12px }
+.floorPanel dd { font-size:19px; margin:0; font-weight:600 }
+.floorPanel .floorScroll { overflow:auto; margin:10px 0 12px }
+.floorPanel table { border-collapse:collapse; min-width:100%; width:auto; table-layout:auto }
+.floorPanel th,.floorPanel td { color:#21433a; padding:6px 8px; font-size:13px; text-align:right; white-space:nowrap; border-bottom:1px solid #ced9cf }
+.floorPanel th:first-child,.floorPanel td:first-child { text-align:left }
+.floorPanel .floorLine { padding:7px 0; border-bottom:1px solid #e4e6de }
+.floorPanel .floorLine summary { font-weight:400 }
+.floorPanel .floorGuide { margin:14px 0 }
+.floorPanel select { padding:5px; margin:4px 0 }

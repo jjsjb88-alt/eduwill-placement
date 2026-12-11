@@ -1,3 +1,4 @@
+import {floorPanels} from './floor-history.js?v=20261211-floor-review';
 import {departmentMatcher} from './department-search.js';
 import {renderStrategyDocument} from './counseling-strategy.js?v=20261210-hs-smu';
 'use strict';
@@ -299,6 +300,8 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     $('archiveQuery').value='';$('archiveSource').value='raw';$('archiveTrack').value='전체';
   }
   let historical, historicalLoad;
+  const floors=floorPanels(el,()=>Promise.all([sign('floors-20261211:path'),sign('floors-20261211:key')])
+    .then(([id,key])=>loadFile(hex(id),key)));
   const schoolBase=s=>s.split('(')[0].trim();
   function archiveRows(){
     if(!report||!historical||!$('archive').open)return;
@@ -351,7 +354,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
       frag.append(block);count++;
     }
     $('archiveCount').textContent=count+'개 학과·전형'+(linked?' · 2026학년도 명칭 기준':' · 원장 표기 기준');
-    $('archiveRows').replaceChildren(frag);
+    $('archiveRows').replaceChildren(floors.archive(school,track,matchesName),frag);
   }
   $('archive').ontoggle=async()=>{
     if(!$('archive').open||!report)return;
@@ -836,6 +839,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     root.append(section);
     if(state.eligible)renderComparison(root,row);
     else if(row[8]?.length){const past=el('details',null,'historicalComparison');past.append(el('summary','과거 성적 참고'));renderComparison(past,row);root.append(past);}
+    root.append(floors.assessment(school.school,row));
   }
   function renderRows(){
     window.applicationRecords.clearPreview();
