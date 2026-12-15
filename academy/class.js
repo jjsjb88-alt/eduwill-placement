@@ -4,7 +4,7 @@ let busy=false, loadedPlan=null, viewing='', previousEntry='', sequence=0;
 const key=()=>({branch:$('branch').value,classroom:$('classroom').value,date:$('date').value});
 const option=value=>'<option>'+esc(value)+'</option>';
 const query=data=>new URLSearchParams(data).toString();
-let progressSerial=0;
+let progressSerial=0,projectOnOpen='';
 async function refreshProgress() {
   const data=key();
   if(!data.classroom || !data.date || document.hidden)return;
@@ -24,7 +24,8 @@ async function refreshProgress() {
     if(!month){$('progress').textContent='이 반의 공유 진도가 없습니다.';return;}
     const doc=await room.read(month);
     if(!current())return;
-    const result=await api('/api/class/sync',{...data,group:data.classroom,version:doc.version,plan:doc.data.plan});
+    const batch=doc.data.batches.find(b=>b.first<=data.date&&data.date<=b.last);
+    const result=await api('/api/class/sync',{...data,group:data.classroom,version:doc.version,plan:doc.data.plan,...(window.Academy?{batch}:{})});
     if(!current())return;
     const prefix=result.state==='manual'?'수동 연결 유지 · 공유 진도 참고':'공유 진도';
     $('progress').textContent=prefix+' · '+dailySummary(doc.data.batches.at(-1));
@@ -47,12 +48,41 @@ async function roomsList(preferred){
   if(rooms.includes(preferred))$('classroom').value=preferred;
   await board();
 }
+function displayClass(r,data){
+  $('share-class').hidden=!!r.legacy;
+  $('show-class').hidden=!r.code;
+  $('copy-fallback').value=r.entry;
+  if(!r.code){
+    $('gate').textContent='';
+    $('class-qr').removeAttribute('src');
+    $('class-display').close();
+    return;
+  }
+  $('display-heading').textContent=data.branch+' · '+data.classroom;
+  $('display-day').textContent=data.date.replaceAll('-','. ');
+  $('display-range').textContent=r.published?r.ranges.join(' · '):'수업 입실';
+  if($('gate').textContent!==r.code||previousEntry!==r.entry){
+    $('gate').textContent=r.code;
+    $('class-qr').src=Academy.qr(r.entry+'#code='+r.code);
+  }
+  $('display-total').textContent='출석 '+r.people.filter(p=>['출석','지각','보강'].includes(p.attendance)).length+' / '+r.people.length+'명';
+}
+if(window.Academy){
+  $('show-class').onclick=()=>$('class-display').showModal();
+  $('copy-class').onclick=async()=>{
+    const field=$('copy-fallback');
+    try{await navigator.clipboard.writeText(field.value);notice('학생용 고정 링크를 복사했습니다. 반에 한 번만 공유하세요.');}
+    catch{field.hidden=false;field.select();notice('선택한 주소를 복사하세요.');}
+  };
+}
 async function board(){
   const data=key(), scope=query(data), serial=++sequence;
-  if(scope!==viewing){
+  const changed=scope!==viewing;
+  if(changed){
     $('generator').href=window.Academy?Academy.generator(scope):'/api/daily-generator?'+scope;
     $('progress').textContent='';
-    refreshProgress();
+    if(!window.Academy)refreshProgress();
+    if(window.Academy){$('copy-fallback').hidden=true;$('class-display').close();}
     $('work').hidden=true;
     $('entrybox').open=false;
     previousEntry='';
@@ -65,6 +95,7 @@ async function board(){
   const r=await api('/api/class/board?'+scope);
   if(serial!==sequence||scope!==query(key()))return;
   $('work').hidden=false;
+  if(window.Academy&&changed)refreshProgress();
   const current=r.today===data.date;
   $('ranges').textContent=(r.ranges.length?r.ranges.join(' · '):'이 날짜에 연결된 출제 범위가 없습니다.')+(r.published?' / 출제 완료':'');
   $('open').hidden=!current||r.opened;
@@ -72,7 +103,12 @@ async function board(){
   $('close').hidden=!r.opened;
   $('cutoff').parentElement.hidden=!current||r.published;
   if(r.published)$('cutoff').value=r.cutoff;
-  $('entrybox').hidden=!r.entry;
+  if(window.Academy)displayClass(r,data);
+  if(r.code&&projectOnOpen===scope){
+    projectOnOpen='';
+    $('class-display').showModal();
+  }
+  $('entrybox').hidden=!r.entry||!!window.Academy&&!r.legacy;
   if(r.entry&&r.entry!==previousEntry){
     $('entry').href=r.entry;
     $('qr').src=window.Academy?Academy.qr(r.entry):'/api/class/qr?'+scope+'&v='+Date.now();
@@ -94,12 +130,13 @@ async function change(action,extra={}){
       await refreshProgress();
       if(query(selected)!==query(key()))return;
     }
+    if(window.Academy&&action==='open')projectOnOpen=query(selected);
     const result=await api('/api/class/'+action,{...selected,...extra});
     if(query(selected)!==query(key()))return;
     if(action==='pin')return result;
     await board();
     notice({open:'출석을 열었습니다.',close:'수업을 마감했습니다.',plan:'선택한 반의 월별 범위를 연결했습니다.',publish:'어휘 데일리를 열었습니다.'}[action]);
-  }catch(e){notice(e.message);}finally{busy=false;}
+  }catch(e){projectOnOpen='';notice(e.message);}finally{busy=false;}
 }
 $('rows').onclick=async e=>{
   const b=e.target.closest('[data-id]');if(!b)return;

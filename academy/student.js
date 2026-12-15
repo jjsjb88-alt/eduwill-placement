@@ -1,11 +1,21 @@
 'use strict';
 const query=new URLSearchParams(location.search), room=query.get('room')||'', storeKey='bupyeong:'+room;
+const fixed=window.Academy&&query.get('v')==='2';
+let scanned=fixed&&new URLSearchParams(location.hash.slice(1)).get('code');
+if(fixed&&location.hash)history.replaceState(null,'',location.pathname+location.search);
 let token=sessionStorage.getItem(storeKey)||'', current=null, busy=false;
 function intro(label,title){return '<p class="over">'+esc(label)+'</p><h1>'+esc(title)+'</h1>';}
 function login(){
   $('content').innerHTML=intro('편입 학습실','오늘 수업 입실')+'<p class="lead">선생님께 받은 개인 입실번호를 입력하세요.</p><form class="studentcard" id="login"><label>개인 입실번호<input id="pin" autocomplete="off" maxlength="12" required></label><button type="submit" class="primary">입실하고 출석 기록</button></form>';
+  if(fixed){
+    const valid=/^[0-9]{6}$/.test(scanned);
+    $('content').querySelector('.lead').textContent=valid?'교실 QR을 읽었습니다. 개인 입실번호를 입력하세요.':'개인 입실번호와 교실 화면의 인증번호를 입력하세요.';
+    $('login').querySelector('button').insertAdjacentHTML('beforebegin','<label>오늘의 출석 인증번호<input id="attendance-code" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="인증번호 6자리" required></label>');
+    if(valid)$('attendance-code').value=scanned;
+    scanned=null;
+  }
   $('login').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
-    const res=await api('/api/join',{room,entry:query.get('entry'),pin:$('pin').value});
+    const res=await api('/api/join',{room,entry:query.get('entry'),pin:$('pin').value,...(fixed?{code:$('attendance-code').value}:{})});
     token=res.token;sessionStorage.setItem(storeKey,token);notice();render(res.state);
   }catch(e){notice(e.message);}finally{busy=false;}};
 }
@@ -33,14 +43,19 @@ async function run(action,payload){
 async function restore(){
   if(!token){login();return;}
   try{const s=await api('/api/student/state',undefined,token);if(s.room!==room)throw new Error('입실 QR을 확인하세요.');render(s);}
-  catch(e){notice(e.message);login();}
+  catch(e){if(fixed){sessionStorage.removeItem(storeKey);token='';}else notice(e.message);login();}
 }
 restore();
 if(window.Academy){
+  if(fixed)window.addEventListener('hashchange',()=>{
+    const next=new URLSearchParams(location.hash.slice(1)).get('code');
+    history.replaceState(null,'',location.pathname+location.search);
+    if(!token&&/^[0-9]{6}$/.test(next)){scanned=next;notice();login();}
+  });
   window.addEventListener('academy-student',e=>{
     if(!busy&&JSON.stringify(e.detail)!==JSON.stringify(current))render(e.detail);
   });
-  window.addEventListener('academy-closed',()=>{sessionStorage.removeItem(storeKey);login();notice('수업이 마감되었습니다.');});
+  window.addEventListener('academy-closed',()=>{sessionStorage.removeItem(storeKey);token='';current=null;login();notice('수업이 마감되었습니다.');});
 }else setInterval(async()=>{if(!token||busy||!current||current.attempt)return;
   try{const s=await api('/api/student/state',undefined,token);if(!busy&&JSON.stringify(s)!==JSON.stringify(current))render(s);}catch(e){notice(e.message);}
 },3000);
