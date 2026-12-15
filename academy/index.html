@@ -1,0 +1,38 @@
+<!doctype html><html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data: 'self'; connect-src https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>편입 학사정보 시스템</title><link rel="stylesheet" href="./app.css"><link rel="stylesheet" href="./class.css"><link rel="stylesheet" href="./library.css"></head><body>
+<header>
+  <div class="brand"><i aria-hidden="true"></i> 편입 학사정보</div>
+  <div id="sections" hidden>
+    <button id="goHome">업무 홈</button>
+    <button id="goStudents">학생·상담</button>
+    <a href="./class.html">반 출석부</a>
+    <button id="goApplications">원서·결과</button>
+  </div>
+  <div id="account"></div>
+</header>
+<main id="home" hidden>
+  <div class="shelf-title">
+    <h1>편입 통합검색</h1>
+    <button id="addMaterial">＋ 자료 등록</button>
+  </div>
+  <form id="discover" role="search">
+    <input id="term" type="search" aria-label="자료 통합검색" placeholder="대학, 학과, 교재 또는 자료명 검색" autocomplete="off">
+    <select id="period" aria-label="자료 연도"></select>
+    <select id="route" aria-label="편입 전형"><option>일반</option><option>학사</option></select>
+    <button>검색</button>
+  </form>
+  <div id="examples"><span>바로 찾기</span><button>가천대</button><button>수학</button><button>MD33000</button><button>OMR</button></div>
+  <div id="shortcuts"></div>
+  <div class="shelf-title">
+    <h2 id="resultHeading">공통 자료실</h2>
+    <button id="resetSearch" hidden>전체 보기</button>
+  </div>
+  <div id="categories" aria-label="자료 분류"></div>
+  <div id="hitTools"></div>
+  <div id="admissionHits"></div>
+  <div id="results" aria-live="polite"></div>
+  <button id="more" hidden>더 보기</button>
+</main>
+<div id="signin"></div><div id="workspace" hidden><aside><button id="new" class="primary">＋ 신규상담 접수</button><a class="class-link" href="./class.html">반 출석부 · 어휘 데일리</a><label>학생 찾기<input id="search" placeholder="이름 또는 학생번호"></label><label>조회 분원<select id="scope"></select></label><div id="list"></div></aside>
+<main><div id="profile"></div><nav id="tabs" aria-label="업무 단계"></nav><div id="panel"></div></main></div>
+<div id="feedback" role="status"></div><dialog id="dialog"><form method="dialog"><button aria-label="닫기" class="cross">×</button></form><div id="dialogbody"></div></dialog>
+<script src="./academy.js"></script><script src="./library.js"></script><script src="./applications.js"></script><script src="./app.js"></script></body></html>

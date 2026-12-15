@@ -1,0 +1,8 @@
+.classpage{width:min(960px,94vw);margin:24px auto;padding:0 0 48px}
+.classpage h1{margin:0 0 22px}.classpage h2{margin:0 0 10px}
+.classpage #actions{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+.classpage #actions label{margin:0}.classpage #cutoff{width:90px}
+.classpage #pin{font-size:28px;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.classpage #notice:not(:empty){padding:8px 14px;background:var(--light)}
+.classpage #entrybox img{display:block}
+.class-link{display:block;padding:10px 0;color:var(--green);font-weight:600}

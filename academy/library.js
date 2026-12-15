@@ -1,0 +1,224 @@
+'use strict';
+const pages='https://jjsjb88-alt.github.io/';
+const analysis=pages+'Transfer_Analysis/';
+const counseling=pages+'eduwill-placement/';
+const omr='https://jbseo-commits.github.io/eduwill-omr/';
+const toolsByGroup={
+  '입시·상담':[
+    ['＋ 신규상담 접수','intake'],
+    ['모집요강 · 전형일정',counseling+'quotas/'],
+    ['대학별 경쟁률',pages+'transfer-rates-dashboard/'],
+    ['학교·학과 자료실',counseling+'reference-2026.html'],
+    ['원서 접수·결과','filings']
+  ],
+  '수업·교무':[
+    ['데일리 시험지 생성기','/api/daily-generator'],
+    ['반 출석부 · 어휘 데일리','/class'],
+    ['문제지 · 정답지','수업자료'],
+    ['강의운영현황 검증','/api/material-file?key=lectures']
+  ],
+  '기출·출제':[
+    ['학교별 영어 출제분석',analysis+'english.html'],
+    ['학교별 수학 출제분석',analysis+'math/'],
+    ['기출 문제 · 해설집','문제·해설'],
+    ['학교별 연습세트','practice'],
+    ['기출 OMR 성적 반영','exams']
+  ],
+  '성적·배치':[
+    ['데일리 · 주간 · 월간 성적','grades'],
+    ['OMR 진단',omr+'omr.html'],
+    ['기출 누적 분석',omr+'cumulative.html'],
+    ['기출 배치상담',counseling+'mini.html'],
+    ['전 분원 배치상담',counseling+'full-2026.html']
+  ]
+};
+let library={rows:[],groups:[],tools:[]},category='전체',visible=20,studentStage=0;
+let admissions=[],admissionTrack='',expanded=false,searchSeq=0;
+const normalize=value=>value.toLowerCase().replaceAll('대학교','대').replaceAll('여자대','여대')
+  .replaceAll('한국외국어대','한국외대').replaceAll('식영','식품영양').replace(/\s+/g,'');
+function signInView(){
+  const fields=session.demo?select('상담자','login',['시연부평','시연신촌']):
+    input(window.Academy?'분원 아이디':'상담자 아이디','login','text','','required autocomplete="username"')+input('암호','password','password','','required autocomplete="current-password"');
+  return '<section><h1>편입 학사정보 시스템</h1><p class="note">'+(session.demo?'가상 학생 시연':'교직원 로그인')+
+    '</p><form id="login">'+fields+'<button class="primary">'+(window.Academy?'학사 운영실 로그인':'상담 시작')+'</button></form></section>'+
+    '<section><h2>공통 업무 도구</h2><div class="openShelf">'+
+    [toolsByGroup['입시·상담'][1],toolsByGroup['입시·상담'][2],['영어·수학 기출분석',analysis],
+     ['기출 누적 OMR',omr+'cumulative.html'],['기출 배치상담',counseling+'mini.html'],['전 분원 배치상담',counseling+'full-2026.html']]
+      .map(([title,url])=>link(url,title+' ↗')).join('')+'</div></section>';
+}
+function switchPage(home){
+  $('home').hidden=!home;
+  $('workspace').hidden=home;
+  $('goHome').classList.toggle('active',home);
+  const isApplication=s?tab===5:studentStage===5;
+  $('goStudents').classList.toggle('active',!home&&!isApplication);
+  $('goApplications').classList.toggle('active',!home&&isApplication);
+  window.scrollTo(0,0);
+}
+function showStudents(){switchPage(false);}
+function chooseStudent(stage){
+  studentStage=stage;
+  if(s){tab=stage;render();}
+  else{
+    $('profile').innerHTML='<h1>'+stages[stage]+'</h1>';
+    $('tabs').innerHTML='';
+    $('panel').innerHTML='<p>왼쪽 명단에서 학생을 선택하세요.</p>';
+  }
+  showStudents();
+  $('search').focus();
+}
+function available(title,url){
+  return !url.startsWith('/api/material-file')||library.tools.includes(url.split('=')[1]);
+}
+function shortcut([title,url]){
+  if(window.Academy&&url==='/api/daily-generator')url=Academy.generator();
+  if(url.startsWith('https://')||url.startsWith('/api/'))
+    return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' <span>↗</span></a>';
+  if(url==='/class')return '<a href="./class.html">'+esc(title)+'</a>';
+  return '<button data-shortcut="'+esc(url)+'">'+esc(title)+'</button>';
+}
+function populateShelf(){
+  $('shortcuts').innerHTML=Object.entries(toolsByGroup).map(([name,tools])=>
+    '<div><h3>'+name+'</h3>'+tools.filter(t=>available(...t)).map(shortcut).join('')+'</div>').join('');
+  const previous=$('period').value;
+  const years=[...new Set(['2027','2026','2025',...library.rows.map(x=>x.year).filter(Boolean)])].sort().reverse();
+  $('period').innerHTML='<option value="">전체 연도</option>'+options(years,previous);
+}
+async function showHome(){
+  selection++;
+  switchPage(true);
+  $('results').textContent='자료를 불러오고 있습니다.';
+  try{library=await api('materials');}catch(err){msg(err.message);}
+  populateShelf();
+  await searchLibrary();
+}
+function queryWords(){
+  return $('term').value.trim().split(/\s+/).map(normalize).filter(Boolean);
+}
+function matches(text,words){
+  const key=normalize(text);
+  return words.every(w=>key.includes(w));
+}
+function drawLibrary(){
+  const words=queryWords(),year=$('period').value;
+  const filtering=words.length||year||category!=='전체';
+  $('shortcuts').hidden=!!filtering;
+  $('resetSearch').hidden=!filtering;
+  $('resultHeading').textContent=filtering?'검색 결과':'공통 자료실';
+  const all=library.rows.filter(row=>(!year||row.year===year)&&matches([row.year,row.title,row.category,row.branch,row.filename].join(' '),words));
+  const list=category==='전체'?all:all.filter(row=>row.category===category);
+  $('categories').innerHTML=['전체',...library.groups].map(name=>
+    '<button data-group="'+name+'" aria-pressed="'+(name===category)+'">'+name+'</button>').join('');
+  const groups={
+    '입시정보':toolsByGroup['입시·상담'],
+    '기출분석':toolsByGroup['기출·출제'].slice(0,2),
+    '문제·해설':[['2022 기출 해설','https://jbseo-commits.github.io/eduwill-bupyeong-2022/'],['2023 기출 해설','https://jbseo-commits.github.io/eduwill-bupyeong-2022/2023/']],
+    '수업자료':toolsByGroup['수업·교무'].slice(0,2),
+    '모의고사':toolsByGroup['성적·배치'].slice(0,3).concat([['기출 OMR 성적 반영','exams']]),
+    '배치상담':toolsByGroup['성적·배치'].slice(3).concat([['학생별 판정','placement'],['원서 접수·결과','filings']]),
+    '분원운영':[toolsByGroup['수업·교무'][3],['반 출석부','/class'],['수강생 관리','students']]
+  };
+  const items=category==='전체'?(words.length?Object.values(toolsByGroup).flat():[]):groups[category]||[];
+  const tools=items.filter(t=>available(...t)&&matches(t[0]+' '+(t[1].startsWith(omr)?'OMR':''),words));
+  $('hitTools').innerHTML=tools.map(shortcut).join('');
+  const showAdmissions=admissions.length&&['전체','입시정보'].includes(category);
+  $('admissionHits').innerHTML=showAdmissions?admissionTable():'';
+  const rows=list.slice(0,visible).map(item=>{
+    const label=item.filename?'내려받기':'열기 ↗';
+    const actions='<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">'+label+'</a>'+
+      (item.printUrl?link(item.printUrl,'A4 인쇄본'):'');
+    return '<div class="publication"><small>'+esc(item.category)+'</small><span>'+esc(item.year||'')+'</span>'+
+      '<strong>'+esc(item.title)+'</strong><small>'+esc(item.branch||item.type||'')+'</small><div>'+actions+'</div></div>';
+  }).join('');
+  $('results').innerHTML=rows?'<p class="note">자료 '+list.length+'건</p>'+rows:
+    (showAdmissions||tools.length?'':'<p>일치하는 자료가 없습니다. 다른 검색어나 연도를 선택해 주세요.</p>');
+  $('more').hidden=list.length<=visible;
+}
+function admissionTable(){
+  const body=admissions.slice(0,expanded?admissions.length:4).map((r,i)=>[
+    esc(r.year),esc(r.school+' '+r.major),showval(r.seats),showval(r.apps),showval(r.rate),
+    esc(r.asof)+' '+link(r.guide,'모집요강')+(r.note?'<details><summary>전형 정보</summary>'+esc(r.note)+'</details>':''),
+    '<button data-consult="'+i+'">신규상담에 담기</button>']);
+  return '<section><h3>'+admissionTrack+'편입 모집단위</h3><p class="note">연도별 최대 100건 표시</p>'+
+    table(['학년도','대학·학과','모집','지원','경쟁률','기준·출처','상담'],body)+
+    (admissions.length>4?'<button id="expandAdmissions">'+(expanded?'접기':'조회 결과 더 보기')+'</button>':'')+'</section>';
+}
+async function searchLibrary(){
+  const seq=++searchSeq;
+  const period=$('period').value,track=$('route').value;
+  const q=$('term').value.trim();
+  visible=20;expanded=false;admissions=[];
+  drawLibrary();
+  const years=['2027','2026','2025'].filter(year=>!period||year===period);
+  if((!q&&category!=='입시정보'&&!period)||!['입시정보','전체'].includes(category))return;
+  try{
+    const results=await Promise.allSettled(years.map(year=>api('admissions?'+new URLSearchParams({q,track,year}))));
+    if(seq!==searchSeq)return;
+    for(const result of results){
+      if(result.status==='rejected'){msg(result.reason.message);continue;}
+      admissions.push(...result.value.rows.map(row=>({...row,year:result.value.year})));
+    }
+    admissionTrack=track;
+    drawLibrary();
+  }catch(err){if(seq===searchSeq)msg(err.message);}
+}
+function addMaterial(){
+  openDialog('<h2>공통 자료 등록</h2><p class="note">'+(session.demo?'시연용 자료실':'전 분원 교직원 공유')+'</p>'+
+    '<form id="registerMaterial">'+input('자료명','title','text','','required maxlength="140" placeholder="예) 가천대 12월 모의고사 해설"')+
+    '<div class="grid">'+select('분류','category',library.groups,category)+input('연도 (선택)','year','number',$('period').value,'min="2000" max="2099"')+'</div>'+
+    input('자료 링크','url','url','','placeholder="https://…"')+
+    (window.Academy?'<p class="note">교직원에게 공유한 드라이브 자료의 https 주소를 입력하세요.</p>':'<label>또는 파일 첨부 (12MB 이하)<input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.pptx,.hwp,.hwpx,.xlsx,.xls,.csv"></label>')+
+    '<button class="primary">자료 등록</button></form>');
+}
+async function saveMaterial(data){
+  const file=data.file||{name:'',size:0};
+  if(file.size>12000000)throw Error('12MB 이하의 자료를 선택하세요.');
+  const result=await api('materials',{title:data.title,category:data.category,year:data.year,url:data.url,
+    filename:file.name,bytes:file.size?await file64(file):''});
+  $('dialog').close();
+  $('discover').reset();category='전체';
+  await showHome();
+  msg(result.saved?'공통 자료실에 등록했습니다.':'이미 등록된 파일 또는 주소입니다.');
+}
+function libraryEvents(){
+  $('goHome').onclick=()=>{if(!pending)showHome();};
+  $('goStudents').onclick=()=>{if(!pending)chooseStudent(1);};
+  $('more').onclick=()=>{visible+=40;drawLibrary();};
+  $('addMaterial').onclick=addMaterial;
+  $('resetSearch').onclick=()=>{$('discover').reset();category='전체';searchLibrary();};
+  $('period').onchange=$('route').onchange=searchLibrary;
+  let timer;
+  $('term').oninput=()=>{clearTimeout(timer);searchSeq++;timer=setTimeout(searchLibrary,220);};
+  $('home').addEventListener('click',e=>{
+    const b=e.target.closest('button');
+    if(!b||pending)return;
+    const {group,shortcut:action,consult}=b.dataset;
+    if(group){category=group;searchLibrary();}
+    if(b.parentElement.id==='examples'){
+      $('term').value=b.textContent;category='전체';searchLibrary();
+    }
+    if(b.id==='expandAdmissions'){expanded=!expanded;drawLibrary();}
+    if(action==='intake')startIntake();
+    else if(['students','grades','exams','placement','filings'].includes(action))
+      chooseStudent({students:1,grades:2,exams:3,placement:4,filings:5}[action]);
+    else if(action){
+      $('discover').reset();
+      category=action==='practice'?'기출분석':action;
+      if(action==='practice')$('term').value='연습세트';
+      searchLibrary();
+    }
+    if(consult!==undefined){
+      const row=admissions[+consult];
+      startIntake();
+      const fields=$('intake').elements;
+      fields.track.value=admissionTrack;
+      fields.target.value=row.school+' '+row.major;
+      $('lookup').elements.track.value=admissionTrack;
+      $('lookup').elements.year.value=row.year;
+      fields.note.value=row.year+'학년도 '+admissionTrack+'편입 '+fields.target.value+
+        ' · 모집 '+(row.seats??'미공개')+' · 경쟁률 '+(row.rate??'미공개')+' '+(row.guide||'');
+      fields.namedItem('name').focus();
+    }
+  });
+}
+document.addEventListener('DOMContentLoaded',libraryEvents);

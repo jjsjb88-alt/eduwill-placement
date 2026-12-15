@@ -1,0 +1,156 @@
+'use strict';
+const params=new URLSearchParams(location.search);
+let busy=false, loadedPlan=null, viewing='', previousEntry='', sequence=0;
+const key=()=>({branch:$('branch').value,classroom:$('classroom').value,date:$('date').value});
+const option=value=>'<option>'+esc(value)+'</option>';
+const query=data=>new URLSearchParams(data).toString();
+let progressSerial=0;
+async function refreshProgress() {
+  const data=key();
+  if(!data.classroom || !data.date || document.hidden)return;
+  const serial=++progressSerial;
+  const current=()=>serial===progressSerial && query(data)===query(key());
+  $('progress').textContent='공유 진도 확인 중…';
+  $('refresh-progress').disabled=true;
+  $('open').disabled=$('publish').disabled=true;
+  try {
+    const {key:secret}=await api('/api/daily-settings');
+    const store=await dailyStore(secret,data.branch);
+    const room=await store.room(data.classroom);
+    const months=Object.keys(room.periods).sort();
+    const month=months.find(k=>room.periods[k].first<=data.date && data.date<=room.periods[k].last)
+      || months.filter(k=>k<=data.date.slice(0,7)).at(-1) || months[0];
+    if(!current())return;
+    if(!month){$('progress').textContent='이 반의 공유 진도가 없습니다.';return;}
+    const doc=await room.read(month);
+    if(!current())return;
+    const result=await api('/api/class/sync',{...data,group:data.classroom,version:doc.version,plan:doc.data.plan});
+    if(!current())return;
+    const prefix=result.state==='manual'?'수동 연결 유지 · 공유 진도 참고':'공유 진도';
+    $('progress').textContent=prefix+' · '+dailySummary(doc.data.batches.at(-1));
+    if(result.state==='linked')await board();
+  } catch(err) {
+    if(current())$('progress').textContent='공유 진도를 확인하지 못했습니다. '+err.message;
+  } finally {
+    if(serial===progressSerial){
+      $('refresh-progress').disabled=false;
+      $('open').disabled=$('publish').disabled=false;
+    }
+  }
+}
+
+async function roomsList(preferred){
+  const branch=$('branch').value;
+  const rooms=await api('/api/class/rooms?'+query({branch}));
+  if(branch!==$('branch').value)return;
+  $('classroom').innerHTML=rooms.map(option).join('');
+  if(rooms.includes(preferred))$('classroom').value=preferred;
+  await board();
+}
+async function board(){
+  const data=key(), scope=query(data), serial=++sequence;
+  if(scope!==viewing){
+    $('generator').href=window.Academy?Academy.generator(scope):'/api/daily-generator?'+scope;
+    $('progress').textContent='';
+    refreshProgress();
+    $('work').hidden=true;
+    $('entrybox').open=false;
+    previousEntry='';
+    viewing=scope;
+  }
+  if(!data.classroom||!data.date){
+    notice('학생·상담에서 학생을 접수하고 수강반을 저장하면 출석부가 만들어집니다.');return;
+  }
+  if($('notice').textContent.startsWith('학생·상담에서'))notice();
+  const r=await api('/api/class/board?'+scope);
+  if(serial!==sequence||scope!==query(key()))return;
+  $('work').hidden=false;
+  const current=r.today===data.date;
+  $('ranges').textContent=(r.ranges.length?r.ranges.join(' · '):'이 날짜에 연결된 출제 범위가 없습니다.')+(r.published?' / 출제 완료':'');
+  $('open').hidden=!current||r.opened;
+  $('publish').hidden=!r.opened||r.published||!r.ranges.length;
+  $('close').hidden=!r.opened;
+  $('cutoff').parentElement.hidden=!current||r.published;
+  if(r.published)$('cutoff').value=r.cutoff;
+  $('entrybox').hidden=!r.entry;
+  if(r.entry&&r.entry!==previousEntry){
+    $('entry').href=r.entry;
+    $('qr').src=window.Academy?Academy.qr(r.entry):'/api/class/qr?'+scope+'&v='+Date.now();
+  }
+  previousEntry=r.entry;
+  const count=state=>r.people.filter(p=>p.state===state).length;
+  $('totals').textContent='수강생 '+r.people.length+'명 · 출석 '+r.people.filter(p=>['출석','지각','보강'].includes(p.attendance)).length+
+    '명 · 미응시 '+count('미응시')+'명 · 재시험 '+count('재시험')+'명 · 통과 '+count('통과')+'명';
+  $('rows').innerHTML=r.people.map(p=>'<tr><td><a href="./?student='+encodeURIComponent(p.id)+'"><b>'+esc(p.name)+'</b></a><br><small>'+esc(p.id)+'</small></td><td>'+
+    esc(p.attendance||'미확인')+'</td><td>'+esc(p.state)+'</td><td>'+esc(p.scores.map((v,i)=>(i+1)+'차 '+v+'점').join(' · ')||'—')+
+    '</td><td>'+(current&&p.state!=='소속 변경'?'<button data-id="'+esc(p.id)+'" data-name="'+esc(p.name)+'">확인</button>':'—')+'</td></tr>').join('');
+}
+async function change(action,extra={}){
+  if(busy)return;
+  busy=true;
+  const selected=key();
+  try{
+    if(action==='open'||action==='publish'){
+      await refreshProgress();
+      if(query(selected)!==query(key()))return;
+    }
+    const result=await api('/api/class/'+action,{...selected,...extra});
+    if(query(selected)!==query(key()))return;
+    if(action==='pin')return result;
+    await board();
+    notice({open:'출석을 열었습니다.',close:'수업을 마감했습니다.',plan:'선택한 반의 월별 범위를 연결했습니다.',publish:'어휘 데일리를 열었습니다.'}[action]);
+  }catch(e){notice(e.message);}finally{busy=false;}
+}
+$('rows').onclick=async e=>{
+  const b=e.target.closest('[data-id]');if(!b)return;
+  const result=await change('pin',{student:b.dataset.id});
+  if(result){$('person').textContent=b.dataset.name+' · '+b.dataset.id;$('pin').textContent=result.pin;$('code').showModal();}
+};
+$('code').onclose=()=>{$('pin').textContent='';};
+$('open').onclick=()=>change('open',{cutoff:Number($('cutoff').value)});
+$('publish').onclick=()=>change('publish',{cutoff:Number($('cutoff').value)});
+$('close').onclick=()=>change('close');
+function loadPlan(p){
+    if(p.format!=='eduwill.daily.v1'||!Array.isArray(p.groups)||!p.groups.length)throw Error('어휘 생성기의 월별 범위 파일을 선택하세요.');
+    loadedPlan=p;$('group').innerHTML=p.groups.map(option).join('');
+    if(p.groups.includes(key().classroom))$('group').value=key().classroom;
+}
+$('refresh-progress').onclick=refreshProgress;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden && !busy)refreshProgress();});
+$('file').onchange=async e=>{
+  loadedPlan=null;$('group').innerHTML='';
+  try{
+    const file=e.target.files[0];if(!file)return;
+    loadPlan(JSON.parse(await file.text()));
+  }catch(err){notice(err.message);}
+};
+$('plan').onsubmit=e=>{e.preventDefault();if(loadedPlan)change('plan',{plan:loadedPlan,group:$('group').value});};
+$('branch').onchange=()=>roomsList('').catch(e=>notice(e.message));
+$('classroom').onchange=$('date').onchange=()=>board().catch(e=>notice(e.message));
+async function start(){
+  const session=await api('/api/session');
+  if(!session.staff){location.replace('./');return;}
+  const branches=session.staff.branch==='본부'?session.branches:[session.staff.branch];
+  if(window.Academy){
+    const exit=document.createElement('button');
+    exit.textContent=session.staff.branch+' · 로그아웃';
+    exit.onclick=async()=>{await api('/api/logout',{});location.replace('./');};
+    document.querySelector('header').append(exit);
+  }
+  $('branch').innerHTML=branches.map(option).join('');
+  if(branches.includes(params.get('branch')))$('branch').value=params.get('branch');
+  $('date').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+  await roomsList(params.get('classroom'));
+  if(params.has('plan')&&sessionStorage.getItem('ops.plan')){
+    loadPlan(JSON.parse(sessionStorage.getItem('ops.plan')));
+    $('file').required=false;
+    $('file').parentElement.hidden=true;
+    $('importbox').open=true;
+    sessionStorage.removeItem('ops.plan');
+    notice('시험지 '+loadedPlan.tests.length+'개를 가져왔습니다. 수강반과 생성기의 반을 확인한 뒤 연결하세요.');
+  }
+  api('/api/materials?tools=1').then(r=>{$('local-generator').hidden=!r.tools.includes('daily');}).catch(e=>notice(e.message));
+  if(window.Academy)window.addEventListener('academy-changed',()=>roomsList(key().classroom).catch(e=>notice(e.message)));
+  else setInterval(()=>{if(!document.hidden&&!busy)board().catch(e=>notice(e.message));},6000);
+}
+start().catch(e=>notice(e.message));
