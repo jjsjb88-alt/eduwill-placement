@@ -1,87 +1,164 @@
-header { gap: 36px; }
-#account { margin-left: auto; }
-#sections { display: flex; align-items: center; gap: 24px; height: 100%; }
-#sections a, #sections button {
-  height: 100%; display: flex; align-items: center; text-decoration: none;
-  background: transparent; padding: 0 2px; color: var(--muted);
-  font-size: 15px; border: 0; border-radius: 0; font-weight: 600;
+#account { margin-left:auto; color:var(--muted); white-space:nowrap }
+#account button,header>button { font-weight:500; padding:5px 10px }
+#sections { display:flex; gap:28px; align-self:stretch }
+#sections a,#sections button {
+  display:flex; align-items:center; background:none; padding:0 1px; border:0; border-radius:0;
+  color:#506263; text-decoration:none; font-weight:550; font-size:15px;
 }
-#sections .active, #sections :hover { color: var(--green); box-shadow: inset 0 -3px var(--green); }
-#signin:not(:empty) { max-width: 620px; margin: 8vh auto; padding: 0 16px; }
-#signin h1 { font-size: 29px; }
-#signin h2 { font-size: 18px; }
-#signin section { padding: 26px 32px; }
-#login button { width: 100%; padding: 12px; margin-top: 10px; }
-.openShelf { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px 20px; }
-.openShelf a { text-decoration: none; font-size: 14px; }
-#home { max-width: 1250px; margin: 0 auto; padding: 38px 4vw 80px; }
-.shelf-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
-.shelf-title h1, .shelf-title h2 { margin: 0; font-weight: 700; }
-.shelf-title h1 { font-size: 30px; }
-#discover {
-  display: grid; grid-template-columns: minmax(0,1fr) 135px 98px 96px;
-  border: 2px solid var(--green); border-radius: 6px; background: #fff;
+#sections .active,#sections :hover { color:var(--green); box-shadow:inset 0 -3px; font-weight:700 }
+#signin:not(:empty) { max-width:980px; margin:clamp(44px,10vh,124px) auto; padding:0 28px }
+.entry { display:grid; grid-template-columns:1.16fr 1fr; background:white; border:1px solid #d6e2dc; border-radius:10px; overflow:hidden }
+.cover { padding:48px; background:#e2efe8 url('campus.svg') center bottom/100% auto no-repeat; color:#103f37 }
+.cover h1 { font:700 38px/1.4 'Noto Serif KR',Batang,serif; letter-spacing:-.07em; margin-bottom:5px }
+.cover span { font-size:14px; color:#40665b }
+#signin section { margin:0; border:0; padding:52px 48px }
+#signin h2 { font-size:24px; margin:0 0 22px }
+#login label { font-weight:550; font-size:14px; margin-top:16px; gap:7px; color:var(--ink) }
+#login input,#login button,#login select { width:100%; padding:11px 14px; font-size:16px }
+#login button { margin-top:18px }
+#signin .openTools { background:none; padding:36px 0 }
+.openTools h2 { font-size:17px!important; margin:0 0 10px!important }
+.openShelf { display:grid; grid-template-columns:repeat(3,1fr); column-gap:30px }
+.openShelf a { text-decoration:none; color:#394e4e; padding:12px 0; font-size:14px; border-bottom:1px solid #d7dfdc }
+.openShelf a:hover { color:var(--green); text-decoration:underline }
+#home { max-width:1420px; margin:auto; display:grid; grid-template-columns:225px minmax(0,1fr); gap:clamp(26px,4vw,66px); padding:32px 3.5vw 64px }
+#library { min-width:0 }
+#tool-menu { margin:0 }
+#tool-menu summary { display:none }
+#shortcuts { border-right:1px solid var(--line); padding-right:22px }
+#shortcuts>div+div { margin-top:19px; padding-top:16px; border-top:1px solid var(--line) }
+#shortcuts h3 { display:flex; gap:9px; align-items:center; margin:0 0 5px; font-size:15px; color:var(--green) }
+#shortcuts h3:before { content:''; width:4px; height:12px; background:#d7a437 }
+#shortcuts a,#shortcuts button,#hitTools a,#hitTools button {
+  display:flex; align-items:center; justify-content:space-between; font-weight:450; letter-spacing:-.025em;
+  text-decoration:none; color:#354b4c; border:0; font-size:14px; background:none; text-align:left;
+  width:100%; padding:6px 7px 6px 13px; border-radius:4px;
 }
-#discover :is(input,select,button) { border: 0; border-radius: 0; padding: 13px 15px; }
-#discover input { font-size: 17px; background: transparent; }
-#discover select { border-left: 1px solid var(--line); }
-#discover button { font-size: 16px; background: var(--green); color: #fff; }
-#examples, #categories, #hitTools { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-#examples { margin: 9px 0 27px; font-size: 13px; color: var(--muted); }
-#examples button { font-weight: 400; padding: 3px 8px; color: var(--green); border: 0; background: transparent; }
-#examples button:hover { text-decoration: underline; }
-#shortcuts {
-  display: grid; grid-template-columns: repeat(4,1fr); margin-bottom: 36px;
-  border-block: 1px solid var(--line); padding: 24px 0; background: #f2f5ef;
+#shortcuts span,#hitTools span { font-size:12px; color:#6f8581 }
+#hitTools :is(a,button):hover,#shortcuts :is(a,button):hover { background:var(--light); color:var(--green) }
+#hitTools:not(:empty) { display:flex; align-items:center; margin:10px 0; flex-wrap:wrap }
+#hitTools :is(a,button) { width:auto; gap:7px }
+.shelf-title { display:flex; align-items:center; gap:12px; margin:0 0 14px; min-height:30px }
+.shelf-title h1,.shelf-title h2 { margin:0 auto 0 0 }
+.shelf-title h1 { font-size:28px }
+.shelf-title button:not(.primary) { padding:5px 10px; font-weight:500 }
+#discover { position:relative; display:grid; grid-template-columns:minmax(0,1fr) 138px 122px 88px; background:#fff; border:1.5px solid var(--green); border-radius:6px; padding:4px }
+#discover:before { content:''; position:absolute; top:16px; left:19px; width:13px; height:13px; border:2px solid var(--green); border-radius:50%; pointer-events:none }
+#discover:after { content:''; position:absolute; left:32px; top:32px; width:8px; height:2px; background:var(--green); transform:rotate(45deg); pointer-events:none }
+#discover:focus-within { box-shadow:0 0 0 3px #d4ece3 }
+#discover :is(input,select,button) { border:0; border-radius:0; padding:10px 14px; outline-offset:-2px }
+#discover input { font-size:16px; padding-left:46px; outline:none }
+#discover select { border-left:1px solid var(--line); align-self:center; padding-block:4px; margin-right:12px }
+#discover button { font-size:15px; background:var(--green); color:white; border-radius:4px }
+#examples { margin:28px 0 32px }
+#examples .shelf-title { margin-bottom:9px }
+#universities { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); border:1px solid var(--line); border-radius:6px; background:white; overflow:hidden }
+#universities button { background:none; border:0; border-radius:0; padding:12px 6px; font-size:14px; font-weight:500; box-shadow:1px 1px var(--line); overflow-wrap:anywhere }
+#universities button:is(:hover,:focus-visible) { background:#e5f1eb; color:var(--green); outline-offset:-2px }
+#examples[hidden]+.shelf-title { margin-top:26px }
+#categories { display:flex; border-bottom:1px solid #cfd9d6; gap:clamp(12px,2vw,27px); overflow:auto }
+#categories button { flex:none; background:none; font-size:14px; padding:6px 0 11px; color:var(--muted); border:0; border-radius:0; font-weight:500; white-space:nowrap; outline-offset:-2px }
+#categories [aria-pressed=true],#categories button:hover { color:var(--green); font-weight:700; box-shadow:inset 0 -2px var(--green) }
+#results>p { margin:14px 0 6px }
+.empty { padding:27px 0; text-align:center; color:var(--muted); font-size:14px }
+.publication { display:grid; grid-template-columns:76px 52px minmax(0,1fr) 70px 128px; gap:8px; align-items:center; padding:13px 4px; border-bottom:1px solid var(--line) }
+.publication strong { font-size:15px; font-weight:550; overflow-wrap:anywhere }
+.publication>span { font-size:14px; font-variant-numeric:tabular-nums }
+.publication>div { display:flex; gap:13px; justify-content:end }
+.publication a { font-size:13px; color:var(--green) }
+#more { display:block; margin:20px auto }
+#admissionHits section { padding:16px 18px }
+#admissionHits h3 { margin:0 0 14px }
+#admissionHits h3 small { margin-left:6px; font-weight:500; letter-spacing:0 }
+#admissionHits details,#matches details { margin:3px 0; max-width:320px; font-size:13px; color:var(--muted) }
+#admissionHits table,#matches table { min-width:700px }
+#admissionHits button,#matches button { padding:5px 9px; white-space:nowrap; color:var(--green) }
+#admissionHits .scroll,#matches .scroll { max-height:55vh }
+#admissionHits tr>:is(:nth-child(3),:nth-child(4),:nth-child(5)),#matches tr>:is(:nth-child(2),:nth-child(3),:nth-child(4)) { text-align:right; white-space:nowrap }
+#admissionHits tr>:last-child,#matches tr>:last-child { width:1%; text-align:center }
+#expandAdmissions { display:block; margin:14px auto 0 }
+#workspace aside { min-width:0; position:sticky; top:0; height:calc(100dvh - 64px); display:flex; flex-direction:column; padding:22px 16px }
+#listCount { display:block; margin:12px 0 4px }
+#list { overflow:auto; padding-right:4px; margin-inline:-4px }
+#list .student { padding:9px 10px; margin:0; border-bottom:1px solid #ecf0ee }
+.student small { font-size:12px; line-height:1.65; overflow-wrap:anywhere }
+#workspace main { padding-top:24px }
+#profile h1 { font-size:27px; display:inline; margin-right:10px; vertical-align:middle }
+#profile .note { margin-top:0; margin-bottom:2px }
+#tabs:empty { display:none }
+#tabs:empty+#panel { margin-top:18px }
+#panel p { overflow-wrap:anywhere }
+#tabs { margin:14px 0 18px; gap:8px }
+#tabs .tab { font-size:14px; font-weight:550; padding:9px 10px; color:#445859 }
+#tabs .sel { color:var(--green); background:none; font-weight:700 }
+#panel section { margin:0 0 16px; padding:20px 24px }
+#panel section h3 { margin-top:0 }
+#intake textarea { min-height:115px }
+#intake .primary { margin-top:6px }
+#panel .shelf-title { flex-wrap:wrap; gap:6px 14px }
+#csv { display:flex; align-items:end; gap:8px; flex-wrap:wrap }
+#csv label { flex:1; min-width:min(100%,250px); margin:0 }
+#panel input[type=file] { max-width:100%; padding:6px; font-size:13px }
+#panel input::file-selector-button { font:inherit; background:#eef4f1; border:none; color:#164e41; padding:4px 10px; border-radius:3px; cursor:pointer }
+#grade button { margin-top:6px }
+#panel details:has(#grade) { margin:0 }
+#panel details:has(#grade) summary { font-weight:650 }
+#panel #grade .grid { grid-template-columns:repeat(auto-fit,minmax(min(172px,100%),1fr)) }
+#lookup .grid { grid-template-columns:2fr 1fr 1fr }
+#lookup .link { margin-left:12px }
+@media(min-width:950px){
+  #enroll,#att,#lookup { display:flex; align-items:end; gap:10px; flex-wrap:wrap }
+  :is(#enroll,#att,#lookup) .grid { flex:1; min-width:min(450px,100%) }
+  :is(#enroll,#att,#lookup)>button { margin-bottom:8px; height:40px }
+  #lookup .link { margin:0 0 17px 4px }
 }
-#shortcuts>div { padding: 0 clamp(14px,2vw,30px); }
-#shortcuts>div+div { border-left: 1px solid var(--line); }
-#shortcuts h3 { margin: 0 0 8px; font-size: 17px; color: var(--green); }
-#shortcuts a, #shortcuts button, #hitTools a, #hitTools button {
-  background: transparent; font-weight: 400; font-size: 14px;
-  text-decoration: none; color: var(--ink); border: 0; display: block; text-align: left;
-  padding: 6px 0; line-height: 1.5;
+@media(max-width:1150px){ #universities { grid-template-columns:repeat(5,1fr) } }
+@media(max-width:960px){
+  header { gap:16px; flex-wrap:wrap; padding-block:10px }
+  #sections { gap:14px }
+  #home { display:flex; flex-direction:column; padding-top:12px; gap:12px }
+  #tool-menu { margin:0; padding:4px 0 12px; border-bottom:1px solid var(--line) }
+  #tool-menu summary { display:list-item; font-size:14px; font-weight:600; color:var(--green) }
+  #tool-menu[open] summary { margin-bottom:16px }
+  #shortcuts { display:grid; grid-template-columns:1fr 1fr; border:0; gap:22px; padding-right:0 }
+  #shortcuts>div+div { border:0; padding:0; margin:0 }
+  .publication { grid-template-columns:76px minmax(0,1fr) 122px }
+  .publication>small { display:none }
+  #workspace aside { padding:16px 10px }
 }
-#shortcuts span { font-size: 12px; color: #718078; }
-#hitTools :is(a,button):hover, #shortcuts :is(a,button):hover { color: var(--green); text-decoration: underline; }
-#hitTools:not(:empty) { padding: 10px 0; gap: 20px; }
-#categories { border-bottom: 1px solid var(--line); padding-bottom: 13px; }
-#categories button { padding: 6px 13px; border: 1px solid var(--line); font-size: 14px; font-weight: 500; }
-#categories [aria-pressed=true] { color: #fff; background: var(--green); border-color: var(--green); }
-#results>p { margin: 14px 0 6px; }
-.publication {
-  display: grid; grid-template-columns: 86px 60px minmax(0,1fr) 80px 140px;
-  gap: 10px; align-items: center; padding: 13px 4px; border-bottom: 1px solid var(--line);
+@media(max-width:760px){
+  #sections { order:3; width:100%; justify-content:space-between }
+  #sections button,#sections a { padding-bottom:6px; font-size:14px }
+  #account { font-size:12px }
+  #discover { grid-template-columns:1fr 1fr 70px }
+  #discover input { grid-column:1/-1; border-bottom:1px solid var(--line) }
+  #discover :is(select,button) { padding:8px 5px; margin:0 }
+  #discover select:first-of-type { border:none }
+  #universities { grid-template-columns:repeat(4,1fr) }
+  #universities button { padding:9px 2px; font-size:13px }
+  .entry { grid-template-columns:1fr }
+  #signin:not(:empty) { margin:24px auto; padding:0 16px }
+  #signin section { padding:24px }
+  .cover { padding:24px 20px; background-position:right bottom; background-size:49% auto }
+  .cover h1 { font-size:24px }
+  .cover span { font-size:12px }
+  #signin .openTools { padding:22px 0 }
+  .openShelf { grid-template-columns:repeat(2,1fr); column-gap:16px }
+  #workspace { grid-template-columns:185px minmax(0,1fr) }
+  #panel section { padding:14px }
+  #lookup .grid { grid-template-columns:1fr 1fr }
+  #lookup label:first-child { grid-column:1/-1 }
 }
-.publication strong { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
-.publication>span { font-size: 14px; font-variant-numeric: tabular-nums; }
-.publication>div { display: flex; gap: 16px; justify-content: end; }
-.publication a { font-size: 13px; color: var(--green); text-underline-offset: 4px; }
-#more { display: block; margin: 20px auto; }
-#admissionHits details { margin: 3px 0; max-width: 410px; }
-#admissionHits table { min-width: 640px; }
-#admissionHits button { padding: 4px 8px; }
+@media(max-width:560px){
+  #workspace aside { position:static; height:auto; display:block }
+  #listCount { margin:0 }
+  .publication { grid-template-columns:42px minmax(0,1fr) 74px }
+  .publication>div { flex-direction:column; gap:4px; text-align:right }
+  #examples .shelf-title { flex-wrap:wrap; gap:3px }
+  #shortcuts { column-gap:12px }
+  #shortcuts :is(a,button) { padding-left:0 }
+  .brand span { display:none }
+}
 .unit-tag { display: inline-block; margin: 2px 0 2px 6px; padding: 3px 7px; border-radius: 4px; background: #e7f1eb; color: #245340; font-size: 12px; line-height: 1.45; font-weight: 600; white-space: nowrap; }
 .unit-tag.required { background: #fff0d9; color: #814608; }
 #admissionHits td:nth-child(2), #matches td:first-child { max-width: 390px; white-space: normal; word-break: keep-all; }
-@media(max-width:900px){
-  header { gap: 16px; flex-wrap: wrap; height: auto; padding-block: 12px; }
-  #sections { gap: 12px; }
-  #shortcuts { grid-template-columns: 1fr 1fr; row-gap: 22px; }
-  #shortcuts>div:nth-child(odd) { border: 0; }
-  .publication { grid-template-columns: 70px minmax(0,1fr) 116px; gap: 6px; }
-  .publication>small { display: none; }
-}
-@media(max-width:640px){
-  #sections { order: 3; width: 100%; }
-  #sections button, #sections a { padding-bottom: 6px; font-size: 14px; }
-  #discover { grid-template-columns: 1fr 1fr 85px; }
-  #discover input { grid-column: 1/-1; border-bottom: 1px solid var(--line); }
-  #discover :is(select,button) { padding: 8px; }
-  #home { padding-top: 22px; }
-  .shelf-title h1 { font-size: 24px; }
-  #account { font-size: 11px; }
-  #shortcuts>div { padding: 0 12px; }
-  .publication { grid-template-columns: 44px minmax(0,1fr) 68px; }
-  .publication>div { flex-direction: column; gap: 4px; text-align: right; }
-}

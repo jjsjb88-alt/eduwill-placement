@@ -31,21 +31,22 @@ async function boot(){session=await api('session');if(!session.staff){bootForm()
    history.replaceState(null,'','./');
    tab=studentStage=2;await openStudent(target);return;
  }
- await showHome();
+ showHome();
 }
 async function reloadList(){people=await api('students');renderList();}
 function renderList(){
  const term=$('search').value.toLowerCase(),branch=$('scope').value;
  const list=people.filter(r=>(branch==='전 분원'||r.branch===branch)&&(r.name+' '+r.id).toLowerCase().includes(term));
+ $('listCount').textContent='학생 '+list.length+'명';
  $('list').innerHTML=list.map(r=>'<button class="student '+(s?.id===r.id?'sel':'')+'" data-person="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+esc(r.branch)+' · '+esc(r.status)+' · '+esc(r.id)+'</small></button>').join('')||'<p class="note">검색 결과가 없습니다.</p>';
 }
 async function openStudent(id){const order=++selection;const v=await api('student?id='+encodeURIComponent(id));if(order!==selection)return;s=v;report=null;reportId=0;ticket=null;renderList();render();showStudents();}
-function startIntake(){selection++;s=null;tab=0;draftKey=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();renderList();render();showStudents();}
+function startIntake(){selection++;s=null;tab=0;studentStage=1;draftKey=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();renderList();render();showStudents();$('intake').elements.namedItem('name').focus();}
 function resources(){
  return '<section><h3>편입정보 · 경쟁률</h3><form id="lookup"><div class="grid">'+input('대학 또는 학과','q','search',s?.target||'','placeholder="가천대 경영"')+select('학년도','year',['2027','2026','2025'])+select('전형','track',['일반','학사'],s?.track)+'</div><button>조회</button> '+link('https://jjsjb88-alt.github.io/transfer-rates-dashboard/','편입 통합검색 열기')+'</form><div id="matches"></div></section>';
 }
 function intakeView(){
- if(!s)return '<section><h2>신규상담 접수</h2><form id="intake"><div class="grid">'+input('학생 이름','name','text','','required maxlength="50"')+select('상담 분원','branch',session.staff.branch==='본부'?session.branches:[session.staff.branch])+select('지원 전형','track',['미정','일반','학사'])+input('희망 대학·학과','target')+'</div><label>상담 내용<textarea name="note"></textarea></label><button class="primary">접수하고 학생번호 발급</button></form></section>'+resources();
+ if(!s)return '<section><form id="intake"><div class="grid">'+input('학생 이름','name','text','','required maxlength="50"')+select('상담 분원','branch',session.staff.branch==='본부'?session.branches:[session.staff.branch])+select('지원 전형','track',['미정','일반','학사'])+input('희망 대학·학과','target')+'</div><label>상담 내용<textarea name="note"></textarea></label><button class="primary">접수하고 학생번호 발급</button></form></section>'+resources();
  return '<section><h2>최초 상담</h2><p>'+esc(s.intake||'메모 없음')+'</p><small>'+esc(s.created.slice(0,10))+' 접수 · 희망 모집단위 '+esc(s.target||'미정')+'</small></section>'+resources();
 }
 function studentsView(){return '<section><h2>수강 · 출결</h2><p>'+esc(s.branch)+' · '+esc(s.classroom||'반 미배정')+'</p>'+(permitted()?'<form id="enroll"><div class="grid">'+input('수강반','classroom','text',s.classroom,'required')+'</div><button>수강반 저장</button></form>':'')+
@@ -53,16 +54,16 @@ function studentsView(){return '<section><h2>수강 · 출결</h2><p>'+esc(s.bra
  table(['수업일','수업','출결','분원'],s.attendance.map(a=>[esc(a.date),esc(a.lesson),esc(a.state),esc(a.branch)]))+'</section>'+
  (permitted()?'<section><form id="note"><label>다음 상담자에게 남길 메모<textarea name="note" required></textarea></label><button>메모 기록</button></form><details><summary>다른 분원으로 이관</summary><form id="transfer"><div class="grid">'+select('인계 분원','branch',session.branches.filter(b=>b!==s.branch))+input('새 반','classroom')+input('인계 사유','note','text','','required')+'</div><button>이관 저장</button></form></details></section>':'')+logView();}
 function logView(){return '<section><h3>상담 · 변경 이력</h3><ul class="log">'+s.events.map(e=>'<li><strong>'+esc(e.category)+'</strong> '+esc(e.note)+'<br><small>'+esc(e.day.slice(0,16).replace('T',' '))+' · '+esc(e.branch)+' · '+esc(e.actor)+'</small></li>').join('')+'</ul></section>';}
-function gradeForm(past){return '<form id="grade"><div class="grid">'+(past?'<input type="hidden" name="kind" value="기출">':select('평가 구분','kind',['데일리','주간','월간']))+input('응시일','date','date',day(),'required')+input('시험명','title','text','','required')+select('과목','subject',past?['영어','수학']:['어휘','영어','수학'])+(past?input('대학 공식명','school','text','','placeholder="세종대학교" required')+input('기출 학년도','year','number','2025','required'):'')+input('원점수','score','number','','required min="0" step="any"')+input('시험 만점','maximum','number','100','required min=".001" step="any"')+input('실측 백분위','percentile','number','','min="0" max="100" step="any"')+input('응시인원','population','number','','min="1"')+input('응시차수','attempt','number','1','min="1" required')+'</div><button>성적 저장</button></form>';}
+function gradeForm(past){return '<form id="grade"><div class="grid">'+(past?'<input type="hidden" name="kind" value="기출">':select('평가 구분','kind',['데일리','주간','월간']))+input('응시일','date','date',day(),'required')+input('시험명','title','text','','required')+select('과목','subject',past?['영어','수학']:['어휘','영어','수학'])+(past?input('대학 공식명','school','text','','placeholder="세종대학교" required')+input('기출 학년도','year','number','2025','required'):'')+input('원점수','score','number','','required min="0" step="any"')+input('시험 만점','maximum','number','100','required min=".001" step="any"')+input('실측 백분위','percentile','number','','min="0" max="100" step="any"')+input('응시인원','population','number','','min="1"')+input('응시차수','attempt','number','1','min="1" required')+'</div><button class="primary">성적 저장</button></form>';}
 function scoresView(past){
  const rows=s.grades.filter(g=>(g.kind==='기출')===past), can=permitted()&&s.status==='등록';
- let html='<section><h2>'+(past?'대학별 기출모의고사':'데일리 · 주간 · 월간')+'</h2>'+table(['시험일','구분 · 시험','과목','차수','원점수 / 만점','백분위 · 인원','출처'],rows.map(g=>[esc(g.date),esc(g.kind+' · '+(past?g.school+' '+g.year+' ':'')+g.title),esc(g.subject),g.attempt+'차',g.score+' / '+g.maximum,showval(g.percentile)+' · '+showval(g.population),esc(g.origin)+(g.submitted?'<details><summary>제출·오답</summary>'+esc(g.submitted.slice(0,16).replace('T',' '))+' 제출<br>'+esc(g.wrong===null?'문항별 답안 미보관':g.wrong.join(', ')||'모두 정답')+'</details>':'')]))+'</section>';
+ const room=!past&&s.classroom?'<a class="link" href="./class.html?'+esc(new URLSearchParams({branch:s.branch,classroom:s.classroom}).toString())+'">'+esc(s.branch+' '+s.classroom)+' 출석부 · 어휘 데일리 열기</a>':'';
+ let html='<section><div class="shelf-title"><h2>'+(past?'대학별 기출모의고사':'데일리 · 주간 · 월간')+'</h2>'+room+'</div>'+table(['시험일','구분 · 시험','과목','차수','원점수 / 만점','백분위 · 인원','출처'],rows.map(g=>[esc(g.date),esc(g.kind+' · '+(past?g.school+' '+g.year+' ':'')+g.title),esc(g.subject),g.attempt+'차',g.score+' / '+g.maximum,showval(g.percentile)+' · '+showval(g.population),esc(g.origin)+(g.submitted?'<details><summary>제출·오답</summary>'+esc(g.submitted.slice(0,16).replace('T',' '))+' 제출<br>'+esc(g.wrong===null?'문항별 답안 미보관':g.wrong.join(', ')||'모두 정답')+'</details>':'')]))+'</section>';
  if(!can)return html+'<p class="note">소속 분원에서 수강등록 후 성적을 입력할 수 있습니다.</p>';
  if(past&&window.Academy)html+='<section>'+link(omr+'omr.html','기출 OMR 채점 열기 ↗')+'<p>채점 결과는 아래에 입력하거나 성적관리에서 CSV로 등록하세요.</p></section>';
  else if(past)html+='<section><h3>기출 OMR 연결</h3><form id="omr"><div class="grid">'+input('응시일','date','date',day(),'required')+input('OMR에 적힌 연락처 끝 4자리','tail','text','','pattern="[0-9]{4}" maxlength="4" required')+'<label>원본 엑셀<input name="file" type="file" accept=".xlsx,.xlsm,.xls" required></label></div><button>점수 대조</button></form><div id="preview"></div></section>';
- else html+='<section><h3>성적 가져오기</h3><form id="csv"><label>공통 성적표 CSV<input type="file" name="file" accept=".csv" required></label><button>가져오기</button> '+btn('양식 내려받기','template')+'</form>'+
+ else html+='<section><form id="csv"><label>성적 가져오기 · 공통 성적표 CSV<input type="file" name="file" accept=".csv" required></label><button>가져오기</button> '+btn('양식 내려받기','template')+'</form>'+
  (session.dailyBranches.includes(s.branch)?'<details><summary>'+esc(s.branch)+' 데일리 출석부 연결</summary><form id="pilot">'+input('출석부 학생번호','external','number','','min="1" required')+'<button>출결·점수 동기화</button></form></details>':'')+'</section>';
- if(!past&&s.classroom)html+='<section><a href="./class.html?'+esc(new URLSearchParams({branch:s.branch,classroom:s.classroom}).toString())+'">'+esc(s.branch+' '+s.classroom)+' 출석부 · 어휘 데일리 열기</a></section>';
  if(!past&&session.dailyBranches.includes(s.branch))html+='<section><details><summary>기존 분원 출석부 조회</summary><form id="classboard">'+input('수업일','date','date',day(),'required')+'<button>반 현황 조회</button></form><div id="boardrows"></div></details></section>';
  return html+'<section><details open><summary>성적 직접 입력</summary>'+gradeForm(past)+'</details></section>';
 }
@@ -81,8 +82,8 @@ async function readReport(id){
 function drawUnits(){const q=$('unitq').value.trim();const band=$('band').value;units=report.units.filter(u=>(band==='전체'||u.band===band)&&(u.school+u.department+u.campus).includes(q));
  $('unittable').innerHTML='<p class="note">검색 결과 '+units.length+'건 · 최대 100건 표시</p>'+table(['학교 · 캠퍼스','학과 · 전형','판정','백분위 구간','지원 기록'],units.slice(0,100).map((u,i)=>[esc(u.school+' '+u.campus),esc(u.department+' · '+u.track+' · '+u.field),esc(u.band),u.low==null?'—':esc(u.low+' ~ '+u.high),permitted()?'<button data-unit="'+i+'">기록</button>':'조회']));}
 function render(){
- $('profile').innerHTML=s?'<p class="note">'+esc(s.branch)+' · '+esc(s.classroom||'신규상담')+'</p><h1>'+esc(s.name)+'</h1><span class="pill">'+esc(s.status)+'</span><small>'+esc(s.id)+' · '+esc(s.track)+'편입</small>'+(!permitted()?'<p class="readonly">전 분원 공유 기록 · '+esc(s.branch)+' 분원이 수정합니다.</p>':''):'<h1>신규상담</h1>';
- $('tabs').innerHTML=stages.map((v,i)=>'<button class="tab '+(tab===i?'sel':'')+'" data-tab="'+i+'" '+(!s&&i?'disabled':'')+'>'+v+'</button>').join('');
+ $('profile').innerHTML=s?'<p class="note">'+esc(s.branch)+' · '+esc(s.classroom||'신규상담')+'</p><h1>'+esc(s.name)+'</h1><span class="pill">'+esc(s.status)+'</span><small>'+esc(s.id)+' · '+esc(s.track)+'편입</small>'+(!permitted()?'<p class="readonly">전 분원 공유 기록 · '+esc(s.branch)+' 분원이 수정합니다.</p>':''):'<h1>신규 상담 접수</h1>';
+ $('tabs').innerHTML=!s?'':stages.map((v,i)=>'<button class="tab '+(tab===i?'sel':'')+'" data-tab="'+i+'" '+(!s&&i?'disabled':'')+'>'+v+'</button>').join('');
  $('panel').innerHTML=[intakeView,studentsView,()=>scoresView(false),()=>scoresView(true),placementView,applicationsView][tab]();
  if(window.Academy&&session.staff.branch!=='본부')$('transfer')?.closest('details').remove();
  if(tab===4&&s.reports.length){$('reportchoice').onchange=()=>readReport(+$('reportchoice').value).catch(e=>msg(e.message));readReport(+$('reportchoice').value).catch(e=>msg(e.message));}
@@ -93,14 +94,17 @@ function previewAdmissions(r){
 function openDialog(html){$('dialogbody').innerHTML=html;$('dialog').showModal();}
 function file64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});}
 function downloadTemplate(){const cols='학생번호,평가구분,응시일,시험명,과목,차수,학교,기출년도,원점수,만점,백분위,응시인원';const a=document.createElement('a');const u=URL.createObjectURL(new Blob(['\ufeff'+cols+'\r\n'],{type:'text/csv'}));a.href=u;a.download='전분원_성적양식.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
-$('new').onclick=()=>{if(!pending)startIntake();};$('search').oninput=renderList;$('scope').onchange=renderList;
+$('new').onclick=()=>{if(!pending)startIntake();};$('search').oninput=renderList;
+$('search').onkeydown=e=>{
+ if(e.key==='Enter'&&!pending&&!e.isComposing&&$('list').querySelectorAll('.student').length===1)$('list').querySelector('.student').click();
+};$('scope').onchange=renderList;
 document.addEventListener('click',async e=>{
  const b=e.target.closest('button');if(!b||pending)return;
  try{
  if(b.dataset.person){tab=studentStage;await openStudent(b.dataset.person);return;}
  if(b.dataset.tab!==undefined){tab=studentStage=+b.dataset.tab;render();showStudents();return;}
- if(b.dataset.admit!==undefined){const a=found[+b.dataset.admit], form=$('lookup');const text=form.year.value+' '+form.track.value+' '+admissionMemo(a)+' · 모집 '+(a.seats??'미공개')+' · 경쟁률 '+(a.rate??'미공개')+' '+(a.asof||'')+' '+(a.guide||'');
- if(s){await api('student',{student:s.id,action:'note',note:text});await openStudent(s.id);}else{const fields=$('intake').elements;fields.namedItem('target').value=a.school+' '+a.major;fields.namedItem('note').value+=(fields.namedItem('note').value?'\n':'')+text;}msg('상담 내용에 반영했습니다.');return;}
+ if(b.dataset.admit!==undefined){const a=found[+b.dataset.admit],text=admissionMemo(a);
+ if(s){await api('student',{student:s.id,action:'note',note:text});await openStudent(s.id);}else{const fields=$('intake').elements;fields.track.value=a.track;fields.namedItem('target').value=a.school+' '+a.major;fields.namedItem('note').value+=(fields.namedItem('note').value?'\n':'')+text;}msg('상담 내용에 반영했습니다.');return;}
  if(b.dataset.unit!==undefined){editApplication(units[+b.dataset.unit], reportId);return;}
  if(b.dataset.filing!==undefined){editApplication(s.applications[+b.dataset.filing]);return;}
  if(b.dataset.act==='add-filing'){editApplication();return;}
@@ -111,13 +115,14 @@ document.addEventListener('click',async e=>{
  }catch(err){msg(err.message);}finally{pending=false;b.disabled=false;}
 });
 document.addEventListener('submit',async e=>{
- const f=e.target;if(f.method==='dialog')return;e.preventDefault();if(pending)return;pending=true;
+ const f=e.target;if(f.method==='dialog')return;e.preventDefault();if(pending)return;
+ if(f.id==='discover'){await searchLibrary();return;}
+ pending=true;
  const data=formData(f),id=s?.id;
  try{
  switch(f.id){
  case 'login':await api('login',data);await boot();break;
  case 'registerMaterial':await saveMaterial(data);break;
- case 'discover':await searchLibrary();break;
  case 'intake':{const r=await api('intake',{...data,request:draftKey});await reloadList();tab=1;await openStudent(r.id);msg('신규상담을 등록했습니다.');break;}
  case 'lookup':previewAdmissions(await api('admissions?'+new URLSearchParams(data)));break;
  case 'enroll':case 'att':case 'note':case 'transfer':await api('student',{...data,student:id,action:f.id==='att'?'attendance':f.id});await reloadList();await openStudent(id);msg('학생 기록을 저장했습니다.');break;

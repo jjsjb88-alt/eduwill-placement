@@ -1,16 +1,18 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://trnasfer-2982c.firebaseapp.com https://apis.google.com; frame-src blob: https://trnasfer-2982c.firebaseapp.com; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<title>대학별 모집인원·전형일정 · 서정빈 배치상담실</title><link rel="stylesheet" href="../report-view.css"><link rel="stylesheet" href="quota.css?v=20261216"><script type="module" src="quota.js?v=20261216"></script></head>
-<body><header><div class="bar"><strong>에듀윌 편입</strong><span>서정빈 배치상담실</span></div></header>
-<main><nav><a href="../full-2026.html">← 배치상담</a></nav><p class="eyebrow">2027학년도 편입</p><h1>대학별 모집인원·전형일정</h1>
-<form id="lookup"><label for="query">학교 이름</label><div class="inputRow"><input id="query" list="availableSchools" placeholder="예: 가천대학교" required maxlength="80"><datalist id="availableSchools"></datalist><button class="primary">조회</button></div></form>
+<title>대학별 모집인원·전형일정 · 서정빈 배치상담실</title><link rel="stylesheet" href="../report-view.css"><link rel="stylesheet" href="quota.css?v=20261217"><script type="module" src="quota.js?v=20261217"></script></head>
+<body><header><div class="bar"><strong><i aria-hidden="true"></i>에듀윌 편입</strong><span>서정빈 배치상담실</span><a href="../full-2026.html">← 배치상담</a></div></header>
+<main><div class="quota-top"><div><p class="eyebrow">2027학년도 편입</p><h1>모집인원·전형일정</h1></div>
+<form id="lookup"><div class="inputRow"><input id="query" aria-label="학교 이름" type="search" list="availableSchools" placeholder="대학 이름 검색" required maxlength="80"><datalist id="availableSchools"></datalist><button class="primary">조회</button></div></form></div>
+<details id="school-list" open><summary>대학 전체 보기</summary><div id="school-options"></div></details>
+<p id="feedback" role="status"></p>
+<div id="comparison">
 <section id="schedule" aria-labelledby="scheduleTitle" hidden>
 <h2 id="scheduleTitle"></h2>
 <div class="links"><a id="scheduleSource" target="_blank" rel="noopener noreferrer">입학처 모집요강 ↗</a></div>
 <table><thead><tr><th scope="col">구분</th><th scope="col">일정</th></tr></thead><tbody id="scheduleRows"></tbody></table>
 </section>
-<p id="feedback" role="status"></p>
 <section id="result" hidden><h2 id="schoolTitle"></h2><div class="links"><span id="pageLabel"></span><a id="official" target="_blank" rel="noopener noreferrer">입학처 원문 ↗</a><a id="excerptLink" target="_blank" rel="noopener noreferrer" hidden>모집표 크게 보기 ↗</a></div>
 <section id="trendPanel" hidden><h3>2026 → 2027 모집인원</h3>
 <table class="trendTable"><caption>전형별 모집인원 (명)</caption><thead><tr><th scope="col">전형</th><th scope="col">2026학년도</th><th scope="col">2027학년도</th><th scope="col">증감</th></tr></thead><tbody id="trackTrend"></tbody><tfoot id="trendTotal"></tfoot></table>
@@ -21,8 +23,10 @@
 <p id="kauComparison" class="trendNote" hidden>합계는 숫자로 공고한 전형만 합산했습니다. 군위탁은 모집단위별 약간명입니다. <a href="https://addon.jinhakapply.com/RatioV1/RatioH/Ratio11540881.html" target="_blank" rel="noopener noreferrer">2026학년도 전형별 최종 모집인원 ↗</a></p></section>
 <img id="original" hidden alt="">
 <iframe id="publishedPdf" hidden title="공개된 모집인원 원문 페이지"></iframe>
-<details id="textTable" hidden><summary>학과별 표로 보기</summary><div class="scroll"><table><thead id="labels"></thead><tbody id="seats"></tbody><tfoot id="totals"></tfoot></table></div>
+<details id="textTable" hidden><summary>학과별 모집인원</summary>
+<div class="unit-tools"><input id="major-query" type="search" aria-label="학과 찾기" placeholder="학과 또는 전공 찾기"><span id="major-count" role="status"></span></div><div class="scroll"><table><thead id="labels"></thead><tbody id="seats"></tbody><tfoot id="totals"></tfoot></table></div>
 <p>빈칸은 원문 미기재입니다. 우선선발은 일반 경영학과·회계세무학과와 학사 경영학과 모집인원에 포함되며, 최대 30%에서 소수점 이하는 버립니다. 간호학과는 재외국민 및 외국인을 제외하고 전적대학 간호학과 전공자만 지원할 수 있습니다.</p></details></section>
+</div>
 <details id="management"><summary>관리자 PDF 등록</summary>
 <button type="button" class="quiet" id="adminLogin">관리자 계정 연결</button><p id="adminState" role="status"></p>
 <form id="editor" hidden><label>대학 공식 명칭<input id="college" maxlength="80" placeholder="가천대학교" required></label>

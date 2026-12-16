@@ -1,4 +1,4 @@
-main{max-width:1000px;padding-bottom:3rem}nav{margin:22px 0 30px}a{color:var(--green);text-underline-offset:3px}#lookup{max-width:440px;margin:18px 0}#feedback,#adminState{margin:12px 0;color:var(--sub)}#result,#management{border-top:1px solid var(--line);padding-top:18px;margin-top:20px}.links{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:8px 0 16px;font-size:.88rem}#original{display:block;width:100%;height:auto;background:white}iframe{display:block;width:100%;height:78vh;border:1px solid var(--line);background:#fff}#management{margin-top:34px}summary{font-weight:600}#adminLogin,#editor,#review,#textTable{margin-top:16px}#editor label{display:flex;flex-direction:column;gap:4px;max-width:620px;margin:12px 0}#editor input{max-width:100%}#reviewPdf{margin:12px 0}.check{display:block;margin:12px 0}th,td{text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}thead,tfoot{background:#e9ece4}#textTable p{margin-top:12px;font-size:.88rem}.scroll{margin-top:10px}
+a{color:var(--green);text-underline-offset:3px}#feedback,#adminState{margin:12px 0;color:var(--sub)}#management{border-top:1px solid var(--line);padding-top:18px;margin-top:20px}.links{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:8px 0 16px;font-size:.88rem}#original{display:block;width:100%;height:auto;background:white}iframe{display:block;width:100%;height:78vh;border:1px solid var(--line);background:#fff}#management{margin-top:34px}summary{font-weight:600}#adminLogin,#editor,#review,#textTable{margin-top:16px}#editor label{display:flex;flex-direction:column;gap:4px;max-width:620px;margin:12px 0}#editor input{max-width:100%}#reviewPdf{margin:12px 0}.check{display:block;margin:12px 0}th,td{text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}thead,tfoot{background:#e9ece4}#textTable p{margin-top:12px;font-size:.88rem}.scroll{margin-top:10px}
 #trendPanel{margin:20px 0 32px}#trendPanel h3{font-size:1.35rem;margin:0 0 12px}.trendTable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.trendTable caption{text-align:left;color:var(--sub);font-size:.87rem;margin:0 0 6px}.trendTable tr>:first-child{width:46%;white-space:normal}.trendTable tr>:not(:first-child){width:18%}.trendTable th,.trendTable td{padding:7px 10px}.trendTable tbody th{font-weight:500}.trendFilters{display:flex;flex-wrap:wrap;gap:14px;margin:22px 0 10px}.trendFilters input{width:11em}.trendScroll{max-height:21rem;overflow:auto}.trendScroll thead th{position:sticky;top:0;background:#e9ece4}.trendNote{color:var(--sub);font-size:.83rem;margin:9px 0}
 .trendTable tr>:nth-child(3),#textTable tbody td,#textTable tfoot td{font-weight:700}
 #seats th small{display:block;max-width:30em;white-space:normal;color:var(--sub);font-weight:400}
@@ -7,3 +7,69 @@ main{max-width:1000px;padding-bottom:3rem}nav{margin:22px 0 30px}a{color:var(--g
 #seats th:has(.unit-tag),#unitTrend th:has(.unit-tag){white-space:normal;word-break:keep-all;min-width:12em;max-width:24em}
 #schedule{border-top:1px solid var(--line);padding-top:18px;margin-top:20px}#schedule table{width:100%;table-layout:fixed}#schedule th,#schedule td{text-align:left;white-space:normal;word-break:keep-all;overflow-wrap:anywhere}#schedule tr>:first-child{width:36%}
 @media(max-width:540px){main>h1{font-size:1.55rem;word-break:keep-all}#schedule h2{font-size:1.3rem;word-break:keep-all}}
+:root { --green:#115949; --line:#dfe6e3; --sub:#586b6b }
+body { margin:0; font:15px/1.55 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif; color:#192e30; background:#f6f8f8; letter-spacing:-.025em }
+header { background:#fff; border-bottom:1px solid var(--line); padding:0; color:#192e30 }
+header .bar,main { width:min(93%,1360px); max-width:none; margin:auto; padding:0 }
+header .bar { display:flex; min-height:64px; align-items:center; justify-content:start; gap:12px }
+.bar strong { display:flex; align-items:center; font-size:18px; font-weight:800; letter-spacing:-.055em; gap:10px }
+.bar i { display:flex; width:25px; gap:2px }
+.bar i:before,.bar i:after { content:""; width:11px; height:19px; box-sizing:border-box; transform:skewY(18deg); background:var(--green) }
+.bar i:after { transform:skewY(-18deg); border-top:4px solid #e3a235 }
+header .bar span { border-color:#cdd6d6; color:var(--sub); font-size:14px }
+.bar a { margin-left:auto; text-decoration:none; font-size:14px }
+main { padding:24px 0 54px }
+main h1,main h2,main h3 { font-family:inherit; letter-spacing:-.045em; color:#192e30; margin:0; font-weight:700; line-height:1.4 }
+main h1 { font-size:28px }
+main h2,#trendPanel h3 { font-size:20px }
+main .eyebrow { font-size:14px; color:var(--green); margin:0 0 3px; letter-spacing:0 }
+.quota-top { display:flex; justify-content:space-between; align-items:center; gap:20px }
+#lookup { width:min(100%,460px); margin:0 }
+#lookup .inputRow { display:flex; gap:0; margin:0 }
+#lookup input,#major-query,.trendFilters :is(input,select) { font:inherit; font-size:14px; border:1px solid #b7c9c5; border-radius:5px; padding:9px 12px; min-width:0; background:white }
+#lookup input { flex:1; font-size:16px; border-radius:6px 0 0 6px; border-right:0; padding:11px 14px }
+#lookup button { border-radius:0 6px 6px 0; color:white; background:var(--green); padding:0 24px; font-size:15px }
+#school-list { border-block:1px solid var(--line); margin:20px 0 0; padding:12px 0; background:transparent }
+#school-list summary { font-size:14px; color:var(--green); cursor:pointer }
+#school-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(185px,1fr)); margin-top:14px; border:1px solid var(--line); background:#fff; border-radius:6px; overflow:hidden }
+#school-options button { background:white; font:inherit; font-size:14px; font-weight:500; color:#203d39; padding:14px 8px; border:0; border-radius:0; box-shadow:inset -1px -1px var(--line); cursor:pointer; outline-offset:-3px }
+#school-options button:hover { background:#e6f2ec }
+#comparison { display:grid; grid-template-columns:minmax(0,1fr) minmax(285px,29%); gap:24px; align-items:start }
+#comparison #schedule,#comparison #result { min-width:0; border:1px solid var(--line); padding:22px; border-radius:8px; background:white; margin:0 }
+#schedule { grid-column:2; grid-row:1 }
+#result { grid-column:1; grid-row:1 }
+#comparison:has(#schedule[hidden]) #result { grid-column:1/-1 }
+#comparison:has(#result[hidden]) #schedule { grid-column:1/-1 }
+#feedback { font-size:13px; margin:10px 0 }
+#schedule th,#schedule td { padding:10px 8px; font-size:14px }
+#schedule tr>:first-child { width:35% }
+#textTable { margin:12px 0 }
+#textTable summary { cursor:pointer; font-size:16px }
+#textTable .scroll { max-height:58vh; overflow:auto }
+#textTable table { border-collapse:separate; border-spacing:0; width:100%; font-size:14px; font-variant-numeric:tabular-nums }
+#textTable tr>:first-child { position:sticky; left:0; background:#fff; border-right:1px solid var(--line); white-space:normal; min-width:155px; max-width:245px; word-break:keep-all }
+#textTable thead th { position:sticky; top:0; z-index:2; font-size:13px }
+#textTable thead th:first-child { z-index:3; background:#eef4f1 }
+#textTable th,#textTable td { padding:9px 11px }
+#seats th { font-weight:500 }
+#comparison thead,#comparison thead th,#textTable tfoot tr>* { background:#eef4f1; color:#2e534c }
+#textTable tbody tr:hover>* { background:#f3f9f7 }
+.unit-tools { display:flex; align-items:center; flex-wrap:wrap; gap:14px; margin-top:10px }
+#major-query { width:min(280px,100%) }
+#major-count { font-size:13px; color:var(--sub) }
+@media(max-width:1050px){
+  #comparison { display:flex; flex-direction:column-reverse; gap:18px }
+  #comparison section { width:100% }
+  #schedule { order:0 }
+}
+@media(max-width:740px){
+  header .bar span { display:none }
+  .quota-top { display:block }
+  main h1 { font-size:23px }
+  #lookup { margin-top:16px; width:100% }
+  #school-options { grid-template-columns:1fr 1fr }
+  #comparison #schedule,#comparison #result { padding:14px }
+  #textTable tr>:first-child,#textTable #seats tr th { min-width:122px; max-width:145px; font-size:13px }
+  .unit-tag { margin-left:0; padding:3px 4px }
+  #textTable .scroll { max-height:50vh }
+}

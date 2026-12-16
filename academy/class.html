@@ -1,26 +1,43 @@
 <!doctype html>
-<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css"><link rel="stylesheet" href="./class.css"></head>
-<body><header><div class="brand"><i aria-hidden="true"></i> 편입 학사정보</div><a href="./">업무 홈으로</a></header>
-<main class="classpage"><h1>반 출석부</h1>
-<div class="grid"><label>분원<select id="branch"></select></label><label>수강반<select id="classroom"></select></label><label>수업일<input type="date" id="date"></label></div>
+<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261217"><link rel="stylesheet" href="./class.css?v=20261217"></head>
+<body><header><div class="brand"><i aria-hidden="true"></i>에듀윌 편입<span>학사운영실</span></div><a href="./">← 업무 홈</a></header>
+<main class="classpage"><div class="class-top"><h1>반 출석부</h1>
+<div class="grid"><label>분원<select id="branch"></select></label><label>수강반<select id="classroom"></select></label><label>수업일<input type="date" id="date"></label></div></div>
 <p role="status" id="notice"></p>
-<div id="work" hidden><section><h2>어휘 데일리</h2><p id="ranges"></p>
+<div id="work" hidden>
+<section id="roster">
+<div class="row-top"><h2>출결·응시 현황</h2><input id="filterName" type="search" placeholder="이름 또는 학생번호" aria-label="출석부에서 학생 찾기"></div>
+<div id="totals" role="group" aria-label="상태별로 학생 보기">
+  <button data-filter="수강생" aria-pressed="true">수강생</button>
+  <button data-filter="출석" aria-pressed="false">출석</button>
+  <button data-filter="미응시" aria-pressed="false">미응시</button>
+  <button data-filter="재시험" aria-pressed="false">재시험</button>
+  <button data-filter="통과" aria-pressed="false">통과</button>
+</div>
+<div class="scroll"><table><thead><tr><th>학생 · 학생번호</th><th>출결</th><th>어휘 시험</th><th>응시 점수</th><th>입실번호</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note" id="none" hidden>조건에 맞는 학생이 없습니다.</p>
+</section>
+<section id="daily-panel">
+<h2>어휘 데일리</h2><p id="ranges"></p>
+<div id="actions"><label>통과 기준 (점)<input type="number" id="cutoff" value="80" min="1" max="100"></label>
+<button id="open" class="primary">출석 열기</button><button id="publish">연결 범위로 시험 열기</button><button id="close">수업 마감</button></div>
 <div id="share-class" hidden>
-  <div><strong>학생용 고정 링크</strong><small>반에 한 번만 공유하세요. 수업을 열면 교실용 QR과 인증번호가 자동으로 뜹니다.</small></div>
+  <div><strong>학생용 링크</strong><small>첫 수업 전에 한 번만 공유하세요. 매 수업의 QR과 인증번호는 자동으로 바뀝니다.</small></div>
   <button type="button" id="copy-class">고정 링크 복사</button>
   <button type="button" id="show-class" hidden>교실 화면 보기</button>
   <input id="copy-fallback" aria-label="학생용 고정 주소" hidden readonly>
 </div>
-<p id="progress" role="status"></p>
+<h3>출제 범위</h3><p id="progress" role="status"></p>
 <a href="../daily/" target="_blank" rel="noopener" id="generator">데일리 시험지 만들기 ↗</a>
 <button type="button" id="refresh-progress">공유 진도 불러오기</button>
 <details id="importbox"><summary>생성기 출제 범위 연결</summary>
 <a href="/api/material-file?key=daily" target="_blank" rel="noopener" id="local-generator" hidden>이 PC의 기존 출제 기록 열기 ↗</a>
 <form id="plan"><label>월별 범위 파일<input type="file" accept=".json" id="file" required></label><label>생성기의 반<select id="group" aria-label="파일 안의 반" required></select></label><button>이 수강반에 연결</button></form></details>
-<div id="actions"><label>통과 기준 (점)<input type="number" id="cutoff" value="80" min="1" max="100"></label>
-<button id="open" class="primary">출석 열기</button><button id="publish">연결 범위로 시험 열기</button><button id="close">수업 마감</button></div>
+
+
 <details id="entrybox" hidden><summary>학생 입실 QR</summary><img id="qr" width="160" height="160" alt="학생 입실 QR"><p><a id="entry" target="_blank" rel="noopener">학생 입실 화면 열기</a></p></details>
-</section><section><h2>출결 · 응시 현황</h2><p id="totals"></p><div class="scroll"><table><thead><tr><th>학생 · 학생번호</th><th>출결</th><th>어휘 시험</th><th>응시 점수</th><th>입실번호</th></tr></thead><tbody id="rows"></tbody></table></div></section></div>
+
+</section></div>
 <dialog id="code"><p id="person"></p><strong id="pin"></strong><p>이 학생에게 개인적으로 전달해 주세요.</p><form method="dialog"><button>닫기</button></form></dialog>
 <dialog id="class-display" aria-labelledby="display-heading">
   <div class="display-area">
@@ -35,4 +52,4 @@
     <div class="display-bottom"><span id="display-total"></span><form method="dialog"><button>교실 화면 닫기</button></form></div>
   </div>
 </dialog>
-</main><script src="./academy.js"></script><script src="./common.js"></script><script src="./progress-store.js"></script><script src="./class.js"></script></body></html>
+</main><script src="./academy.js?v=20261217"></script><script src="./common.js?v=20261217"></script><script src="./progress-store.js?v=20261217"></script><script src="./class.js?v=20261217"></script></body></html>

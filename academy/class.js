@@ -75,10 +75,35 @@ if(window.Academy){
     catch{field.hidden=false;field.select();notice('선택한 주소를 복사하세요.');}
   };
 }
+const attended=p=>['출석','지각','보강'].includes(p.attendance);
+let roster=[];
+function filterRoster(){
+  const filter=$('totals').querySelector('[aria-pressed=true]').dataset.filter;
+  const term=$('filterName').value.trim().toLowerCase();
+  let visible=0;
+  for(const [i,p] of roster.entries()){
+    const match=filter==='수강생'||(filter==='출석'?attended(p):p.state===filter);
+    const show=match&&(p.name+' '+p.id).toLowerCase().includes(term);
+    $('rows').rows[i].hidden=!show;
+    if(show)visible++;
+  }
+  $('none').hidden=visible!==0;
+}
+function selectFilter(value){
+  for(const b of $('totals').children)b.setAttribute('aria-pressed',b.dataset.filter===value);
+  filterRoster();
+}
+$('totals').onclick=e=>{
+  const b=e.target.closest('[data-filter]');
+  if(b)selectFilter(b.getAttribute('aria-pressed')==='true'?'수강생':b.dataset.filter);
+};
+$('filterName').oninput=filterRoster;
 async function board(){
   const data=key(), scope=query(data), serial=++sequence;
   const changed=scope!==viewing;
   if(changed){
+    $('filterName').value='';
+    selectFilter('수강생');
     $('generator').href=window.Academy?Academy.generator(scope):'/api/daily-generator?'+scope;
     $('progress').textContent='';
     if(!window.Academy)refreshProgress();
@@ -114,12 +139,16 @@ async function board(){
     $('qr').src=window.Academy?Academy.qr(r.entry):'/api/class/qr?'+scope+'&v='+Date.now();
   }
   previousEntry=r.entry;
-  const count=state=>r.people.filter(p=>p.state===state).length;
-  $('totals').textContent='수강생 '+r.people.length+'명 · 출석 '+r.people.filter(p=>['출석','지각','보강'].includes(p.attendance)).length+
-    '명 · 미응시 '+count('미응시')+'명 · 재시험 '+count('재시험')+'명 · 통과 '+count('통과')+'명';
+  roster=r.people;
+  for(const b of $('totals').children){
+    const state=b.dataset.filter;
+    const count=state==='수강생'?roster.length:roster.filter(p=>state==='출석'?attended(p):p.state===state).length;
+    b.innerHTML=state+' <strong>'+count+'명</strong>';
+  }
   $('rows').innerHTML=r.people.map(p=>'<tr><td><a href="./?student='+encodeURIComponent(p.id)+'"><b>'+esc(p.name)+'</b></a><br><small>'+esc(p.id)+'</small></td><td>'+
-    esc(p.attendance||'미확인')+'</td><td>'+esc(p.state)+'</td><td>'+esc(p.scores.map((v,i)=>(i+1)+'차 '+v+'점').join(' · ')||'—')+
+    esc(p.attendance||'미확인')+'</td><td data-status="'+esc(p.state)+'">'+esc(p.state)+'</td><td>'+esc(p.scores.map((v,i)=>(i+1)+'차 '+v+'점').join(' · ')||'—')+
     '</td><td>'+(current&&p.state!=='소속 변경'?'<button data-id="'+esc(p.id)+'" data-name="'+esc(p.name)+'">확인</button>':'—')+'</td></tr>').join('');
+  filterRoster();
 }
 async function change(action,extra={}){
   if(busy)return;

@@ -213,6 +213,18 @@ function showSchedule(school,source,rows){
   $('scheduleRows').replaceChildren(...rows.map(row=>tableRow(row)));
   $('schedule').hidden=false;
 }
+function filterMajors(){
+  const matches=departmentMatcher($('major-query').value);
+  let count=0;
+  for(const row of $('seats').rows){
+    row.hidden=!matches(row.cells[0].textContent);
+    if(!row.hidden)count++;
+  }
+  $('major-count').textContent=count?'모집단위 '+count+'개':'일치하는 모집단위가 없습니다.';
+  $('totals').hidden=!!$('major-query').value.trim();
+  $('textTable').querySelector('.scroll').scrollTop=0;
+}
+$('major-query').oninput=filterMajors;
 async function showVerified(id,school,guide){
   const res=await fetch(guide.file+'.json');
   if(!res.ok)throw Error('검증한 모집표를 열 수 없습니다.');
@@ -235,6 +247,8 @@ async function showVerified(id,school,guide){
     return tr;
   }));
   $('totals').replaceChildren(tableRow(['합계',...data.totals]));
+  $('major-query').value='';
+  filterMajors();
   $('feedback').textContent='입학처 모집요강 원문 대조본';
   if(data.schedule){
     showSchedule(school,data.scheduleSource||guide.notice,data.schedule);
@@ -251,7 +265,7 @@ async function showVerified(id,school,guide){
   $('gachonComparison').hidden=school!==gachon;
   $('kauComparison').hidden=school!==kau;
   notes.textContent=school===gachon?gachonNotes:'단과대학 인원은 해당 세부전공 전체의 공동 모집인원입니다. 빈칸은 원문 미기재입니다. 전공 선택 범위와 항공운항학과 등 제외 조건은 아래 원문에서 확인할 수 있습니다.';
-  $('original').before($('textTable'));$('textTable').open=true;
+  $('trendPanel').before($('textTable'));$('textTable').open=true;
   if(school===kau){
     showTotals(data.headers.slice(0,-1),data.previousTotals,data.totals.slice(0,-1));
     $('trendPanel').hidden=false;return;
@@ -308,6 +322,7 @@ async function lookup(raw){
   let school;
   try{school=schoolValue(raw);}catch(e){$('feedback').textContent=e.message;return;}
   $('query').value=school;
+  $('school-list').open=false;
   const url=new URL(location.href);url.searchParams.set('school',school);history.replaceState(null,'',url);
   if(Object.hasOwn(schedules,school)){
     const {source,rows}=schedules[school];
@@ -335,6 +350,13 @@ async function lookup(raw){
 }
 $('availableSchools').replaceChildren(...[...new Set([...Object.keys(verified),...Object.keys(schedules)])]
   .sort((a,b)=>a.localeCompare(b,'ko')).map(name=>new Option(name,name)));
+for(const option of $('availableSchools').options){
+  const button=document.createElement('button');
+  button.textContent=option.value;
+  button.onclick=()=>{lookup(option.value);$('query').focus({preventScroll:true});window.scrollTo(0,0);};
+  $('school-options').append(button);
+}
+$('query').onfocus=()=>$('query').select();
 $('lookup').onsubmit=e=>{e.preventDefault();lookup($('query').value);};
 const initial=new URLSearchParams(location.search).get('school');
 if(initial)lookup(initial);
