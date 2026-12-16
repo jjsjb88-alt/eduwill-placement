@@ -61,6 +61,9 @@ header { gap: 36px; }
 #admissionHits details { margin: 3px 0; max-width: 410px; }
 #admissionHits table { min-width: 640px; }
 #admissionHits button { padding: 4px 8px; }
+.unit-tag { display: inline-block; margin: 2px 0 2px 6px; padding: 3px 7px; border-radius: 4px; background: #e7f1eb; color: #245340; font-size: 12px; line-height: 1.45; font-weight: 600; white-space: nowrap; }
+.unit-tag.required { background: #fff0d9; color: #814608; }
+#admissionHits td:nth-child(2), #matches td:first-child { max-width: 390px; white-space: normal; word-break: keep-all; }
 @media(max-width:900px){
   header { gap: 16px; flex-wrap: wrap; height: auto; padding-block: 12px; }
   #sections { gap: 12px; }

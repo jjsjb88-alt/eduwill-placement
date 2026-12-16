@@ -134,9 +134,21 @@ function drawLibrary(){
     (showAdmissions||tools.length?'':'<p>일치하는 자료가 없습니다. 다른 검색어나 연도를 선택해 주세요.</p>');
   $('more').hidden=list.length<=visible;
 }
+function admissionRow(row,year,track){
+  const {name,tags,detail}=admissionLabels.describe(row.school,row.major,year,track);
+  const note=admissionLabels.note(row.note);
+  return {...row,year,major:name,tags,note:note||detail};
+}
+function admissionTitle(row){
+  return esc(row.school+' '+row.major)+row.tags.map(tag=>
+    '<span class="unit-tag'+(tag.includes('필수')?' required':'')+'">'+esc(tag)+'</span>').join('');
+}
+function admissionMemo(row){
+  return [row.school+' '+row.major,...row.tags].join(' · ');
+}
 function admissionTable(){
   const body=admissions.slice(0,expanded?admissions.length:4).map((r,i)=>[
-    esc(r.year),esc(r.school+' '+r.major),showval(r.seats),showval(r.apps),showval(r.rate),
+    esc(r.year),admissionTitle(r),showval(r.seats),showval(r.apps),showval(r.rate),
     esc(r.asof)+' '+link(r.guide,'모집요강')+(r.note?'<details><summary>전형 정보</summary>'+esc(r.note)+'</details>':''),
     '<button data-consult="'+i+'">신규상담에 담기</button>']);
   return '<section><h3>'+admissionTrack+'편입 모집단위</h3><p class="note">연도별 최대 100건 표시</p>'+
@@ -156,7 +168,7 @@ async function searchLibrary(){
     if(seq!==searchSeq)return;
     for(const result of results){
       if(result.status==='rejected'){msg(result.reason.message);continue;}
-      admissions.push(...result.value.rows.map(row=>({...row,year:result.value.year})));
+      admissions.push(...result.value.rows.map(row=>admissionRow(row,result.value.year,track)));
     }
     admissionTrack=track;
     drawLibrary();
@@ -215,7 +227,7 @@ function libraryEvents(){
       fields.target.value=row.school+' '+row.major;
       $('lookup').elements.track.value=admissionTrack;
       $('lookup').elements.year.value=row.year;
-      fields.note.value=row.year+'학년도 '+admissionTrack+'편입 '+fields.target.value+
+      fields.note.value=row.year+'학년도 '+admissionTrack+'편입 '+admissionMemo(row)+
         ' · 모집 '+(row.seats??'미공개')+' · 경쟁률 '+(row.rate??'미공개')+' '+(row.guide||'');
       fields.namedItem('name').focus();
     }

@@ -1,3 +1,4 @@
+import '../academy/major-labels.js?v=20261216';
 import {departmentMatcher} from '../department-search.js';
 import {account,login,logout,quotaAdmin,quotaGuide,quotaExcerpt,publishQuota} from '../application-store.js';
 import {gachonTrend,change,seatText} from './trend.js';
@@ -197,6 +198,15 @@ function tableRow(cells,heading=false){
   });
   return tr;
 }
+function showUnit(cell,unit,suffix=''){
+  cell.textContent=unit.name+suffix;
+  for(const text of unit.tags){
+    const tag=document.createElement('span');
+    tag.className=text.includes('필수')?'unit-tag required':'unit-tag';
+    tag.textContent=text;
+    cell.append(tag);
+  }
+}
 function showSchedule(school,source,rows){
   $('scheduleTitle').textContent=school+' 2027학년도 전형일정';
   $('scheduleSource').href=officialUrl(source);
@@ -213,6 +223,12 @@ async function showVerified(id,school,guide){
   $('labels').replaceChildren(tableRow(['모집단위',...data.headers],true));
   $('seats').replaceChildren(...data.rows.map(row=>{
     const tr=tableRow(row), majors=data.majors?.[row[0]];
+    showUnit(tr.firstChild,admissionLabels.describe(school.replace(/대학교$/,'대'),row[0],2027));
+    data.headers.forEach((header,i)=>{
+      if(row[i+1]!=='○')return;
+      if(school===konkuk&&header.endsWith('우선선발'))tr.cells[i+1].textContent='우선선발 실시';
+      if(school===kookmin&&header.endsWith('위탁'))tr.cells[i+1].textContent='선발 가능';
+    });
     if(majors){
       const small=document.createElement('small');small.textContent=majors.join(' · ');tr.firstChild.append(small);
     }
@@ -223,7 +239,7 @@ async function showVerified(id,school,guide){
   if(data.schedule){
     showSchedule(school,data.scheduleSource||guide.notice,data.schedule);
     $('scheduleSource').textContent=data.scheduleSource?'입학처 필답시험 일정 공지 ↗':'입학처 모집요강 ↗';
-    notes.textContent=data.notes;
+    notes.textContent=admissionLabels.note(data.notes);
     $('publishedPdf').after($('textTable'));
     $('textTable').hidden=false;
     $('textTable').open=true;
@@ -235,12 +251,11 @@ async function showVerified(id,school,guide){
   $('gachonComparison').hidden=school!==gachon;
   $('kauComparison').hidden=school!==kau;
   notes.textContent=school===gachon?gachonNotes:'단과대학 인원은 해당 세부전공 전체의 공동 모집인원입니다. 빈칸은 원문 미기재입니다. 전공 선택 범위와 항공운항학과 등 제외 조건은 아래 원문에서 확인할 수 있습니다.';
+  $('original').before($('textTable'));$('textTable').open=true;
   if(school===kau){
-    $('original').before($('textTable'));$('textTable').open=true;
     showTotals(data.headers.slice(0,-1),data.previousTotals,data.totals.slice(0,-1));
     $('trendPanel').hidden=false;return;
   }
-  $('publishedPdf').after($('textTable'));
   gachonTrend().then(data=>{
     if(id===lookupId&&!$('original').hidden)showTrend(data);
   }).catch(()=>{
@@ -262,9 +277,12 @@ function showTrend({before,after,names}){
     const rows=[];
     for(const [name,pair] of names){
       const a=pair.before?.[col],b=pair.after?.[col];
-      const label=name+(pair.oldName?' (2026 '+pair.oldName+')':'');
-      if(!matchesName(label)||(a==null&&b==null))continue;
-      rows.push(tableRow([label,seatText(pair,'before',col),seatText(pair,'after',col),pair.reorganized?'조직 개편':change(a,b)]));
+      const unit=admissionLabels.describe('가천대',name,pair.after?2027:2026,headers[col-1]);
+      const suffix=pair.oldName?' (2026 '+pair.oldName+')':'';
+      if(!matchesName([unit.name+suffix,...unit.tags].join(' '))||(a==null&&b==null))continue;
+      const tr=tableRow([name,seatText(pair,'before',col),seatText(pair,'after',col),pair.reorganized?'조직 개편':change(a,b)]);
+      showUnit(tr.firstChild,unit,suffix);
+      rows.push(tr);
     }
     if(!rows.length){
       const empty=tableRow(['해당하는 모집단위가 없습니다.']);

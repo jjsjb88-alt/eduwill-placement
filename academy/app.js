@@ -88,7 +88,7 @@ function render(){
  if(tab===4&&s.reports.length){$('reportchoice').onchange=()=>readReport(+$('reportchoice').value).catch(e=>msg(e.message));readReport(+$('reportchoice').value).catch(e=>msg(e.message));}
 }
 function previewAdmissions(r){
- found=r.rows;$('matches').innerHTML='<p class="note">'+r.year+'학년도 · '+r.track+' · '+r.total+'개 모집단위 (최대 100개 표시)</p>'+table(['대학·학과','모집','지원','경쟁률','자료 기준·출처',''],r.rows.map((a,i)=>[esc(a.school+' '+a.major),showval(a.seats),showval(a.apps),showval(a.rate),esc(a.asof||'')+' '+link(a.guide,'요강')+(a.note?'<details><summary>전형 정보</summary>'+esc(a.note)+'</details>':''),!s||permitted()?'<button data-admit="'+i+'">상담에 기록</button>':'']));
+ found=r.rows.map(row=>admissionRow(row,r.year,r.track));$('matches').innerHTML='<p class="note">'+r.year+'학년도 · '+r.track+' · '+r.total+'개 모집단위 (최대 100개 표시)</p>'+table(['대학·학과','모집','지원','경쟁률','자료 기준·출처',''],found.map((a,i)=>[admissionTitle(a),showval(a.seats),showval(a.apps),showval(a.rate),esc(a.asof||'')+' '+link(a.guide,'요강')+(a.note?'<details><summary>전형 정보</summary>'+esc(a.note)+'</details>':''),!s||permitted()?'<button data-admit="'+i+'">상담에 기록</button>':'']));
 }
 function openDialog(html){$('dialogbody').innerHTML=html;$('dialog').showModal();}
 function file64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});}
@@ -99,7 +99,7 @@ document.addEventListener('click',async e=>{
  try{
  if(b.dataset.person){tab=studentStage;await openStudent(b.dataset.person);return;}
  if(b.dataset.tab!==undefined){tab=studentStage=+b.dataset.tab;render();showStudents();return;}
- if(b.dataset.admit!==undefined){const a=found[+b.dataset.admit], form=$('lookup');const text=form.year.value+' '+form.track.value+' '+a.school+' '+a.major+' · 모집 '+(a.seats??'미공개')+' · 경쟁률 '+(a.rate??'미공개')+' '+(a.asof||'')+' '+(a.guide||'');
+ if(b.dataset.admit!==undefined){const a=found[+b.dataset.admit], form=$('lookup');const text=form.year.value+' '+form.track.value+' '+admissionMemo(a)+' · 모집 '+(a.seats??'미공개')+' · 경쟁률 '+(a.rate??'미공개')+' '+(a.asof||'')+' '+(a.guide||'');
  if(s){await api('student',{student:s.id,action:'note',note:text});await openStudent(s.id);}else{const fields=$('intake').elements;fields.namedItem('target').value=a.school+' '+a.major;fields.namedItem('note').value+=(fields.namedItem('note').value?'\n':'')+text;}msg('상담 내용에 반영했습니다.');return;}
  if(b.dataset.unit!==undefined){editApplication(units[+b.dataset.unit], reportId);return;}
  if(b.dataset.filing!==undefined){editApplication(s.applications[+b.dataset.filing]);return;}
