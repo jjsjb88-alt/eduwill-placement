@@ -1,5 +1,5 @@
 'use strict';
-const DiaryExams=(()=>{
+globalThis.DiaryExams=(()=>{
   const schoolKey=s=>s.replace(/\s/g,'').replace(/\(예정\)$/,'').replace('대학교','대')
     .replace('여자대','여대').replace('한국외국어대','한국외대').replace('서울과학기술대','서울과기대')
     .replace(/한양대(?:\(?에리카\)?|\(?ERICA\)?)/i,'한양대(ERICA)');

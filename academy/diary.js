@@ -46,70 +46,102 @@
   const panel=$('diary');
   let snapshot,events=[],dates=[],chosen=day(),source,active=new Set(),favorites=new Set(),view='month',myOnly=false;
   const storage=()=>'diary-2027:'+session.staff.branch+':'+session.staff.login;
-  let peer=null,current=null,schedule=null,watch=null,connectionNote='';
-  const placementPath=new URL('../full-2026.html',location.href).pathname;
-  const paired=()=>{
-    try{return peer&&!peer.closed&&peer.location.origin===location.origin&&peer.location.pathname===placementPath;}
-    catch{return false;}
-  };
-  function sendReady(){
-    if(paired()&&session?.staff)peer.postMessage({type:'diary-ready'},location.origin);
+  let current=null,schedule=null,connectionNote='',unsubscribe=null,request=0,basis='';
+  const labelStudent=p=>[p.branch,p.tail?'끝 '+p.tail:''].filter(Boolean).join(' · ');
+  const cleanName=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'');
+  function stopStudent(){
+    request++;unsubscribe?.();unsubscribe=null;current=null;connectionNote='';
+    $('shareResult')?.replaceChildren();
   }
-  function endLink(note=''){
-    if(paired())peer.postMessage({type:'diary-end'},location.origin);
-    clearInterval(watch);peer=null;current=null;schedule=null;connectionNote=note;
-    if(location.hash==='#placement')history.replaceState(null,'',location.pathname);
-    if($('studentAgenda'))draw();
+  function openRecord(person){
+    if(!person)return;
+    if(panel.hidden)showDiary();
+    stopStudent();
+    const id=request;
+    $('scheduleName').value=person.name;$('scheduleMatches').replaceChildren();
+    $('findSchool').value='';myOnly=false;active.clear();view='month';chosen=day();
+    connectionNote='지원 확정 기록을 확인하고 있습니다.';draw();
+    unsubscribe=Academy.diary.watch(person.id,choices=>{
+      if(id!==request)return;
+      const first=!current;
+      current={...person,choices};
+      connectionNote='';draw(true,first);
+    },()=>{
+      if(id!==request)return;
+      stopStudent();connectionNote='지원 기록 조회 실패 · 분원 권한과 네트워크를 확인하세요.';draw();
+    });
   }
-  function connect(win){
-    peer=win;
-    if(!peer){msg('팝업을 허용한 뒤 배치상담을 열어 주세요.');return;}
-    connectionNote='배치상담에서 학생을 조회하고 지원 기록을 연결하세요.';
-    clearInterval(watch);
-    let sourcePage=paired()&&peer.applicationRecords?peer.document:null;
-    watch=setInterval(()=>{
-      if(peer.closed||(!paired()&&sourcePage)){endLink('배치상담 연결이 종료되었습니다.');return;}
-      if(!paired()||sourcePage===peer.document)return;
-      if(sourcePage){
-        current=null;connectionNote='배치상담에서 학생을 다시 선택하세요.';draw();
+  async function findStudents(input,box,home=false){
+    if(!window.Academy?.diary)return;
+    const term=cleanName(input.value);
+    if(!home)box.replaceChildren();
+    if(!term)return;
+    const marker=String((+box.dataset.lookup||0)+1);box.dataset.lookup=marker;
+    try{
+      const directory=await Academy.diary.roster();
+      if(cleanName(input.value)!==term||box.dataset.lookup!==marker)return;
+      const found=directory.filter(p=>cleanName(p.name).includes(term));
+      const exact=found.filter(p=>cleanName(p.name)===term);
+      if(!home&&exact.length===1){
+        openRecord(exact[0]);return;
       }
-      if(peer.applicationRecords){sourcePage=peer.document;sendReady();}
-    },700);
-    sendReady();draw();
+      if(home&&found.length)box.querySelector('.note')?.remove();
+      for(const p of found.slice(0,12)){
+        const button=document.createElement('button');button.type='button';
+        button.innerHTML='<b>'+esc(p.name)+'</b><span>'+esc(labelStudent(p))+' · 지원 일정</span>';
+        button.onclick=()=>openRecord(p);box.append(button);
+      }
+      if(!home&&!found.length)box.textContent='일치하는 학생이 없습니다.';
+    }catch{box.append('지원 명단에 연결하지 못했습니다. 다시 검색해 주세요.');}
   }
-  window.addEventListener('message',e=>{
-    if(e.origin!==location.origin||e.source!==peer||!paired()||!session?.staff)return;
-    if(e.data?.type==='placement-ready'){sendReady();return;}
-    if(e.data?.type==='placement-show'){$('goDiary').click();return;}
-    if(e.data?.type!=='placement-choices')return;
-    const data=e.data.data;
-    const allowed=data&&(session.staff.branch==='본부'||data.branch===session.staff.branch||
-      (data.branch==='상담 시연'&&data.name==='가상서하'));
-    const reset=!current||current.epoch!==data?.epoch;
-    current=allowed?data:null;
-    connectionNote=!data?'배치상담에서 학생 조회와 지원 기록 연결을 확인하세요.':
-      !allowed?'담당 분원 학생만 볼 수 있습니다. 배치상담에서 학생을 다시 선택하세요.':'';
-    if(reset){
-      $('findSchool').value='';myOnly=false;active.clear();view='month';chosen=day();
-    }
-    draw(true,reset);
-  });
-  window.addEventListener('pagehide',()=>{if(peer)endLink();});
+  window.findDiaryStudents=()=>findStudents($('quickStudent'),$('quickMatches'),true);
+  function setupSearch(){
+    const input=$('scheduleName'),box=$('scheduleMatches');
+    const search=()=>{
+      if(current||unsubscribe){stopStudent();draw();}
+      findStudents(input,box);
+    };
+    input.oninput=e=>{if(!e.isComposing)search();};
+    input.oncompositionend=search;
+    input.onkeydown=e=>{
+      if(e.isComposing)return;
+      if(e.key==='Enter'&&box.childElementCount===1)box.firstElementChild.click();
+      if(e.key==='Escape'){input.value='';search();}
+    };
+  }
+  async function sendSchedule(action){
+    if(!current||!events.length)return;
+    if(action==='revoke'&&!confirm('기존 링크로는 더 이상 일정을 볼 수 없습니다. 링크를 해제할까요?'))return;
+    const id=request,output=$('shareResult');
+    output.textContent='처리 중…';
+    try{
+      const url=await Academy.diary.share(current.id,action,{basis,events:events.map(({date,tags,name,detail})=>({date,tags,name,detail}))});
+      if(id!==request)return;
+      if(!url){output.textContent='기존 학생용 링크를 해제했습니다.';return;}
+      let copied=false;
+      try{await navigator.clipboard.writeText(url);copied=true;}catch{}
+      if(id!==request)return;
+      output.innerHTML='<span>'+(copied?'링크를 복사했습니다.':'링크를 선택해 복사하세요.')+
+        ' 링크를 받은 사람은 일정을 볼 수 있으니 학생 본인에게만 보내 주세요.</span><input readonly aria-label="학생용 일정 링크"><a target="_blank" rel="noopener noreferrer">학생 화면 ↗</a>';
+      const field=output.querySelector('input');
+      field.value=url;field.onclick=()=>field.select();output.querySelector('a').href=url;
+      if(!copied)field.select();
+    }catch{if(id===request)output.textContent='처리하지 못했습니다. 지원 기록과 연결 상태를 확인한 뒤 다시 시도하세요.';}
+  }
   const levelName=['','이동 시간 확인','시간·대상 확인','시험 시간 겹침'];
   function summary(){
     const area=$('studentAgenda');
     if(!window.Academy){area.hidden=true;return;}
     if(!current){
-      area.innerHTML='<button id="pickStudent">'+(peer?'배치상담으로 이동':'학생별 지원 일정')+' ↗</button><span>'+
-        esc(connectionNote||'배치상담의 지원 확정 대학을 연결합니다.')+'</span>'+(peer?'<button id="unlinkStudent">연결 해제</button>':'');
+      area.textContent=connectionNote||'배치상담에 등록된 이름을 검색하세요. 동명이인은 분원과 연락처 끝자리를 확인하세요.';
       return;
     }
     const {rows,warnings,missing}=schedule;
     const count=new Set(rows.map(r=>r.school)).size;
     const label=r=>[r.school,r.campus,r.department,r.track].filter(Boolean).join(' · ');
     const alerts=[...warnings].sort((a,b)=>b[1].level-a[1].level);
-    area.innerHTML='<div class="student-title"><strong>'+esc(current.name)+'</strong><span>'+esc(current.branch)+
-      ' · 지원 확정 '+count+'개교 '+rows.length+'건</span><button id="pickStudent">배치상담 ↗</button><button id="unlinkStudent">전체 대학으로</button></div>'+
+    area.innerHTML='<div class="student-title"><strong>'+esc(current.name)+'</strong><span>'+esc(labelStudent(current))+
+      ' · 지원 확정 '+count+'개교 '+rows.length+'건</span><button id="shareStudent" class="primary" '+(rows.length&&events.length?'':'disabled')+'>학생용 링크 복사</button><button id="revokeStudent">링크 해제</button><button id="unlinkStudent">전체 대학으로</button></div>'+
       (rows.length?'<details><summary>지원 학과 보기</summary>'+rows.map(r=>'<div>'+esc(label(r))+'</div>').join('')+'</details>':'')+
       (missing.length&&events.length?'<p>일정 미연결 · '+esc(missing.map(label).join(', '))+'</p>':'')+
       (alerts.length?'<div class="exam-alerts">'+alerts.map(([date,w])=>
@@ -117,7 +149,8 @@
         esc(w.overlaps.length?w.overlaps.join(' / '):w.names.join(' · '))+'</span></button>').join('')+'</div>':'');
   }
   const shell=()=>`<div class="page-head"><h1>스마트 다이어리</h1><a id="sheetLink" target="_blank" rel="noopener noreferrer">원본 시트 ↗</a><button id="reloadDiary">새로고침</button></div>
-    <div id="studentAgenda" aria-live="polite"></div>
+    <div id="studentSearch" ${window.Academy?'':'hidden'}><label>지원 일정<input type="search" id="scheduleName" autocomplete="off" placeholder="학생 이름 검색"></label><div id="scheduleMatches"></div></div>
+    <div id="studentAgenda" aria-live="polite"></div><div id="shareResult" role="status"></div>
     <div class="agenda-bar"><div class="views"><button data-view="month">월별</button><button data-view="list">전체 일정</button></div>
       <div id="monthBar"><button data-step="-1" aria-label="이전 달">‹</button><strong id="whichMonth"></strong><button data-step="1" aria-label="다음 달">›</button><button id="toToday">오늘</button></div>
       <input type="search" id="findSchool" placeholder="대학·캠퍼스 검색" aria-label="대학·캠퍼스 검색">
@@ -209,7 +242,7 @@
       }
       if(result.basis)$('sourceState').textContent='원본 표기 '+result.basis+' · '+$('sourceState').textContent;
       const hadEvents=events.length>0;
-      events=result.entries;dates=result.dates;
+      basis=result.basis;events=result.entries;dates=result.dates;
       if(!dates.includes(chosen))chosen=events[0].date;
       draw(!!current,!!current&&!hadEvents);
     }catch{$('sourceState').textContent='일정을 불러오지 못했습니다. 다시 시도해 주세요.';}
@@ -221,7 +254,7 @@
     panel.hidden=false;
     for(const el of $('sections').children)el.classList.toggle('active',el.id==='goDiary');
     if(!panel.children.length){
-      panel.innerHTML=shell();
+      panel.innerHTML=shell();setupSearch();
       summary();
       try{favorites=new Set(JSON.parse(localStorage.getItem(storage())||'[]'));}catch{}
       $('findSchool').oninput=()=>draw(true);
@@ -232,16 +265,30 @@
   $('goDiary').onclick=()=>{if(!pending)showDiary();};
   window.openLinkedDiary=()=>{
     showDiary();
-    if(window.opener)connect(window.opener);
+    const parent=window.opener;
+    history.replaceState(null,'',location.pathname);
+    if(!parent)return;
+    const receive=async e=>{
+      if(e.origin!==location.origin||e.source!==parent||e.data?.type!=='placement-student')return;
+      window.removeEventListener('message',receive);
+      const id=request;
+      try{
+        const person=(await Academy.diary.roster()).find(p=>p.id===e.data.id);
+        if(id!==request)return;
+        if(person)openRecord(person);else msg('담당 분원 학생만 볼 수 있습니다.');
+      }catch{msg('학생 이름을 다시 검색하세요.');}
+    };
+    window.addEventListener('message',receive);
+    parent.postMessage({type:'diary-ready'},location.origin);
   };
   panel.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.id==='pickStudent'){
-      if(paired()){peer.focus();sendReady();}
-      else connect(window.open('../full-2026.html#diary','_blank'));
-      return;
+    if(b.id==='shareStudent'){sendSchedule('share');return;}
+    if(b.id==='revokeStudent'){sendSchedule('revoke');return;}
+    if(b.id==='unlinkStudent'){
+      stopStudent();$('scheduleName').value='';$('scheduleMatches').replaceChildren();
+      $('findSchool').value='';active.clear();myOnly=false;draw();return;
     }
-    if(b.id==='unlinkStudent'){endLink();return;}
     if(b.dataset.warning){
       view='month';chosen=b.dataset.warning;active.clear();myOnly=false;$('findSchool').value='';
       draw();$('agenda').scrollTop=0;

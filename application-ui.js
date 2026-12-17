@@ -8,59 +8,27 @@ import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} 
   const confirmed=row=>confirmedKeys(row,records,policy).length>0;
   const blocked=row=>!canConfirm(row,policy);
   let panelRow, panelLine, panelMessage='';
-  // Only the explicitly paired, same-site staff diary receives confirmed choices.
-  // No report key, student ID, scores or credentials leave this page.
   const diaryButton=$('openDiary');
-  let diary=null,connected=false,last='';
-  function sendDiary(clear=false){
-    if(!connected||!diary||diary.closed)return;
-    try{
-      if(diary.location.href.split('#')[0]!==new URL('academy/',location.href).href)return;
-    }catch{return;}
-    let data=null;
-    if(!clear&&ready&&student){
-      const current=new Map();
-      for(const entry of policy.values())for(const alias of entry.aliases){
-        if(records.has(alias))current.set(alias,key(entry.record));
-      }
-      const choices=[...new Set([...records].map(k=>current.get(k)||k))];
-      data={name:$('student').textContent,branch:$('branch').textContent.split(' · ')[0],choices,epoch};
-    }
-    const payload=JSON.stringify(data);
-    if(last!==payload)diary.postMessage({type:'placement-choices',data},location.origin);
-    last=payload;
-  }
-  function openDiary(){
-    if(!ready){showAccount(null);return;}
-    if(diary&&!diary.closed&&connected){
-      diary.focus();diary.postMessage({type:'placement-show'},location.origin);return;
-    }
-    connected=false;
-    diary=window.open('./academy/#placement','_blank');
-    if(!diary)$('recordStatus').textContent='팝업을 허용한 뒤 스마트 다이어리를 다시 열어 주세요.';
-  }
   if(diaryButton&&window.addEventListener){
-    diaryButton.onclick=openDiary;
+    let diary,selected;
+    diaryButton.onclick=()=>{
+      selected=student;
+      diary=window.open('./academy/#placement','_blank');
+      if(!diary)$('recordStatus').textContent='팝업을 허용한 뒤 스마트 다이어리를 다시 열어 주세요.';
+    };
     window.addEventListener('message',e=>{
-      if(e.origin!==location.origin||!e.source)return;
-      // The placement tab may have been locked and reloaded with its diary still open.
-      if(!diary&&e.data?.type==='diary-ready'&&e.source.opener===window)diary=e.source;
-      if(e.source!==diary)return;
-      if(e.data?.type==='diary-ready'){connected=true;last='';sendDiary();}
-      if(e.data?.type==='diary-end')connected=false;
+      if(!diary||e.source!==diary||e.origin!==location.origin||e.data?.type!=='diary-ready')return;
+      try{
+        if(diary.location.pathname===new URL('academy/',location.href).pathname)
+          diary.postMessage({type:'placement-student',id:selected},location.origin);
+      }catch{return;}
+      diary=null;selected=null;
     });
-    $('lock').addEventListener('click',()=>sendDiary(true),true);
-    window.addEventListener('pagehide',()=>sendDiary(true));
-    if(location.hash==='#diary'&&window.opener){
-      diary=window.opener;
-      diary.postMessage({type:'placement-ready'},location.origin);
-    }
   }
   function refresh(){
     if(diaryButton){
       diaryButton.textContent='스마트 다이어리'+(ready?' · '+records.size+'건':'')+' ↗';
-      diaryButton.title=ready?'이 학생의 지원 확정 대학과 시험 일정 보기':'지원 기록을 먼저 연결하세요.';
-      sendDiary();
+      diaryButton.title='학사운영실에서 이 학생의 지원 일정 보기';
     }
     for(const line of $('rows').querySelectorAll('.dept')){
       const mark=line.querySelector('.confirmed');
@@ -104,7 +72,6 @@ import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} 
   function detached(){
     ++epoch;
     if(stop)stop();
-    sendDiary(true);
     stop=null;ready=false;busy=false;waitingRegistration=false;records=new Set();notice='';
   }
   function message(err){
@@ -122,7 +89,7 @@ import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} 
     const token=epoch;busy=true;notice='지원 기록을 확인하고 있습니다.';refresh();
     try{
       // Call login in the original button gesture once the SDK is available.
-      if(!store)store=await import('./application-store.js');
+      if(!store)store=await import('./application-store.js?v=20261217e');
       const account=login?await store.login():await store.account();
       if(token!==epoch)return;
       user=account;

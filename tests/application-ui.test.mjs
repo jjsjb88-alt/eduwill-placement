@@ -33,7 +33,7 @@ function harness({allowed=true,delay=false}={}){
   const record={school:'합성대학교',department:'합성학과',campus:'서울',field:'인문',track:'일반',verdict:allowed?'안정':'미선발'};
   const window={matchMedia:()=>({matches:false})};
   let script=readFileSync(new URL('../application-ui.js',import.meta.url),'utf8').replace(/^import[^\n]+\n/u,'');
-  script=script.replace("await import('./application-store.js')",'fakeStore');
+  script=script.replace("await import('./application-store.js?v=20261217e')",'fakeStore');
   runInNewContext(script,{window,document:{getElementById:get,createElement:()=>new Element()},sessionStorage:{setItem:(k,v)=>sessions.set(k,v),getItem:k=>sessions.get(k),removeItem:k=>sessions.delete(k)},fakeStore,createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange});
   const ui=window.applicationRecords;
   function select(id='student-a'){

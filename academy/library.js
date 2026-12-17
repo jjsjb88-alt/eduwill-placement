@@ -110,6 +110,7 @@ function quickMatches(){
   const matches=people.filter(p=>(p.name+' '+p.id).toLowerCase().includes(q));
   $('quickMatches').innerHTML=matches.map(p=>'<button data-person="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><span>'+
     esc([p.branch,p.classroom,p.id].filter(Boolean).join(' · '))+'</span></button>').join('')||'<p class="note">일치하는 학생이 없습니다.</p>';
+  window.findDiaryStudents?.();
 }
 function showDirectory(schools,totals,track){
   const seats=n=>typeof n==='number'?n+'명':esc(n||'—');

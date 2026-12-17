@@ -58,6 +58,14 @@
   #types{flex-wrap:nowrap;overflow:auto}
   #types button{flex:none}
 }
+#studentSearch,#studentSearch label,#scheduleMatches,#shareResult:not(:empty){display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#studentSearch{margin-top:18px}
+#studentSearch label{font-weight:700;flex-direction:row}
+#studentSearch input{font-size:15px;width:200px;font-weight:450}
+#scheduleMatches button span{font-size:13px;margin-left:8px;color:var(--muted)}
+#shareResult:not(:empty){background:#fff8de;padding:12px;font-size:14px}
+#shareResult input{min-width:140px;flex:1}
+#revokeStudent{color:#ac2c31}
 #studentAgenda{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px}
 #studentAgenda>span{color:var(--muted)}
 .student-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}

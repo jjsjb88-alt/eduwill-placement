@@ -1,0 +1,25 @@
+@font-face{font-family:Pretendard;src:url(./PretendardVariable.woff2) format("woff2");font-display:swap;font-weight:100 900}
+*{box-sizing:border-box}body{margin:0;color:#171e29;font:16px/1.5 Pretendard,sans-serif;word-break:keep-all;letter-spacing:-.025em}
+header{background:#ffca26;padding:22px max(5vw,calc(50vw - 395px)) 24px}
+header div{display:flex;justify-content:space-between;font-weight:750}
+header span,#status,footer{font-size:14px;font-weight:500}
+h1{margin:18px 0 0;font-size:clamp(31px,6vw,46px);line-height:1.15;letter-spacing:-.065em}
+main{width:min(90%,790px);margin:18px auto 70px}
+#status,p,footer{color:#515c69}footer{padding:22px 0}
+.bar,nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.bar{justify-content:space-between;position:sticky;top:0;background:#fff;padding:14px 0;z-index:1}
+button{font:inherit;color:inherit;font-weight:600;letter-spacing:inherit;border:1px solid #d8dee6;padding:7px 10px;background:white;font-size:14px;cursor:pointer;border-radius:4px}
+button[aria-pressed=true]{color:white;background:#19212d;border-color:#19212d}
+#refresh{font-size:13px;border:0;text-decoration:underline;padding:5px 0}
+#alerts button{display:block;width:100%;text-align:left;border:none;border-radius:0;border-left:4px solid;padding:10px 12px;background:#edf4ff;color:#174d80;margin:5px 0}
+#alerts [data-level="2"]{background:#fff5dd;color:#894700}
+#alerts [data-level="3"]{background:#fff0ee;color:#ab2332}
+#alerts span{display:block;font-weight:480;color:#212a32}
+h2{margin:0;font-size:18px;letter-spacing:-.035em}h3{font-size:17px;margin:0}
+section.day{display:grid;grid-template-columns:132px 1fr;border-top:2px solid;padding:15px 0;scroll-margin-top:110px}
+article+article{margin-top:14px;border-top:1px solid #d9dfe6;padding-top:14px}
+article p{margin:5px 0;font-size:15px;white-space:pre-line}
+article small{font-size:13px;color:#305982;margin-left:8px;font-weight:600}
+article strong{display:block;font-size:19px;margin:3px 0;font-variant-numeric:tabular-nums}
+@media(max-width:550px){section.day{grid-template-columns:1fr;gap:10px}h2{font-size:15px;color:#606975}button{font-size:13px;padding:7px 8px}#refresh{margin-left:auto}article p{font-size:14px}}
+#timeline{scroll-margin-top:100px}#past{margin:12px 0;width:100%}
