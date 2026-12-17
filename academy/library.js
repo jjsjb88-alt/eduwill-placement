@@ -5,50 +5,60 @@ const counseling=pages+'eduwill-placement/';
 const omr='https://jbseo-commits.github.io/eduwill-omr/';
 const toolsByGroup={
   '입시·상담':[
-    ['＋ 신규상담 접수','intake'],
-    ['모집요강 · 전형일정',counseling+'quotas/'],
-    ['대학별 경쟁률',pages+'transfer-rates-dashboard/'],
-    ['학교·학과 자료실',counseling+'reference-2026.html'],
-    ['원서 접수·결과','filings']
+    ['＋ 신규상담 접수','intake','notebook-pen'],
+    ['모집요강 · 전형일정',counseling+'quotas/','calendar-days'],
+    ['대학별 경쟁률',pages+'transfer-rates-dashboard/','chart-no-axes-column'],
+    ['학교·학과 자료실',counseling+'reference-2026.html','library-big'],
+    ['원서 접수·결과','filings','files']
   ],
   '수업·교무':[
-    ['데일리 시험지 생성기','/api/daily-generator'],
-    ['반 출석부 · 어휘 데일리','/class'],
-    ['문제지 · 정답지','수업자료'],
-    ['강의운영현황 검증','/api/material-file?key=lectures']
+    ['데일리 시험지 생성기','/api/daily-generator','file-text'],
+    ['반 출석부 · 어휘 데일리','/class','calendar-check-2'],
+    ['문제지 · 정답지','수업자료','book-copy'],
+    ['강의운영현황 검증','/api/material-file?key=lectures','clipboard-check']
   ],
   '기출·출제':[
-    ['학교별 영어 출제분석',analysis+'english.html'],
-    ['학교별 수학 출제분석',analysis+'math/'],
-    ['기출 문제 · 해설집','문제·해설'],
-    ['학교별 연습세트','practice'],
-    ['기출 OMR 성적 반영','exams']
+    ['학교별 영어 출제분석',analysis+'english.html','book-open-text'],
+    ['학교별 수학 출제분석',analysis+'math/','file-search'],
+    ['기출 문제 · 해설집','문제·해설','folder-open'],
+    ['학교별 연습세트','practice','list-checks'],
+    ['기출 OMR 성적 반영','exams','scan-line']
   ],
   '성적·배치':[
-    ['데일리 · 주간 · 월간 성적','grades'],
-    ['OMR 진단',omr+'omr.html'],
-    ['기출 누적 분석',omr+'cumulative.html'],
-    ['기출 배치상담',counseling+'mini.html'],
-    ['전 분원 배치상담',counseling+'full-2026.html']
+    ['데일리 · 주간 · 월간 성적','grades','clipboard-list'],
+    ['OMR 진단',omr+'omr.html','file-spreadsheet'],
+    ['기출 누적 분석',omr+'cumulative.html','chart-no-axes-column'],
+    ['기출 배치상담',counseling+'mini.html','award'],
+    ['전 분원 배치상담',counseling+'full-2026.html','graduation-cap']
   ]
 };
 let library={rows:[],groups:[],tools:[]},category='전체',visible=20,studentStage=0;
-let admissions=[],admissionTrack='',expanded=false,searchSeq=0;
+let directorySchool='',admissions=[],admissionTrack='',expanded=false,searchSeq=0;
 const normalize=value=>value.toLowerCase().replaceAll('대학교','대').replaceAll('여자대','여대')
   .replaceAll('한국외국어대','한국외대').replaceAll('식영','식품영양').replace(/\s+/g,'');
+const icon=name=>'<svg class="ico" aria-hidden="true"><use href="./icons.svg#'+name+'"/></svg>';
 function signInView(){
   const fields=session.demo?select('상담자','login',['시연부평','시연신촌']):
-    input(window.Academy?'분원 아이디':'상담자 아이디','login','text','','required autocomplete="username"')+input('암호','password','password','','required autocomplete="current-password"');
-  return '<div class="entry"><div class="cover"><h1>편입 학사정보</h1><span>에듀윌 편입 교직원 전용</span></div>'+
-    '<section><h2>'+(session.demo?'가상 학생 시연':'교직원 로그인')+'</h2><form id="login">'+fields+
-    '<button class="primary">'+(window.Academy?'로그인':'상담 시작')+'</button></form></section></div>'+
-    '<section class="openTools"><h2>업무 바로가기</h2><div class="openShelf">'+
-    [toolsByGroup['입시·상담'][1],toolsByGroup['입시·상담'][2],['영어·수학 기출분석',analysis],
-     ['기출 누적 OMR',omr+'cumulative.html'],['기출 배치상담',counseling+'mini.html'],['전 분원 배치상담',counseling+'full-2026.html']]
-      .map(([title,url])=>link(url,title+' ↗')).join('')+'</div></section>';
+    input(window.Academy?'분원 아이디':'상담자 아이디','login','text','','required autocomplete="username"')+
+    '<div class="password">'+input('비밀번호','password','password','','required autocomplete="current-password"')+'</div>';
+  const reveal=session.demo?'':'<button type="button" id="reveal" aria-label="비밀번호 보기" aria-pressed="false">'+icon('eye')+'</button>';
+  const sections=[
+    ['입시정보',toolsByGroup['입시·상담'].slice(1,3)],
+    ['기출분석',[['영어·수학 출제분석',analysis],['기출 누적 OMR',omr+'cumulative.html']]],
+    ['배치상담',toolsByGroup['성적·배치'].slice(3)]
+  ];
+  return '<div class="entry"><div class="entry-main"><div class="brand"><strong>에듀윌</strong><span>편입</span></div>'+
+    '<div class="entry-form"><h1>학사운영실</h1><p>'+(session.demo?'가상 학생 시연':'교직원 계정으로 로그인해 주세요.')+'</p>'+
+    '<form id="login">'+fields+'<button type="submit" class="primary">'+(window.Academy?'로그인':'상담 시작')+'</button>'+reveal+'</form></div>'+
+    '</div></div><nav class="openTools" aria-label="업무 바로가기"><div><h2>업무 바로가기</h2>'+
+    sections.map(([title,links],i)=>'<div class="openShelf">'+
+      '<h3><small aria-hidden="true">0'+(i+1)+'</small><span>'+title+'</span></h3><div>'+
+      links.map(([label,url])=>'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+icon('arrow-up-right')+'</a>').join('')+
+      '</div></div>').join('')+'</div></nav>';
 }
 function switchPage(home){
   $('home').hidden=!home;
+  if(!home){$('quickStudent').value='';quickMatches();}
   $('workspace').hidden=home;
   $('goHome').classList.toggle('active',home);
   const isApplication=s?tab===5:studentStage===5;
@@ -71,12 +81,45 @@ function chooseStudent(stage){
 function available(title,url){
   return !url.startsWith('/api/material-file')||library.tools.includes(url.split('=')[1]);
 }
-function shortcut([title,url]){
+function shortcut([title,url,glyph]){
+  const label=(glyph?icon(glyph):'')+esc(title);
   if(window.Academy&&url==='/api/daily-generator')url=Academy.generator();
   if(url.startsWith('https://')||url.startsWith('/api/'))
-    return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+esc(title)+' <span>↗</span></a>';
-  if(url==='/class')return '<a href="./class.html">'+esc(title)+'</a>';
-  return '<button data-shortcut="'+esc(url)+'">'+esc(title)+'</button>';
+    return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+label+icon('arrow-up-right')+'</a>';
+  if(url==='/class')return '<a href="./class.html">'+label+'</a>';
+  return '<button data-shortcut="'+esc(url)+'">'+label+'</button>';
+}
+function showRosterLinks(){
+  const branch=session.staff.branch;
+  const classes=new Map();
+  for(const p of people){
+    if(!p.classroom||p.status!=='등록'||(branch!=='본부'&&p.branch!==branch))continue;
+    const query=new URLSearchParams({branch:p.branch,classroom:p.classroom}).toString();
+    if(!classes.has(query))classes.set(query,{name:(branch==='본부'?p.branch+' ':'')+p.classroom,count:0});
+    classes.get(query).count++;
+  }
+  $('classLinks').innerHTML=[...classes].sort((a,b)=>a[1].name.localeCompare(b[1].name,'ko')).map(([q,r])=>
+    '<a href="./class.html?'+esc(q)+'">'+icon('clipboard-check')+'<b>'+esc(r.name)+'</b><span>'+r.count+'명</span>'+icon('chevron-right')+'</a>').join('')||
+    '<p class="note">학생관리에서 수강반을 지정하면 여기에 출석부가 표시됩니다.</p>';
+}
+function quickMatches(){
+  const q=$('quickStudent').value.trim().toLowerCase();
+  if(!q){$('quickMatches').replaceChildren();return;}
+  const matches=people.filter(p=>(p.name+' '+p.id).toLowerCase().includes(q));
+  $('quickMatches').innerHTML=matches.map(p=>'<button data-person="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><span>'+
+    esc([p.branch,p.classroom,p.id].filter(Boolean).join(' · '))+'</span></button>').join('')||'<p class="note">일치하는 학생이 없습니다.</p>';
+}
+function showDirectory(schools,totals,track){
+  const seats=n=>typeof n==='number'?n+'명':esc(n||'—');
+  $('universities').innerHTML=schools.sort((a,b)=>a.localeCompare(b,'ko')).map(name=>{
+    const row=totals?.[name]||{};
+    const column=(track,count)=>'<td><button data-school="'+esc(name)+'" data-track="'+track+'" aria-label="'+
+      esc(name)+' '+track+'편입 '+seats(count)+'">'+seats(count)+'</button></td>';
+    return '<tr><th scope="row"><button data-school="'+esc(name)+'">'+esc(name)+'</button></th>'+
+      column('일반',row.general)+column('학사',row.bachelor)+'<td>'+icon('chevron-right')+'</td></tr>';
+  }).join('');
+  $('schoolCount').textContent=track+'편입 · '+schools.length+'개 대학·캠퍼스';
+  $('examples').hidden=!schools.length;
 }
 function populateShelf(){
   $('shortcuts').innerHTML=Object.entries(toolsByGroup).map(([name,tools])=>
@@ -88,6 +131,9 @@ function populateShelf(){
 async function showHome(){
   selection++;
   switchPage(true);
+  $('branchTitle').textContent=session.staff.branch+' 학사운영실';
+  $('today').textContent=new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'}).format(new Date());
+  showRosterLinks();
   $('results').textContent='자료를 불러오고 있습니다.';
   try{library=await api('materials');}catch(err){msg(err.message);}
   if($('home').hidden)return;
@@ -104,7 +150,8 @@ function matches(text,words){
 function drawLibrary(){
   const words=queryWords(),year=$('period').value;
   const filtering=words.length||year||category!=='전체';
-  $('examples').hidden=!!words.length||category!=='전체'||(!!year&&year!=='2027')||!$('universities').childElementCount;
+  $('overview').hidden=!!words.length||category!=='전체'||(!!year&&year!=='2027');
+  $('examples').hidden=!$('universities').childElementCount;
   $('resetSearch').hidden=!filtering;
   $('resultHeading').textContent=filtering?'검색 결과':'공통 자료실';
   const all=library.rows.filter(row=>(!year||row.year===year)&&matches([row.year,row.title,row.category,row.branch,row.filename].join(' '),words));
@@ -167,13 +214,11 @@ async function searchLibrary(){
   drawLibrary();
   const years=['2027','2026','2025'].filter(year=>!period||year===period);
   if(!q&&(!period||period==='2027')&&category==='전체'){
-    $('examples').hidden=true;
+    if(!$('universities').childElementCount)$('examples').hidden=true;
     try{
-      const {schools}=await api('admissions?'+new URLSearchParams({q,year:'2027',track,directory:1}));
+      const {schools,totals}=await api('admissions?'+new URLSearchParams({q,year:'2027',track,directory:1}));
       if(seq!==searchSeq)return;
-      $('universities').innerHTML=schools.sort((a,b)=>a.localeCompare(b,'ko')).map(n=>'<button>'+esc(n)+'</button>').join('');
-      $('schoolCount').textContent='2027학년도 '+track+'편입 · '+schools.length+'개 대학·캠퍼스';
-      $('examples').hidden=!schools.length;
+      showDirectory(schools,totals,track);
     }catch(err){if(seq===searchSeq)msg(err.message);}
     return;
   }
@@ -185,7 +230,9 @@ async function searchLibrary(){
     if(seq!==searchSeq)return;
     for(const result of results){
       if(result.status==='rejected'){msg(result.reason.message);continue;}
-      admissions.push(...result.value.rows.map(row=>admissionRow(row,result.value.year,track)));
+      const {rows,year}=result.value;
+      const units=year==='2027'&&q===directorySchool&&q?rows.filter(r=>r.school===q):rows;
+      admissions.push(...units.map(row=>admissionRow(row,year,track)));
     }
     admissionTrack=track;
     drawLibrary();
@@ -214,6 +261,20 @@ function libraryEvents(){
   const setMenu=()=>{$('tool-menu').open=!compact.matches;};
   setMenu();
   compact.addEventListener('change',setMenu);
+  $('signin').onclick=e=>{
+    const b=e.target.closest('#reveal');
+    if(!b)return;
+    const input=$('login').elements.password;
+    const showing=input.type==='password';
+    input.type=showing?'text':'password';
+    b.setAttribute('aria-pressed',showing);
+    b.innerHTML=icon(showing?'eye-off':'eye');
+  };
+  $('quickStudent').oninput=quickMatches;
+  $('quickStudent').onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing&&$('quickMatches').querySelectorAll('button').length===1)$('quickMatches').querySelector('button').click();
+    if(e.key==='Escape'){e.stopPropagation();e.currentTarget.value='';quickMatches();}
+  };
   $('goHome').onclick=()=>{if(!pending){if(!$('home').hidden)$('resetSearch').click();else showHome();}};
   $('goStudents').onclick=()=>{if(!pending)chooseStudent(1);};
   $('more').onclick=()=>{visible+=40;drawLibrary();};
@@ -224,7 +285,7 @@ function libraryEvents(){
   };
   $('period').onchange=$('route').onchange=searchLibrary;
   let timer;
-  $('term').oninput=()=>{clearTimeout(timer);searchSeq++;timer=setTimeout(searchLibrary,220);};
+  $('term').oninput=()=>{directorySchool='';clearTimeout(timer);searchSeq++;timer=setTimeout(searchLibrary,220);};
   $('discover').addEventListener('submit',()=>clearTimeout(timer));
   document.addEventListener('keydown',e=>{
     if($('home').hidden||$('dialog').open||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -232,14 +293,23 @@ function libraryEvents(){
     if(e.key==='Escape'&&!$('resetSearch').hidden){e.preventDefault();$('resetSearch').click();}
   });
   $('home').addEventListener('click',e=>{
-    const b=e.target.closest('button');
+    const b=e.target.closest('button')||e.target.closest('#universities tr')?.querySelector('button');
     if(!b||pending)return;
+    if(b.dataset.person){
+      studentStage=1;
+      $('search').value='';
+      $('scope').selectedIndex=0;
+      return;
+    }
     const {group,shortcut:action,consult}=b.dataset;
     if(action&&compact.matches)$('tool-menu').open=false;
     if(group){category=group;searchLibrary();}
-    if(b.parentElement.id==='universities'){
-      $('term').value=b.textContent;$('period').value='2027';category='전체';searchLibrary();
-      $('term').focus();$('term').setSelectionRange(b.textContent.length,b.textContent.length);
+    if(b.dataset.school){
+      clearTimeout(timer);
+      directorySchool=b.dataset.school;
+      if(b.dataset.track)$('route').value=b.dataset.track;
+      $('term').value=directorySchool;$('period').value='2027';category='전체';searchLibrary();
+      $('term').focus();$('term').setSelectionRange(directorySchool.length,directorySchool.length);
     }
     if(b.id==='expandAdmissions'){expanded=!expanded;drawLibrary();}
     if(action==='intake')startIntake();

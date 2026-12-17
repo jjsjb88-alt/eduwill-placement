@@ -23,7 +23,7 @@ function bootForm(){
  $('workspace').hidden=true;$('account').textContent='';$('signin').innerHTML=signInView();
 }
 async function boot(){session=await api('session');if(!session.staff){bootForm();return;}
- $('signin').innerHTML='';$('account').innerHTML=esc(session.staff.login)+' · '+esc(session.staff.branch)+'　'+btn('로그아웃','logout');
+ $('signin').innerHTML='';$('account').innerHTML=icon('user-round')+'<span>'+esc(session.staff.login)+'</span><button data-act="logout" title="로그아웃" aria-label="로그아웃">'+icon('log-out')+'</button>';
  $('scope').innerHTML=options(window.Academy&&session.staff.branch!=='본부'?session.branches:['전 분원',...session.branches]);await reloadList();
  $('sections').hidden=false;
  const target=new URLSearchParams(location.search).get('student');
@@ -33,7 +33,8 @@ async function boot(){session=await api('session');if(!session.staff){bootForm()
  }
  showHome();
 }
-async function reloadList(){people=await api('students');renderList();}
+async function reloadList(){people=await api('students');renderList();
+ if(!$('home').hidden){showRosterLinks();quickMatches();}}
 function renderList(){
  const term=$('search').value.toLowerCase(),branch=$('scope').value;
  const list=people.filter(r=>(branch==='전 분원'||r.branch===branch)&&(r.name+' '+r.id).toLowerCase().includes(term));

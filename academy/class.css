@@ -5,7 +5,12 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
 .class-top .grid { flex:1; max-width:635px; min-width:0 }
 .class-top label,.classpage h1,.classpage h2 { margin:0 }
 #work { display:grid; grid-template-columns:minmax(0,1fr) 326px; gap:24px; align-items:start }
-#work section { margin:0; padding:22px 24px }
+#work section { margin:0; min-width:0 }
+#work #roster { border:0; padding:0 }
+#work #daily-panel { border:0; background:var(--tint); padding:22px 24px }
+#daily-panel h2,#roster h2 { display:flex; align-items:center; gap:8px }
+#daily-panel h2 .ico,#roster h2 .ico { color:var(--muted); width:20px; height:20px }
+#work { border-top:1px solid var(--line); padding-top:26px }
 #totals { display:flex; align-items:stretch; gap:22px; border-bottom:1px solid var(--line); margin:14px 0 16px; overflow:auto }
 #totals button { padding:10px 1px 12px; font-size:14px; color:var(--muted); background:none; border:0; border-radius:0; white-space:nowrap; font-weight:500; outline-offset:-2px }
 #totals strong { color:var(--ink); font-size:16px; margin-left:4px; font-variant-numeric:tabular-nums }
@@ -13,7 +18,7 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
 #totals button:hover { color:var(--green) }
 #totals [data-filter="재시험"] strong,#rows [data-status="재시험"] { color:#a54121; font-weight:650 }
 #totals [data-filter="미응시"] strong,#rows [data-status="미응시"] { color:#895000; font-weight:600 }
-#rows [data-status="통과"] { color:var(--green); font-weight:650 }
+#rows [data-status="통과"] { color:#187356; font-weight:650 }
 #roster table { min-width:530px }
 #roster .scroll { max-height:calc(100vh - 345px); min-height:180px }
 #roster tr>:last-child { text-align:center }
@@ -35,19 +40,29 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
 #daily-panel details { margin:15px 0 0 }
 @media(max-width:1080px) {
   #work { grid-template-columns:1fr; gap:16px }
-  #work section { min-width:0; padding:16px }
+  #work #daily-panel { padding:16px }
   #roster .scroll { max-height:48vh }
 }
 @media(max-width:760px) {
   header { gap:12px; flex-wrap:wrap; padding:12px 14px }
-  .brand span { display:none }
+  header .brand span { display:none }
   .class-top { display:block }
   .class-top .grid { grid-template-columns:1fr 1fr; gap:6px 12px; margin-top:16px }
   .class-top label:last-child { grid-column:1/-1 }
-  #totals { gap:18px }
+  #totals { justify-content:space-between; gap:8px }
   #totals strong { display:block; margin-left:0 }
   .row-top { gap:8px }
   #filterName { width:100% }
+}
+@media(max-width:596px) {
+  #work { padding-top:16px }
+  #totals button { font-size:13px }
+  #roster table { min-width:0; table-layout:fixed }
+  #roster :is(td,th) { white-space:normal; padding:10px 2px; font-size:12px; text-align:center; overflow-wrap:anywhere }
+  #roster tr>:first-child { width:31%; text-align:left }
+  #roster tr>:last-child { width:17% }
+  #rows button { font-size:13px; padding:7px 9px }
+  #rows small { font-size:10px; letter-spacing:-.02em }
 }
 .classpage #actions{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
 .classpage #actions label{margin:0}.classpage #cutoff{width:90px}

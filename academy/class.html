@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261217"><link rel="stylesheet" href="./class.css?v=20261217"></head>
-<body><header><div class="brand"><i aria-hidden="true"></i>에듀윌 편입<span>학사운영실</span></div><a href="./">← 업무 홈</a></header>
+<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261217b"><link rel="stylesheet" href="./class.css?v=20261217b"></head>
+<body><header><div class="brand"><strong>에듀윌</strong><span>편입</span></div><a href="./"><svg class="ico" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg> 업무 홈</a></header>
 <main class="classpage"><div class="class-top"><h1>반 출석부</h1>
 <div class="grid"><label>분원<select id="branch"></select></label><label>수강반<select id="classroom"></select></label><label>수업일<input type="date" id="date"></label></div></div>
 <p role="status" id="notice"></p>
 <div id="work" hidden>
 <section id="roster">
-<div class="row-top"><h2>출결·응시 현황</h2><input id="filterName" type="search" placeholder="이름 또는 학생번호" aria-label="출석부에서 학생 찾기"></div>
+<div class="row-top"><h2><svg class="ico" aria-hidden="true"><use href="./icons.svg#clipboard-check"/></svg>출결·응시 현황</h2><input id="filterName" type="search" placeholder="이름 또는 학생번호" aria-label="출석부에서 학생 찾기"></div>
 <div id="totals" role="group" aria-label="상태별로 학생 보기">
   <button data-filter="수강생" aria-pressed="true">수강생</button>
   <button data-filter="출석" aria-pressed="false">출석</button>
@@ -18,7 +18,7 @@
 <p class="note" id="none" hidden>조건에 맞는 학생이 없습니다.</p>
 </section>
 <section id="daily-panel">
-<h2>어휘 데일리</h2><p id="ranges"></p>
+<h2><svg class="ico" aria-hidden="true"><use href="./icons.svg#book-open-text"/></svg>어휘 데일리</h2><p id="ranges"></p>
 <div id="actions"><label>통과 기준 (점)<input type="number" id="cutoff" value="80" min="1" max="100"></label>
 <button id="open" class="primary">출석 열기</button><button id="publish">연결 범위로 시험 열기</button><button id="close">수업 마감</button></div>
 <div id="share-class" hidden>
@@ -52,4 +52,4 @@
     <div class="display-bottom"><span id="display-total"></span><form method="dialog"><button>교실 화면 닫기</button></form></div>
   </div>
 </dialog>
-</main><script src="./academy.js?v=20261217"></script><script src="./common.js?v=20261217"></script><script src="./progress-store.js?v=20261217"></script><script src="./class.js?v=20261217"></script></body></html>
+</main><script src="./academy.js?v=20261217b"></script><script src="./common.js?v=20261217b"></script><script src="./progress-store.js?v=20261217b"></script><script src="./class.js?v=20261217b"></script></body></html>

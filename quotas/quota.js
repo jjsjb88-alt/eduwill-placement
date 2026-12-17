@@ -323,6 +323,7 @@ async function lookup(raw){
   try{school=schoolValue(raw);}catch(e){$('feedback').textContent=e.message;return;}
   $('query').value=school;
   $('school-list').open=false;
+  filterSchools('',school);
   const url=new URL(location.href);url.searchParams.set('school',school);history.replaceState(null,'',url);
   if(Object.hasOwn(schedules,school)){
     const {source,rows}=schedules[school];
@@ -356,6 +357,24 @@ for(const option of $('availableSchools').options){
   button.onclick=()=>{lookup(option.value);$('query').focus({preventScroll:true});window.scrollTo(0,0);};
   $('school-options').append(button);
 }
+function filterSchools(text,selected){
+  const normalize=s=>s.normalize('NFKC').replace(/\s+/g,'').replaceAll('대학교','대').replaceAll('여자대','여대');
+  const q=normalize(text);
+  let count=0;
+  for(const button of $('school-options').children){
+    const name=button.textContent;
+    button.hidden=!normalize(name).includes(q)&&name!==schoolName(q);
+    if(!button.hidden)count++;
+    if(name===selected)button.setAttribute('aria-current','true');
+    else button.removeAttribute('aria-current');
+  }
+  $('matching-schools').textContent=count?count+'개 대학·캠퍼스':'목록에 일치하는 대학이 없습니다.';
+}
+filterSchools('');
+$('query').oninput=()=>{
+  $('school-list').open=true;
+  filterSchools($('query').value);
+};
 $('query').onfocus=()=>$('query').select();
 $('lookup').onsubmit=e=>{e.preventDefault();lookup($('query').value);};
 const initial=new URLSearchParams(location.search).get('school');
