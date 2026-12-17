@@ -45,7 +45,9 @@
   };
   const panel=$('diary');
   let snapshot,events=[],dates=[],chosen=day(),source,active=new Set(),favorites=new Set(),view='month',myOnly=false;
-  const storage=()=>'diary-2027:'+session.staff.branch+':'+session.staff.login;
+  const studentView=Boolean(window.studentCalendar);
+  let shared=null;
+  const storage=()=>studentView?'student-diary-2027':'diary-2027:'+session.staff.branch+':'+session.staff.login;
   let current=null,schedule=null,connectionNote='',unsubscribe=null,request=0,basis='';
   const labelStudent=p=>[p.branch,p.tail?'끝 '+p.tail:''].filter(Boolean).join(' · ');
   const cleanName=s=>s.normalize('NFKC').toLowerCase().replace(/\s/g,'');
@@ -131,6 +133,15 @@
   const levelName=['','이동 시간 확인','시간·대상 확인','시험 시간 겹침'];
   function summary(){
     const area=$('studentAgenda');
+    if(studentView){
+      const warnings=[...(shared?.warnings||[])].sort((a,b)=>b[1].level-a[1].level);
+      area.hidden=!warnings.length&&!shared?.missing?.length;
+      area.innerHTML=(shared?.missing?.length?'<p>일정 확인 필요 · '+esc(shared.missing.join(', '))+'</p>':'')+
+        '<div class="exam-alerts">'+warnings.map(([date,w])=>
+          '<button data-warning="'+date+'" data-level="'+w.level+'" aria-pressed="'+(chosen===date)+'"><b>'+stamp(date)+'　'+levelName[w.level]+'</b><span>'+
+          esc(w.overlaps.length?w.overlaps.join(' / '):w.names.join(' · '))+'</span></button>').join('')+'</div>';
+      return;
+    }
     if(!window.Academy){area.hidden=true;return;}
     if(!current){
       area.textContent=connectionNote||'배치상담에 등록된 이름을 검색하세요. 동명이인은 분원과 연락처 끝자리를 확인하세요.';
@@ -165,13 +176,13 @@
       const test=e.tests.find(x=>x.row===r);
       return esc([r.department,r.field,r.track].filter(Boolean).join(' · '))+
         (test?.range?'　<b>'+DiaryExams.span(test.range)+'</b>':test&&!e.level?'　시간·대상 확인':'');
-    }).join('<br>');
-    return '<article><div><button data-star="'+esc(e.name)+'" aria-pressed="'+favorite+'" aria-label="'+esc(e.name)+' 관심 대학">'+(favorite?'★':'☆')+'</button><b>'+esc(e.name)+'</b><a target="_blank" rel="noopener noreferrer" aria-label="원본 '+e.cell+'" href="'+source+'&range='+e.cell+'">'+e.cell+' ↗</a></div>'+
+    }).join('<br>')||e.times?.map(esc).join(' / ');
+    return '<article><div><button data-star="'+esc(e.name)+'" aria-pressed="'+favorite+'" aria-label="'+esc(e.name)+' 관심 대학">'+(favorite?'★':'☆')+'</button><b>'+esc(e.name)+'</b>'+(studentView?'':'<a target="_blank" rel="noopener noreferrer" aria-label="원본 '+e.cell+'" href="'+source+'&range='+e.cell+'">'+e.cell+' ↗</a>')+'</div>'+
       e.tags.map(chip).join('')+(e.level?'<strong class="exam-label" data-level="'+e.level+'">'+levelName[e.level]+'</strong>':'')+
       (info?'<div class="my-unit">'+info+'</div>':'')+(e.detail?'<p>'+esc(e.detail)+'</p>':'')+'</article>';
   }
   function draw(reselect=false,focusExam=false){
-    schedule=current?DiaryExams.plan(events,current.choices):null;
+    schedule=current?DiaryExams.plan(events,current.choices):shared;
     if(!events.length){summary();return;}
     if(focusExam&&schedule?.warnings.size)chosen=[...schedule.warnings].sort((a,b)=>b[1].level-a[1].level)[0][0];
     const term=norm($('findSchool').value);
@@ -220,6 +231,22 @@
       (!visible.length||!visible[0][1].length?'<p class="note">'+none+'</p>':'');
   }
   async function sync(){
+    if(studentView){
+      if($('reloadDiary').disabled)return;
+      $('reloadDiary').disabled=true;
+      try{
+        const data=await window.studentCalendar();
+        if(data.error)throw data.error;
+        const first=!events.length;
+        events=data.events;dates=[...new Set(events.map(e=>e.date))];
+        shared={items:events,warnings:new Map(data.warnings),missing:data.missing};
+        if(first&&events.length&&!dates.includes(chosen))chosen=dates.find(d=>d>=day())||dates.at(-1);
+        $('sourceState').textContent=(data.basis||'')+(location.hash?' · 개인 일정':'');
+        if(events.length)draw(first,first);else clearCalendar('지원 확정 일정이 없습니다.');
+      }catch(error){clearCalendar(typeof error==='string'?error:'일정을 불러오지 못했습니다. 새로고침해 주세요.');}
+      finally{$('reloadDiary').disabled=false;}
+      return;
+    }
     $('reloadDiary').disabled=true;
     $('sourceState').textContent='일정 확인 중…';
     try{
@@ -248,6 +275,11 @@
     }catch{$('sourceState').textContent='일정을 불러오지 못했습니다. 다시 시도해 주세요.';}
     finally{$('reloadDiary').disabled=false;}
   }
+  function clearCalendar(text){
+    shared=null;events=[];dates=[];
+    for(const id of ['studentAgenda','agendaCount','agenda','monthGrid','whichMonth'])$(id).replaceChildren();
+    $('sourceState').textContent=text;
+  }
   function showDiary(){
     selection++;
     $('home').hidden=$('workspace').hidden=true;
@@ -262,8 +294,15 @@
     window.scrollTo(0,0);
     if(!$('reloadDiary').disabled)sync();
   }
-  $('goDiary').onclick=()=>{if(!pending)showDiary();};
-  window.openLinkedDiary=()=>{
+  if(studentView){
+    panel.innerHTML=shell();
+    for(const id of ['sheetLink','studentSearch','shareResult'])$(id).remove();
+    try{favorites=new Set(JSON.parse(localStorage.getItem(storage())||'[]'));}catch{}
+    $('findSchool').oninput=()=>draw(true);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.hash)sync();});
+    sync();
+  }else $('goDiary').onclick=()=>{if(!pending)showDiary();};
+  if(!studentView)window.openLinkedDiary=()=>{
     showDiary();
     const parent=window.opener;
     history.replaceState(null,'',location.pathname);
@@ -313,10 +352,11 @@
     }
     if(date)chosen=date;
     const top=$('agenda').scrollTop;
-    const cell=star&&b.closest('article').querySelector('a').href;
+    const cell=star&&!studentView&&b.closest('article').querySelector('a').href;
     draw(!!mode||kind!==undefined||b.id==='mySchools');
     $('agenda').scrollTop=star?top:0;
-    if(star)Array.from($('agenda').querySelectorAll('a')).find(a=>a.href===cell)?.closest('article').querySelector('button').focus({preventScroll:true});
+    if(star&&studentView)Array.from($('agenda').querySelectorAll('[data-star]')).find(btn=>btn.dataset.star===star)?.focus({preventScroll:true});
+    if(cell)Array.from($('agenda').querySelectorAll('a')).find(a=>a.href===cell)?.closest('article').querySelector('button').focus({preventScroll:true});
     if(date){
       $('monthGrid').querySelector('[aria-pressed=true]').focus({preventScroll:true});
       if(matchMedia('(max-width:850px)').matches)$('agenda').scrollIntoView({block:'nearest'});

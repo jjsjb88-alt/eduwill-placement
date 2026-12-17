@@ -1,21 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><title>편입 일정</title><link rel="stylesheet" href="./schedule.css?v=20261217m"></head>
-<body>
-<header><div>에듀윌 편입<span>2027학년도</span></div><h1>편입 일정</h1></header>
-<main>
-  <p id="status" role="status">일정을 확인하고 있습니다.</p>
-  <div id="schedule" hidden>
-    <div id="finder" hidden><input type="search" id="search" placeholder="대학명 검색" aria-label="대학명 검색"></div>
-    <section id="alerts" aria-label="같은 날 시험"></section>
-    <div class="bar"><nav aria-label="일정 필터"><button data-type="all">전체</button><button data-type="exam">시험·면접</button><button data-type="limit">접수·서류</button><button data-type="result">발표·등록</button></nav><button id="refresh">새로고침</button></div>
-    <div id="layout">
-      <div class="calendar">
-        <div class="monthBar"><button id="prev" aria-label="이전 달">‹</button><select id="month" aria-label="월 선택"></select><button id="next" aria-label="다음 달">›</button><button id="today">오늘</button><span id="count"></span></div>
-        <div id="grid" aria-label="월간 일정"></div>
-      </div>
-      <section id="timeline" aria-live="polite"></section>
-    </div>
-    <footer>시험 시간과 입실 시각은 대학 입학처의 최종 공지에서 확인하세요. <span id="personal" hidden>이 링크는 본인만 사용해 주세요.</span></footer>
-  </div>
-</main><script src="./schedule.js?v=20261217m"></script></body></html>
+<meta name="robots" content="noindex,nofollow"><title>스마트 다이어리 · 2027 편입 일정</title>
+<link rel="stylesheet" href="./app.css?v=20261217t"><link rel="stylesheet" href="./diary.css?v=20261217t"><link rel="stylesheet" href="./schedule.css?v=20261217t"></head>
+<body><main id="diary"></main>
+<footer>시험 시간과 입실 시각은 대학 입학처의 최종 공지에서 확인하세요.</footer>
+<script src="./schedule.js?v=20261217t"></script><script src="./diary.js?v=20261217t"></script></body></html>
