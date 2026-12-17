@@ -303,10 +303,62 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
   const floors=floorPanels(el,()=>Promise.all([sign('school-low-20261211:path'),sign('school-low-20261211:key')])
     .then(([id,key])=>loadFile(hex(id),key)));
   const schoolBase=s=>s.split('(')[0].trim();
+  let recentData, recentLoad;
+  async function recentAdmissions(){
+    if(recentData)return recentData;
+    recentLoad??=Promise.all([sign('recent-omr-20261217:path'),sign('recent-omr-20261217:key')])
+      .then(([id,key])=>loadFile(hex(id),key)).catch(error=>{recentLoad=null;throw error;});
+    recentData=await recentLoad;
+    return recentData;
+  }
+  function recentText(item){
+    const [,,,year,track,,count,subjects]=item;
+    const scores=subjects.map(([name,n,value])=>name+' '+value.toFixed(1)+(count>1?' ('+n+'건)':'')).join(' · ');
+    return year+'학년도 · '+(track?track+'편입':'전형 미확인')+' · 합격 '+count+'건　'+scores;
+  }
+  function recentArchive(school,track,matchesName){
+    const rows=$('archiveRows'),count=$('archiveCount');
+    rows.replaceChildren();
+    if(!recentData){count.textContent='최근 합격 자료를 불러오지 못했습니다. 다시 열어 주세요.';return;}
+    const found=recentData.filter(([s,,d,,t])=>s===school&&(track==='전체'||track===t)&&matchesName(d));
+    const total=found.reduce((n,r)=>n+r[6],0),confirmed=found.reduce((n,r)=>n+(r[4]?r[6]:0),0);
+    count.textContent='합격 '+total+'건 · 전형 확인 '+confirmed+'건 · 전형 미확인 '+(total-confirmed)+'건';
+    rows.append(el('p','최근 응시한 최대 3개월의 모의고사 백분위 중앙값입니다. 같은 학과·연도·전형에 여러 명이 있으면 그 중앙값을 표시합니다. 전형 미확인 건은 전체에서만 볼 수 있습니다. 기본 판정에는 반영되지 않습니다.'));
+    const groups=new Map();
+    for(const entry of found){
+      const [,campus,name]=entry;
+      const label=[name,campus].filter(Boolean).join(' · ');
+      if(!groups.has(label))groups.set(label,[]);
+      groups.get(label).push(entry);
+    }
+    for(const [label,list] of [...groups].sort(([a],[b])=>a.localeCompare(b,'ko'))){
+      const block=el('details',null,'recentOutcome');
+      block.open=groups.size<=4;
+      block.append(el('summary',label+'　'+list.reduce((n,r)=>n+r[6],0)+'건'));
+      for(const entry of list.sort((a,b)=>b[3]-a[3]))block.append(el('p',recentText(entry)));
+      rows.append(block);
+    }
+  }
+  async function recentForUnit(host,school,row){
+    if(!row.admission.eligible)return;
+    const active=report;
+    let records;
+    try{records=await recentAdmissions();}catch{return;}
+    if(active!==report||!host.isConnected)return;
+    const matched=records.filter(([s,,,,track,target])=>target&&track&&s===schoolBase(school.school)&&
+      track===row[3]&&target[0]===row.admission.currentCampus&&target[1]===row[0]);
+    if(!matched.length)return;
+    const box=el('div',null,'evidenceSource recentOutcome');
+    box.append(el('b','최근 합격자 모의 백분위'));
+    for(const item of matched)box.append(el('p',recentText(item)));
+    box.append(el('small','합격통지서와 모의고사를 대조한 참고 기록입니다. 기본 판정에는 포함하지 않습니다.'));
+    host.append(box);
+  }
   function archiveRows(){
     if(!report||!historical||!$('archive').open)return;
     const {registry,links}=historical, school=$('archiveSchool').value, track=$('archiveTrack').value;
     const linked=$('archiveSource').value==='links', matchesName=departmentMatcher($('archiveQuery').value);
+    if($('archiveSource').value==='recent')return recentArchive(school,track,matchesName);
     const frag=document.createDocumentFragment();
     let count=0;
     for(const [i,r] of (linked?links:registry).entries()){
@@ -361,9 +413,9 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     const active=report;
     try{
       historicalLoad??=Promise.all([sign('historical:path'),sign('historical:key')]).then(([id,key])=>loadFile(hex(id),key));
-      historical=await historicalLoad;
+      [historical]=await Promise.all([historicalLoad,recentAdmissions().catch(()=>null)]);
       if(report!==active||!$('archive').open)return;
-      const schools=[...new Set(historical.registry.map(r=>schoolBase(r[0])))].sort((a,b)=>a.localeCompare(b,'ko'));
+      const schools=[...new Set([...historical.registry.map(r=>schoolBase(r[0])),...(recentData||[]).map(r=>r[0])])].sort((a,b)=>a.localeCompare(b,'ko'));
       const initial=report.schools[selected]?.school;
       $('archiveSchool').replaceChildren(...schools.map(s=>new Option(s,s)));
       if(schools.includes(initial))$('archiveSchool').value=initial;
@@ -839,6 +891,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     root.append(section);
     if(state.eligible)renderComparison(root,row);
     else if(row[8]?.length){const past=el('details',null,'historicalComparison');past.append(el('summary','과거 성적 참고'));renderComparison(past,row);root.append(past);}
+    const recent=el('div');root.append(recent);void recentForUnit(recent,school,row);
     root.append(floors.assessment(school.school,row));
   }
   function renderRows(){

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://apis.google.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://trnasfer-2982c.firebaseapp.com https://apis.google.com; frame-src https://trnasfer-2982c.firebaseapp.com; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
-<title>서정빈 · 전 분원 배치상담</title><link rel="stylesheet" href="report-view.css?v=20261211-school-low"><link rel="stylesheet" href="counseling-strategy.css?v=20261209-all"><script type="module" src="application-ui.js?v=20261217e" defer></script><script src="report-radar.js?v=20261202" defer></script><script type="module" src="report-view.js?v=20261211-school-low" defer></script></head>
+<title>서정빈 · 전 분원 배치상담</title><link rel="stylesheet" href="report-view.css?v=20261211-school-low"><link rel="stylesheet" href="counseling-strategy.css?v=20261209-all"><script type="module" src="application-ui.js?v=20261217e" defer></script><script src="report-radar.js?v=20261202" defer></script><script type="module" src="report-view.js?v=20261217-omr" defer></script></head>
 <body><header><div class="bar"><strong>에듀윌 편입</strong><span>서정빈 배치상담실</span><button id="lock" hidden>상담 종료 · 잠그기</button></div></header>
 <main>
 <section id="gate" class="gate"><p class="eyebrow">2027학년도 편입</p><h1>전 분원 배치상담</h1><p class="lead">서정빈 <span>·</span> 모의고사 성적 상담</p>
@@ -16,8 +16,8 @@
 <details id="percentileBasis"><summary>백분위 산출 근거</summary><p id="basisNote"></p><div id="basisRows"></div><p>자연계는 대학·전형별로 확인된 영어·수학 반영 비율을 적용합니다. 비율을 확인하기 어려운 학과는 과목별 구간과 대조하며, 두 과목을 비교할 수 있으면 낮은 쪽이 최종 판정입니다. 학과를 클릭하면 실제 적용한 기준과 백분위를 볼 수 있습니다.</p></details>
 <details id="pastScores" hidden><summary id="pastScoreSummary">기출 OMR 성적</summary><div class="scroll"><table><thead><tr><th scope="col">학년도</th><th scope="col">대학</th><th scope="col">과목</th><th scope="col">점수 / 만점</th></tr></thead><tbody id="pastScoreRows"></tbody></table></div></details>
 <details id="archive" hidden><summary>과거 합격 백분위로 상담</summary>
-<p>2015~2022학년도 합격자의 모의고사 기록입니다. 과목별로 학생 성적과 합격자 중간 50% 구간을 비교합니다.</p>
-<div class="filters"><label>대학 <select id="archiveSchool"></select></label><label>학과 기준 <select id="archiveSource"><option value="raw">원장 학과명</option><option value="links">2026 모집단위 대조</option></select></label><label>전형 <select id="archiveTrack"><option>전체</option><option>일반</option><option>학사</option><option>특별전형</option></select></label></div>
+<p>기본 비교 구간은 2015~2022학년도 합격자 성적의 중간 50%입니다. 학과 기준에서 2024~2026 합격 기록을 선택하면 최근 합격자의 모의 백분위를 볼 수 있습니다.</p>
+<div class="filters"><label>대학 <select id="archiveSchool"></select></label><label>학과 기준 <select id="archiveSource"><option value="raw">원장 학과명</option><option value="links">2026 모집단위 대조</option><option value="recent">2024~2026 합격 기록</option></select></label><label>전형 <select id="archiveTrack"><option>전체</option><option>일반</option><option>학사</option><option>특별전형</option></select></label></div>
 <label class="deptSearch">학과 검색 <input id="archiveQuery" type="search" autocomplete="off"></label><p id="archiveCount" role="status"></p><div id="archiveRows"></div></details>
 <div class="recordTools"><button id="recordAccount" type="button" class="quiet">지원 기록 연결</button><button id="openDiary" type="button" class="quiet">스마트 다이어리 ↗</button><span>학과를 선택해 근거를 확인한 뒤 상세 화면의 지원 확정 버튼을 눌러 주세요.</span><span id="recordStatus" role="status"></span></div>
 <details id="previousApplications" hidden><summary>이전 모집단위로 확정한 지원</summary><div id="previousChoices"></div></details>
