@@ -58,6 +58,32 @@
   #types{flex-wrap:nowrap;overflow:auto}
   #types button{flex:none}
 }
+#studentAgenda{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px}
+#studentAgenda>span{color:var(--muted)}
+.student-title{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.student-title strong{font-size:21px;letter-spacing:-.04em}
+#studentAgenda button{font-size:14px;min-height:32px;padding:5px 10px}
+#studentAgenda details{margin-left:auto}
+#studentAgenda details>div{margin:5px 0}
+#studentAgenda p{width:100%;color:#9f4011;margin:0}
+.exam-alerts{display:flex;flex-wrap:wrap;width:100%;gap:8px}
+#diary [data-level="1"]{--flag:#255289;--wash:#eff5fa}
+#diary [data-level="2"]{--flag:#884500;--wash:#fff5df}
+#diary [data-level="3"]{--flag:#b22134;--wash:#fff1f2}
+#studentAgenda .exam-alerts button{border:0;border-left:4px solid var(--flag);background:var(--wash);display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;text-align:left;padding:9px 12px}
+.exam-alerts b,.exam-label,.day-warning{color:var(--flag)}
+.exam-alerts button[aria-pressed=true]{box-shadow:inset 0 -2px var(--flag)}
+#monthGrid button[data-level]:not([aria-pressed=true]){background:var(--wash)}
+.day-warning{font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exam-label{font-size:13px}
+#agenda .my-unit{display:block;font-size:14px;font-weight:590;margin:9px 0 4px}
+#monthGrid[hidden]+#agenda .my-unit{grid-column:1/-1;grid-row:2;margin-top:0}
+@media(max-width:850px){
+  #studentAgenda details{margin:0}
+  .student-title{gap:7px}
+  #monthGrid button[data-level]:after{content:"!";font-weight:800;color:var(--flag)}
+  #monthGrid .day-warning{display:none}
+}
 @media(max-width:590px){
   #diary{--pad:14px}
   #monthBar{order:5;width:100%;justify-content:center}

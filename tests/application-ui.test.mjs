@@ -49,6 +49,15 @@ test('explicit save persists once and toggles the visible confirmation',async()=
   h.get('panelSave').onclick();await tick();assert.equal(h.writes.length,2);assert.equal(h.writes[1].confirmed,false);
   assert.equal(h.get('panelSave').textContent,'지원 확정');
 });
+test('a confirmed scoreless unit keeps the stored verdict code without changing its display',()=>{
+  const row=['합성학과','자연','서울','일반','판정 자료 없음'];
+  row.admission={currentCampus:'서울',canApply:true,recordAliases:[]};
+  const policy=createApplicationPolicy([{school:'가상대학교',rows:[row]}]);
+  const input={school:'가상대학교',campus:'서울',department:'합성학과',field:'자연',track:'일반',verdict:'성적 자료 없음'};
+  const [change]=planApplicationChange(input,true,new Set(),policy);
+  assert.equal(change.row.verdict,'판정 자료 없음');
+  assert.equal(input.verdict,'성적 자료 없음');
+});
 test('blocked rows cannot save even if a disabled button handler is invoked',async()=>{
   const h=harness({allowed:false});h.select();await h.connect();assert.equal(h.get('panelSave').disabled,true);
   h.get('panelSave').onclick();h.get('recordSave').onclick();await tick();assert.equal(h.writes.length,0);

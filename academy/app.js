@@ -26,6 +26,7 @@ async function boot(){session=await api('session');if(!session.staff){bootForm()
  $('signin').innerHTML='';$('account').innerHTML=icon('user-round')+'<span>'+esc(session.staff.login)+'</span><button data-act="logout" title="로그아웃" aria-label="로그아웃">'+icon('log-out')+'</button>';
  $('scope').innerHTML=options(window.Academy&&session.staff.branch!=='본부'?session.branches:['전 분원',...session.branches]);await reloadList();
  $('sections').hidden=false;
+ if(location.hash==='#placement'&&window.openLinkedDiary){window.openLinkedDiary();return;}
  const target=new URLSearchParams(location.search).get('student');
  if(people.some(person=>person.id===target)){
    history.replaceState(null,'','./');

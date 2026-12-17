@@ -46,7 +46,78 @@
   const panel=$('diary');
   let snapshot,events=[],dates=[],chosen=day(),source,active=new Set(),favorites=new Set(),view='month',myOnly=false;
   const storage=()=>'diary-2027:'+session.staff.branch+':'+session.staff.login;
+  let peer=null,current=null,schedule=null,watch=null,connectionNote='';
+  const placementPath=new URL('../full-2026.html',location.href).pathname;
+  const paired=()=>{
+    try{return peer&&!peer.closed&&peer.location.origin===location.origin&&peer.location.pathname===placementPath;}
+    catch{return false;}
+  };
+  function sendReady(){
+    if(paired()&&session?.staff)peer.postMessage({type:'diary-ready'},location.origin);
+  }
+  function endLink(note=''){
+    if(paired())peer.postMessage({type:'diary-end'},location.origin);
+    clearInterval(watch);peer=null;current=null;schedule=null;connectionNote=note;
+    if(location.hash==='#placement')history.replaceState(null,'',location.pathname);
+    if($('studentAgenda'))draw();
+  }
+  function connect(win){
+    peer=win;
+    if(!peer){msg('팝업을 허용한 뒤 배치상담을 열어 주세요.');return;}
+    connectionNote='배치상담에서 학생을 조회하고 지원 기록을 연결하세요.';
+    clearInterval(watch);
+    let sourcePage=paired()&&peer.applicationRecords?peer.document:null;
+    watch=setInterval(()=>{
+      if(peer.closed||(!paired()&&sourcePage)){endLink('배치상담 연결이 종료되었습니다.');return;}
+      if(!paired()||sourcePage===peer.document)return;
+      if(sourcePage){
+        current=null;connectionNote='배치상담에서 학생을 다시 선택하세요.';draw();
+      }
+      if(peer.applicationRecords){sourcePage=peer.document;sendReady();}
+    },700);
+    sendReady();draw();
+  }
+  window.addEventListener('message',e=>{
+    if(e.origin!==location.origin||e.source!==peer||!paired()||!session?.staff)return;
+    if(e.data?.type==='placement-ready'){sendReady();return;}
+    if(e.data?.type==='placement-show'){$('goDiary').click();return;}
+    if(e.data?.type!=='placement-choices')return;
+    const data=e.data.data;
+    const allowed=data&&(session.staff.branch==='본부'||data.branch===session.staff.branch||
+      (data.branch==='상담 시연'&&data.name==='가상서하'));
+    const reset=!current||current.epoch!==data?.epoch;
+    current=allowed?data:null;
+    connectionNote=!data?'배치상담에서 학생 조회와 지원 기록 연결을 확인하세요.':
+      !allowed?'담당 분원 학생만 볼 수 있습니다. 배치상담에서 학생을 다시 선택하세요.':'';
+    if(reset){
+      $('findSchool').value='';myOnly=false;active.clear();view='month';chosen=day();
+    }
+    draw(true,reset);
+  });
+  window.addEventListener('pagehide',()=>{if(peer)endLink();});
+  const levelName=['','이동 시간 확인','시간·대상 확인','시험 시간 겹침'];
+  function summary(){
+    const area=$('studentAgenda');
+    if(!window.Academy){area.hidden=true;return;}
+    if(!current){
+      area.innerHTML='<button id="pickStudent">'+(peer?'배치상담으로 이동':'학생별 지원 일정')+' ↗</button><span>'+
+        esc(connectionNote||'배치상담의 지원 확정 대학을 연결합니다.')+'</span>'+(peer?'<button id="unlinkStudent">연결 해제</button>':'');
+      return;
+    }
+    const {rows,warnings,missing}=schedule;
+    const count=new Set(rows.map(r=>r.school)).size;
+    const label=r=>[r.school,r.campus,r.department,r.track].filter(Boolean).join(' · ');
+    const alerts=[...warnings].sort((a,b)=>b[1].level-a[1].level);
+    area.innerHTML='<div class="student-title"><strong>'+esc(current.name)+'</strong><span>'+esc(current.branch)+
+      ' · 지원 확정 '+count+'개교 '+rows.length+'건</span><button id="pickStudent">배치상담 ↗</button><button id="unlinkStudent">전체 대학으로</button></div>'+
+      (rows.length?'<details><summary>지원 학과 보기</summary>'+rows.map(r=>'<div>'+esc(label(r))+'</div>').join('')+'</details>':'')+
+      (missing.length&&events.length?'<p>일정 미연결 · '+esc(missing.map(label).join(', '))+'</p>':'')+
+      (alerts.length?'<div class="exam-alerts">'+alerts.map(([date,w])=>
+        '<button data-warning="'+date+'" data-level="'+w.level+'" aria-pressed="'+(view==='month'&&chosen===date)+'"><b>'+stamp(date)+'　'+levelName[w.level]+'</b><span>'+
+        esc(w.overlaps.length?w.overlaps.join(' / '):w.names.join(' · '))+'</span></button>').join('')+'</div>':'');
+  }
   const shell=()=>`<div class="page-head"><h1>스마트 다이어리</h1><a id="sheetLink" target="_blank" rel="noopener noreferrer">원본 시트 ↗</a><button id="reloadDiary">새로고침</button></div>
+    <div id="studentAgenda" aria-live="polite"></div>
     <div class="agenda-bar"><div class="views"><button data-view="month">월별</button><button data-view="list">전체 일정</button></div>
       <div id="monthBar"><button data-step="-1" aria-label="이전 달">‹</button><strong id="whichMonth"></strong><button data-step="1" aria-label="다음 달">›</button><button id="toToday">오늘</button></div>
       <input type="search" id="findSchool" placeholder="대학·캠퍼스 검색" aria-label="대학·캠퍼스 검색">
@@ -57,12 +128,21 @@
   const chip=t=>'<span class="event-code" data-kind="'+code(t)+'">'+esc(labels[t]||t)+'</span>';
   function item(e){
     const favorite=favorites.has(e.name);
+    const info=e.applications?.map(r=>{
+      const test=e.tests.find(x=>x.row===r);
+      return esc([r.department,r.field,r.track].filter(Boolean).join(' · '))+
+        (test?.range?'　<b>'+DiaryExams.span(test.range)+'</b>':test&&!e.level?'　시간·대상 확인':'');
+    }).join('<br>');
     return '<article><div><button data-star="'+esc(e.name)+'" aria-pressed="'+favorite+'" aria-label="'+esc(e.name)+' 관심 대학">'+(favorite?'★':'☆')+'</button><b>'+esc(e.name)+'</b><a target="_blank" rel="noopener noreferrer" aria-label="원본 '+e.cell+'" href="'+source+'&range='+e.cell+'">'+e.cell+' ↗</a></div>'+
-      e.tags.map(chip).join('')+(e.detail?'<p>'+esc(e.detail)+'</p>':'')+'</article>';
+      e.tags.map(chip).join('')+(e.level?'<strong class="exam-label" data-level="'+e.level+'">'+levelName[e.level]+'</strong>':'')+
+      (info?'<div class="my-unit">'+info+'</div>':'')+(e.detail?'<p>'+esc(e.detail)+'</p>':'')+'</article>';
   }
-  function draw(reselect=false){
+  function draw(reselect=false,focusExam=false){
+    schedule=current?DiaryExams.plan(events,current.choices):null;
+    if(!events.length){summary();return;}
+    if(focusExam&&schedule?.warnings.size)chosen=[...schedule.warnings].sort((a,b)=>b[1].level-a[1].level)[0][0];
     const term=norm($('findSchool').value);
-    const matched=events.filter(e=>(!myOnly||favorites.has(e.name))&&norm(e.name).includes(term)&&(!active.size||e.tags.some(t=>active.has(code(t)))));
+    const matched=(schedule?.items??events).filter(e=>(!myOnly||favorites.has(e.name))&&norm(e.name).includes(term)&&(!active.size||e.tags.some(t=>active.has(code(t)))));
     const byDate=new Map();
     for(const e of matched){
       if(!byDate.has(e.date))byDate.set(e.date,[]);
@@ -72,6 +152,7 @@
     if(reselect&&!byDate.has(chosen)&&matched.length){
       chosen=matched.find(e=>e.date.startsWith(chosen.slice(0,7)))?.date||matched[0].date;
     }
+    summary();
     const ym=chosen.slice(0,7);
     const here=matched.filter(e=>e.date.startsWith(ym));
     const months=[...new Set(dates.map(d=>d.slice(0,7)))];
@@ -96,11 +177,12 @@
         const tag=e.tags.find(t=>active.has(code(t)))||e.tags[0];
         return '<span class="snippet" data-kind="'+code(tag)+'">'+esc(e.name)+'</span>';
       }).join('');
-      return '<button data-date="'+key+'" aria-pressed="'+(key===chosen)+'" aria-label="'+stamp(key)+' '+list.length+'건"'+(key===day()?' aria-current="date"':'')+'><span>'+d+'</span>'+(list.length?'<small>'+list.length+'건</small>':'')+rows+(list.length>2?'<em>+'+(list.length-2)+'건</em>':'')+'</button>';
+      const warning=list.some(e=>e.level)&&schedule?.warnings.get(key);
+      return '<button '+(warning?'data-level="'+warning.level+'" ':'')+'data-date="'+key+'" aria-pressed="'+(key===chosen)+'" aria-label="'+stamp(key)+' '+list.length+'건'+(warning?' '+levelName[warning.level]:'')+'"'+(key===day()?' aria-current="date"':'')+'><span>'+d+'</span>'+(warning?'<strong class="day-warning">'+levelName[warning.level]+'</strong>':'')+(list.length?'<small>'+list.length+'건</small>':'')+rows+(list.length>2?'<em>+'+(list.length-2)+'건</em>':'')+'</button>';
     }).join(''):'';
     const pane=$('agenda');
     const visible=month?[[chosen,byDate.get(chosen)||[]]]:[...byDate];
-    const none=myOnly&&!favorites.size?'일정에서 별표를 눌러 이 브라우저에 관심 대학을 저장하세요.':!month||dates.includes(chosen)?'조건에 맞는 일정이 없습니다.':'원본 달력 범위 밖입니다.';
+    const none=current&&!current.choices.length?'이 학생의 지원 확정 기록이 없습니다.':myOnly&&!favorites.size?'일정에서 별표를 눌러 이 브라우저에 관심 대학을 저장하세요.':!month||dates.includes(chosen)?'조건에 맞는 일정이 없습니다.':'원본 달력 범위 밖입니다.';
     pane.innerHTML=visible.map(([d,items])=>'<h2>'+stamp(d)+' <small>'+items.length+'건</small></h2>'+items.map(item).join('')).join('')+
       (!visible.length||!visible[0][1].length?'<p class="note">'+none+'</p>':'');
   }
@@ -126,28 +208,46 @@
         $('sourceState').textContent='시트 연결 실패 · '+snapshot.checked+' 저장본';
       }
       if(result.basis)$('sourceState').textContent='원본 표기 '+result.basis+' · '+$('sourceState').textContent;
+      const hadEvents=events.length>0;
       events=result.entries;dates=result.dates;
       if(!dates.includes(chosen))chosen=events[0].date;
-      draw();
+      draw(!!current,!!current&&!hadEvents);
     }catch{$('sourceState').textContent='일정을 불러오지 못했습니다. 다시 시도해 주세요.';}
     finally{$('reloadDiary').disabled=false;}
   }
-  $('goDiary').onclick=()=>{
-    if(pending)return;
+  function showDiary(){
     selection++;
     $('home').hidden=$('workspace').hidden=true;
     panel.hidden=false;
     for(const el of $('sections').children)el.classList.toggle('active',el.id==='goDiary');
     if(!panel.children.length){
       panel.innerHTML=shell();
+      summary();
       try{favorites=new Set(JSON.parse(localStorage.getItem(storage())||'[]'));}catch{}
       $('findSchool').oninput=()=>draw(true);
     }
     window.scrollTo(0,0);
     if(!$('reloadDiary').disabled)sync();
+  }
+  $('goDiary').onclick=()=>{if(!pending)showDiary();};
+  window.openLinkedDiary=()=>{
+    showDiary();
+    if(window.opener)connect(window.opener);
   };
   panel.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
+    if(b.id==='pickStudent'){
+      if(paired()){peer.focus();sendReady();}
+      else connect(window.open('../full-2026.html#diary','_blank'));
+      return;
+    }
+    if(b.id==='unlinkStudent'){endLink();return;}
+    if(b.dataset.warning){
+      view='month';chosen=b.dataset.warning;active.clear();myOnly=false;$('findSchool').value='';
+      draw();$('agenda').scrollTop=0;
+      if(matchMedia('(max-width:850px)').matches)$('agenda').scrollIntoView();
+      return;
+    }
     if(b.id==='reloadDiary'){sync();return;}
     if(!events.length)return;
     const {view:mode,kind,step,date,star}=b.dataset;

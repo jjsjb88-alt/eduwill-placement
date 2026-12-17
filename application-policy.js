@@ -32,7 +32,9 @@ export function planApplicationChange(row,confirmed,records,policy){
     if(!canConfirm(row,policy))throw Error('현재 모집·연결 근거를 확인한 뒤 지원을 확정할 수 있습니다.');
     const clean=recordFromKey(legacyRecordKey(row));
     if(!clean)throw Error('지원 기록 식별자를 확인해야 합니다.');
-    return [{row:{...clean,verdict:row.verdict},confirmed:true}];
+    // The display label changed, but confirmed records retain the existing Firestore enum.
+    const verdict=row.verdict==='성적 자료 없음'?'판정 자료 없음':row.verdict;
+    return [{row:{...clean,verdict},confirmed:true}];
   }
   return existing.map(key=>({row:{...recordFromKey(key),verdict:row.verdict},confirmed:false}));
 }

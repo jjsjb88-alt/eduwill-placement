@@ -1,4 +1,4 @@
-import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} from './application-policy.js?v=20261201-integrity-2';
+import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} from './application-policy.js?v=20261217-diary';
 'use strict';
 (() => {
   const $=id=>document.getElementById(id), dialog=$('applicationDialog'), retry=$('recordRetry');
@@ -8,7 +8,60 @@ import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} 
   const confirmed=row=>confirmedKeys(row,records,policy).length>0;
   const blocked=row=>!canConfirm(row,policy);
   let panelRow, panelLine, panelMessage='';
+  // Only the explicitly paired, same-site staff diary receives confirmed choices.
+  // No report key, student ID, scores or credentials leave this page.
+  const diaryButton=$('openDiary');
+  let diary=null,connected=false,last='';
+  function sendDiary(clear=false){
+    if(!connected||!diary||diary.closed)return;
+    try{
+      if(diary.location.href.split('#')[0]!==new URL('academy/',location.href).href)return;
+    }catch{return;}
+    let data=null;
+    if(!clear&&ready&&student){
+      const current=new Map();
+      for(const entry of policy.values())for(const alias of entry.aliases){
+        if(records.has(alias))current.set(alias,key(entry.record));
+      }
+      const choices=[...new Set([...records].map(k=>current.get(k)||k))];
+      data={name:$('student').textContent,branch:$('branch').textContent.split(' · ')[0],choices,epoch};
+    }
+    const payload=JSON.stringify(data);
+    if(last!==payload)diary.postMessage({type:'placement-choices',data},location.origin);
+    last=payload;
+  }
+  function openDiary(){
+    if(!ready){showAccount(null);return;}
+    if(diary&&!diary.closed&&connected){
+      diary.focus();diary.postMessage({type:'placement-show'},location.origin);return;
+    }
+    connected=false;
+    diary=window.open('./academy/#placement','_blank');
+    if(!diary)$('recordStatus').textContent='팝업을 허용한 뒤 스마트 다이어리를 다시 열어 주세요.';
+  }
+  if(diaryButton&&window.addEventListener){
+    diaryButton.onclick=openDiary;
+    window.addEventListener('message',e=>{
+      if(e.origin!==location.origin||!e.source)return;
+      // The placement tab may have been locked and reloaded with its diary still open.
+      if(!diary&&e.data?.type==='diary-ready'&&e.source.opener===window)diary=e.source;
+      if(e.source!==diary)return;
+      if(e.data?.type==='diary-ready'){connected=true;last='';sendDiary();}
+      if(e.data?.type==='diary-end')connected=false;
+    });
+    $('lock').addEventListener('click',()=>sendDiary(true),true);
+    window.addEventListener('pagehide',()=>sendDiary(true));
+    if(location.hash==='#diary'&&window.opener){
+      diary=window.opener;
+      diary.postMessage({type:'placement-ready'},location.origin);
+    }
+  }
   function refresh(){
+    if(diaryButton){
+      diaryButton.textContent='스마트 다이어리'+(ready?' · '+records.size+'건':'')+' ↗';
+      diaryButton.title=ready?'이 학생의 지원 확정 대학과 시험 일정 보기':'지원 기록을 먼저 연결하세요.';
+      sendDiary();
+    }
     for(const line of $('rows').querySelectorAll('.dept')){
       const mark=line.querySelector('.confirmed');
       if(mark)mark.hidden=!ready || !confirmed(policy.get(line.dataset.choice)?.record);
@@ -51,6 +104,7 @@ import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} 
   function detached(){
     ++epoch;
     if(stop)stop();
+    sendDiary(true);
     stop=null;ready=false;busy=false;waitingRegistration=false;records=new Set();notice='';
   }
   function message(err){
