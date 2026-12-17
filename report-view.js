@@ -1,3 +1,4 @@
+import {sharedBand,showSharedBand} from './shared-band.js?v=20261217';
 import {selectionText,pastSelection} from './quotas/selection.js?v=20261217-pools';
 import {floorPanels} from './floor-history.js?v=20261211-school-low';
 import {departmentMatcher} from './department-search.js';
@@ -304,6 +305,11 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
   const floors=floorPanels(el,()=>Promise.all([sign('school-low-20261211:path'),sign('school-low-20261211:key')])
     .then(([id,key])=>loadFile(hex(id),key)));
   const schoolBase=s=>s.split('(')[0].trim();
+  let sharedLoad;
+  function loadSharedBands(){
+    return sharedLoad??=Promise.all([sign('shared-bands-20261217:path'),sign('shared-bands-20261217:key')])
+      .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{sharedLoad=null;return null;});
+  }
   let recentData, recentLoad;
   async function recentAdmissions(){
     if(recentData)return recentData;
@@ -708,12 +714,14 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     ]);
     if(token!==serial)return;
     $('status').textContent='올해 모집 여부와 판정 근거를 확인하고 있습니다…';
-    const [catalog,history]=await Promise.all([
+    const [catalog,history,bands]=await Promise.all([
       catalogModule.loadAdmissionCatalog(original.schools,{refresh,includeAll:true}),
       fetch('./quotas/selection-history.json?v=20261217-pools',{signal:AbortSignal.timeout(6000)})
-        .then(res=>res.ok?res.json():null).catch(()=>null)
+        .then(res=>res.ok?res.json():null).catch(()=>null),
+      loadSharedBands()
     ]);
     catalog.history=history;
+    catalog.sharedBands=bands;
     if(token!==serial)return;
     reportModel=model;historicalModel=historyModule;currentMatch=match;reportCatalog=catalog;
     if(access.examRadar)original.examFit=radar?.fitFields?{attempts:radar.attempts,fields:radar.fitFields}:undefined;
@@ -886,6 +894,11 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     }).join(' / ')||'2027 모집 확인';
   }
   function renderAssessment(root,school,row){
+    const common=sharedBand(row.admission,row[3],reportCatalog.sharedBands);
+    if(common){
+      if(row.admission.eligible)$('recordGrade').querySelector('small').textContent='학과 참고';
+      root.append(showSharedBand(el,common,report.metrics,row.admission.naturalEnglish));
+    }
     const state=row.admission,section=el('section',null,'assessmentSummary '+(state.eligible?(state.provisional?'provisional':'ready'):row[14]?'closed':'review'));
     section.append(el('p',state.eligible?(state.provisional?'참고 판정 · 2027 모집 확인 전':'모집·성적 대조 완료'):state.label,'assessmentStatus'),
       el('p',row[14]?'현재 전형에서 선발하지 않습니다. 학교 판정에서 제외하고 과거 자료로 보관합니다.':
@@ -967,9 +980,12 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
         const seats=compact&&state.status==='offered'&&state.entries.length===1?state.entries[0].seats:null;
         if(Number.isInteger(seats))quota.replaceChildren(el('strong',seats+'명'));
         title.append(quota);
-        if(state.eligible&&challengeGaps.has(row)){const gap=challengeGaps.get(row),label=el('span',gapText(gap),'deptGap');label.dataset.gap=String(gap??Infinity);title.firstChild.after(label);}
+        const common=sharedBand(state,t,reportCatalog.sharedBands);
+        if(state.eligible&&challengeGaps.has(row)){const gap=challengeGaps.get(row),label=el('span',(common?'학과 ':'')+gapText(gap),'deptGap');label.dataset.gap=String(gap??Infinity);title.firstChild.after(label);}
         const verdictBadge=badge(state.eligible?b:state.label);
+        if(common&&state.eligible)verdict.append(el('small','학과 참고','unitReference'));
         verdict.append(verdictBadge);
+        if(common?.subjects)quota.append(el('span',' · 공동 구간 보기','sharedLink'));
         if(state.eligible&&estimate)verdict.append(el('small',estimate==='midpoint'?'중위권(예상)':estimate));
         if(state.eligible&&b==='도전'&&marker==='peak3'){line.classList.add('peakReach');const note=el('small','상위 3회 참고','peakNote');note.title='영어 상위 3회 성적을 반영하면 적정선에 닿습니다.';verdict.append(note);}
         line.dataset.admissionStatus=state.status;line.dataset.notOffered=row[14]?'1':'0';line.dataset.blocked=state.canApply?'0':'1';
