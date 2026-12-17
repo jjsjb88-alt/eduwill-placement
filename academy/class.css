@@ -1,26 +1,44 @@
 header>a { margin-left:auto; text-decoration:none; font-size:14px }
-.classpage { max-width:1390px; margin:auto; padding:28px 3.5vw 48px }
+.classpage { max-width:1600px; margin:auto; padding:0 3.5vw 48px }
 .class-top,.row-top { display:flex; justify-content:space-between; align-items:center; gap:18px; flex-wrap:wrap }
-.class-top { margin-bottom:24px }
+.class-top { margin:0 -3.5vw 0; padding:20px 3.5vw }
+.class-top label { font-size:13px; color:#3d300d; font-weight:620 }
+.class-top :is(input,select) { border:0;height:40px;font-size:15px;font-weight:520 }
+#notice{margin:0}
+#work #roster,#work #daily-panel{border-top:2px solid var(--ink);border-radius:0;padding-top:18px}
+#daily-panel #ranges{font-size:16px;font-weight:640;margin:16px 0 4px;overflow-wrap:anywhere}
+#daily-panel #paper-state{font-size:14px;color:#414957}
+#daily-panel #generator{display:block;border-bottom:1px solid var(--line);color:var(--ink);padding:13px 0;font-weight:650;text-underline-offset:4px}
+#daily-panel #share-class{border-top:1px solid var(--line)}
+#daily-panel #refresh-progress{font-size:13px}
+#daily-panel #actions{align-items:end;gap:10px}
+#daily-panel #open,#daily-panel #publish{min-height:39px}
+#actions #close{font-size:13px}
+#rows a{color:var(--ink)}
+#rows td[data-status] span{background:#eff1f4;border-radius:3px;padding:4px 8px;white-space:nowrap}
+#rows td[data-status="통과"] span{background:#e1f4e9}
+#rows td[data-status="재시험"] span{background:#ffe8dd}
+#rows td[data-status="미응시"] span{background:#fff2ce}
 .class-top .grid { flex:1; max-width:635px; min-width:0 }
 .class-top label,.classpage h1,.classpage h2 { margin:0 }
-#work { display:grid; grid-template-columns:minmax(0,1fr) 326px; gap:24px; align-items:start }
+#work { padding-top:28px; display:grid; grid-template-columns:minmax(0,1fr) 326px; gap:24px; align-items:start }
 #work section { margin:0; min-width:0 }
-#work #roster { border:0; padding:0 }
-#work #daily-panel { border:0; background:var(--tint); padding:22px 24px }
+#work #roster { border-inline:0;border-bottom:0;padding-inline:0;padding-bottom:0 }
+#work #daily-panel { background:var(--tint);border-inline:0;border-bottom:0;padding-inline:22px;padding-bottom:22px }
 #daily-panel h2,#roster h2 { display:flex; align-items:center; gap:8px }
 #daily-panel h2 .ico,#roster h2 .ico { color:var(--muted); width:20px; height:20px }
-#work { border-top:1px solid var(--line); padding-top:26px }
-#totals { display:flex; align-items:stretch; gap:22px; border-bottom:1px solid var(--line); margin:14px 0 16px; overflow:auto }
-#totals button { padding:10px 1px 12px; font-size:14px; color:var(--muted); background:none; border:0; border-radius:0; white-space:nowrap; font-weight:500; outline-offset:-2px }
-#totals strong { color:var(--ink); font-size:16px; margin-left:4px; font-variant-numeric:tabular-nums }
-#totals [aria-pressed=true] { color:var(--green); box-shadow:inset 0 -3px; font-weight:700 }
+#totals { display:flex; align-items:stretch; gap:0; margin:16px 0 18px; overflow:auto }
+#totals button { flex:1; padding:9px 12px; font-size:14px; color:var(--muted); background:var(--tint); border:0; border-radius:0; white-space:nowrap; font-weight:500; outline-offset:-2px }
+#totals strong { display:block;line-height:1.15;color:var(--ink); font-size:29px; margin-top:3px;letter-spacing:-.045em; font-variant-numeric:tabular-nums }
+#totals strong small{font-size:14px;font-weight:500;margin-left:3px;color:inherit}
+#totals button[aria-pressed=true],#totals button[aria-pressed=true] strong{background:var(--gold);color:#191a1e;font-weight:740}
+#totals button:not([aria-pressed=true]):hover{background:#ebeef2}
 #totals button:hover { color:var(--green) }
 #totals [data-filter="재시험"] strong,#rows [data-status="재시험"] { color:#a54121; font-weight:650 }
 #totals [data-filter="미응시"] strong,#rows [data-status="미응시"] { color:#895000; font-weight:600 }
 #rows [data-status="통과"] { color:#187356; font-weight:650 }
 #roster table { min-width:530px }
-#roster .scroll { max-height:calc(100vh - 345px); min-height:180px }
+#roster .scroll { max-height:calc(100vh - 387px); min-height:180px }
 #roster tr>:last-child { text-align:center }
 #rows button { padding:4px 12px }
 #rows a { text-decoration:none; font-size:15px }
@@ -36,7 +54,7 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
 #progress,#share-class small { color:var(--muted); font-size:13px }
 #daily-panel #generator { display:block; font-size:14px; margin-bottom:10px }
 #daily-panel #share-class>div { width:100% }
-#show-class { background:var(--green); color:#fff; border-color:var(--green) }
+#show-class { background:var(--ink); color:#fff; border-color:var(--ink) }
 #daily-panel details { margin:15px 0 0 }
 @media(max-width:1080px) {
   #work { grid-template-columns:1fr; gap:16px }
@@ -49,8 +67,8 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
   .class-top { display:block }
   .class-top .grid { grid-template-columns:1fr 1fr; gap:6px 12px; margin-top:16px }
   .class-top label:last-child { grid-column:1/-1 }
-  #totals { justify-content:space-between; gap:8px }
-  #totals strong { display:block; margin-left:0 }
+  #totals button{padding-inline:3px}
+  #totals strong{font-size:22px}
   .row-top { gap:8px }
   #filterName { width:100% }
 }
@@ -62,6 +80,7 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
   #roster tr>:first-child { width:31%; text-align:left }
   #roster tr>:last-child { width:17% }
   #rows button { font-size:13px; padding:7px 9px }
+  #rows td[data-status] span{padding:4px 3px}
   #rows small { font-size:10px; letter-spacing:-.02em }
 }
 .classpage #actions{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
@@ -71,18 +90,18 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
 .classpage #entrybox img{display:block}
 #share-class{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 0;border-block:1px solid var(--line)}
 #share-class div{flex:1;min-width:220px}#share-class small{display:block;margin-top:3px}#copy-fallback{width:100%}
-#class-display{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:var(--paper);color:var(--green)}
+#class-display{width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;background:var(--gold);color:var(--ink)}
 #class-display::backdrop{background:var(--green)}
 .display-area{margin:auto;width:min(90%,1400px);min-height:100%;display:flex;flex-direction:column;justify-content:space-between}
 .display-top,.display-bottom,.display-body{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .display-top,.display-bottom{padding:24px 0;font-size:clamp(16px,1.45vw,24px);font-weight:650}
-.display-top{border-bottom:2px solid var(--green)}.display-bottom{border-top:1px solid var(--line)}
+.display-top{border-bottom:2px solid var(--ink)}.display-bottom{border-top:1px solid var(--ink)}
 .display-bottom form{margin:0}
 .display-body{padding:28px 3%;letter-spacing:-.035em;font-size:clamp(16px,1.65vw,28px)}
 .display-body h2{font-size:clamp(30px,3.4vw,58px);margin:0;letter-spacing:-.055em;line-height:1.3}
-.display-body p,.display-qr span{color:var(--muted);margin:8px 0 0;font-size:.9em}
+.display-body p,.display-qr span{color:#49390f;margin:8px 0 0;font-size:.9em}
 .display-qr{display:grid;text-align:center;justify-items:center}
 .display-qr img{display:block;width:min(31vw,48vh,470px);image-rendering:pixelated;margin-bottom:12px}
 .digits{margin-top:5vh;font-weight:700}
-#gate{display:block;font:700 clamp(60px,9.3vw,152px)/1.2 system-ui,sans-serif;letter-spacing:.055em;font-variant-numeric:tabular-nums}
+#gate{display:block;font:820 clamp(60px,9.3vw,152px)/1.2 Desk,system-ui,sans-serif;letter-spacing:.055em;font-variant-numeric:tabular-nums}
 @media(max-width:720px){.display-body{flex-direction:column;text-align:center}.display-qr img{width:min(60vw,32vh)}.digits{margin-top:18px}.display-top,.display-bottom{padding:14px 0;font-size:14px}}

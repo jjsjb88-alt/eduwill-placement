@@ -57,6 +57,8 @@ function signInView(){
       '</div></div>').join('')+'</div></nav>';
 }
 function switchPage(home){
+  $('diary').hidden=true;
+  $('goDiary').classList.remove('active');
   $('home').hidden=!home;
   if(!home){$('quickStudent').value='';quickMatches();}
   $('workspace').hidden=home;

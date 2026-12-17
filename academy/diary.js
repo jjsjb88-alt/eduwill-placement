@@ -1,0 +1,178 @@
+'use strict';
+(()=>{
+  const groups=[
+    ['접수 시작','원접'],['접수 마감','원마'],['서류','서접 서마 서확 서류확인 학계'],
+    ['고사장','고사장'],['필기','필기'],['실기','실기'],['면접','면접'],
+    ['합격 발표','1단계 2단계 최초합 추가합'],['등록·납부','등록 전형료 환불'],['기타','요강 원확']
+  ];
+  const labels={'원접':'접수 시작','원마':'접수 마감','서접':'서류 시작','서마':'서류 마감','서확':'서류 확인','학계':'학업계획서 마감','고사장':'고사장 공개',
+    '1단계':'1단계 발표','2단계':'2단계 발표','최초합':'최초 합격','추가합':'충원 합격','원확':'접수 확인','요강':'요강 공고'};
+  const code=t=>{
+    const i=groups.findIndex(([,tokens])=>tokens.split(' ').includes(t));
+    return i<0?groups.length-1:i;
+  };
+  const norm=s=>s.toLowerCase().replaceAll('대학교','대').replaceAll('여자대','여대').replace(/[\s()]/g,'');
+  const pad=n=>String(n).padStart(2,'0');
+  const dateKey=(m,d)=>(m>=10?'2026':'2027')+'-'+pad(m)+'-'+pad(d);
+  const stamp=d=>d.slice(5,7)+'.'+d.slice(-2)+' ('+'일월화수목금토'[new Date(d+'T12:00:00').getDay()]+')';
+  const parse=rows=>{
+    const entries=[],dates=[];
+    let week;
+    if(!rows[0][0].includes('2027학년도'))throw Error();
+    for(const [i,row] of rows.entries()){
+      if(i<5)continue;
+      if(/^\d+월\s*\d+일$/.test(row[0])){
+        week=Array.from({length:7},(_,j)=>{
+          const [,m,d]=row[j*3].match(/^(\d+)월\s*(\d+)일$/);
+          const key=dateKey(+m,+d);
+          if(new Date(key+'T12:00:00').getDay()!==j||dates.includes(key))throw Error();
+          dates.push(key);
+          return key;
+        });
+        continue;
+      }
+      for(let c=0;c<21;c+=3){
+        const [a,b,v]=row.slice(c,c+3);
+        if(!a&&!b&&!v)continue;
+        if(!a||!v||!week||v.length>1000)throw Error();
+        const [name,...rest]=v.split(/\n/);
+        const tags=[a,b].filter(Boolean);
+        entries.push({date:week[c/3],tags,name,detail:rest.join('\n'),cell:String.fromCharCode(67+c)+(i+1)});
+      }
+    }
+    if(!entries.length)throw Error();
+    return {entries:entries.sort((a,b)=>a.date.localeCompare(b.date)),dates,basis:rows[1][0].split('·')[0].trim()};
+  };
+  const panel=$('diary');
+  let snapshot,events=[],dates=[],chosen=day(),source,active=new Set(),favorites=new Set(),view='month',myOnly=false;
+  const storage=()=>'diary-2027:'+session.staff.branch+':'+session.staff.login;
+  const shell=()=>`<div class="page-head"><h1>스마트 다이어리</h1><a id="sheetLink" target="_blank" rel="noopener noreferrer">원본 시트 ↗</a><button id="reloadDiary">새로고침</button></div>
+    <div class="agenda-bar"><div class="views"><button data-view="month">월별</button><button data-view="list">전체 일정</button></div>
+      <div id="monthBar"><button data-step="-1" aria-label="이전 달">‹</button><strong id="whichMonth"></strong><button data-step="1" aria-label="다음 달">›</button><button id="toToday">오늘</button></div>
+      <input type="search" id="findSchool" placeholder="대학·캠퍼스 검색" aria-label="대학·캠퍼스 검색">
+      <button id="mySchools">☆ 관심 대학</button></div>
+    <div id="types"><button data-kind="all">전체</button>${groups.map(([name],i)=>'<button data-kind="'+i+'">'+name+'</button>').join('')}</div>
+    <div class="agenda-status"><span id="agendaCount" role="status"></span><span id="sourceState"></span></div>
+    <div class="diary-body"><div id="monthGrid"></div><div id="agenda" aria-label="상세 일정"></div></div>`;
+  const chip=t=>'<span class="event-code" data-kind="'+code(t)+'">'+esc(labels[t]||t)+'</span>';
+  function item(e){
+    const favorite=favorites.has(e.name);
+    return '<article><div><button data-star="'+esc(e.name)+'" aria-pressed="'+favorite+'" aria-label="'+esc(e.name)+' 관심 대학">'+(favorite?'★':'☆')+'</button><b>'+esc(e.name)+'</b><a target="_blank" rel="noopener noreferrer" aria-label="원본 '+e.cell+'" href="'+source+'&range='+e.cell+'">'+e.cell+' ↗</a></div>'+
+      e.tags.map(chip).join('')+(e.detail?'<p>'+esc(e.detail)+'</p>':'')+'</article>';
+  }
+  function draw(reselect=false){
+    const term=norm($('findSchool').value);
+    const matched=events.filter(e=>(!myOnly||favorites.has(e.name))&&norm(e.name).includes(term)&&(!active.size||e.tags.some(t=>active.has(code(t)))));
+    const byDate=new Map();
+    for(const e of matched){
+      if(!byDate.has(e.date))byDate.set(e.date,[]);
+      byDate.get(e.date).push(e);
+    }
+    const month=view==='month';
+    if(reselect&&!byDate.has(chosen)&&matched.length){
+      chosen=matched.find(e=>e.date.startsWith(chosen.slice(0,7)))?.date||matched[0].date;
+    }
+    const ym=chosen.slice(0,7);
+    const here=matched.filter(e=>e.date.startsWith(ym));
+    const months=[...new Set(dates.map(d=>d.slice(0,7)))];
+    $('whichMonth').textContent=ym.replace('-','.');
+    $('monthBar').hidden=!month;
+    for(const b of panel.querySelectorAll('[data-step]'))b.disabled=!months[months.indexOf(ym)+Number(b.dataset.step)];
+    $('toToday').disabled=!months.includes(day().slice(0,7));
+    for(const b of panel.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
+    for(const b of $('types').children)b.setAttribute('aria-pressed',b.dataset.kind==='all'?!active.size:active.has(+b.dataset.kind));
+    $('mySchools').setAttribute('aria-pressed',myOnly);
+    $('mySchools').textContent=(myOnly?'★':'☆')+' 관심 대학 '+favorites.size;
+    $('agendaCount').textContent=(month?'이번 달 '+here.length+'건  ·  ':'')+'전체 기간 '+matched.length+'건';
+    $('monthGrid').hidden=!month;
+    const [y,m]=ym.split('-').map(Number);
+    const start=new Date(y,m-1,1).getDay();
+    const n=new Date(y,m,0).getDate();
+    $('monthGrid').innerHTML=month?[...'일월화수목금토'].map(s=>'<b>'+s+'</b>').join('')+Array.from({length:Math.ceil((start+n)/7)*7},(_,i)=>{
+      const d=i-start+1;
+      if(d<1||d>n)return '<span></span>';
+      const key=ym+'-'+pad(d),list=byDate.get(key)||[];
+      const rows=list.slice(0,2).map(e=>{
+        const tag=e.tags.find(t=>active.has(code(t)))||e.tags[0];
+        return '<span class="snippet" data-kind="'+code(tag)+'">'+esc(e.name)+'</span>';
+      }).join('');
+      return '<button data-date="'+key+'" aria-pressed="'+(key===chosen)+'" aria-label="'+stamp(key)+' '+list.length+'건"'+(key===day()?' aria-current="date"':'')+'><span>'+d+'</span>'+(list.length?'<small>'+list.length+'건</small>':'')+rows+(list.length>2?'<em>+'+(list.length-2)+'건</em>':'')+'</button>';
+    }).join(''):'';
+    const pane=$('agenda');
+    const visible=month?[[chosen,byDate.get(chosen)||[]]]:[...byDate];
+    const none=myOnly&&!favorites.size?'일정에서 별표를 눌러 이 브라우저에 관심 대학을 저장하세요.':!month||dates.includes(chosen)?'조건에 맞는 일정이 없습니다.':'원본 달력 범위 밖입니다.';
+    pane.innerHTML=visible.map(([d,items])=>'<h2>'+stamp(d)+' <small>'+items.length+'건</small></h2>'+items.map(item).join('')).join('')+
+      (!visible.length||!visible[0][1].length?'<p class="note">'+none+'</p>':'');
+  }
+  async function sync(){
+    $('reloadDiary').disabled=true;
+    $('sourceState').textContent='일정 확인 중…';
+    try{
+      snapshot??=await api('diary');
+      const base='https://docs.google.com/spreadsheets/d/'+snapshot.id;
+      source=base+'/edit#gid='+snapshot.gid;
+      $('sheetLink').href=source;
+      let result;
+      try{
+        const res=await fetch(base+'/gviz/tq?headers=0&range=A1:U400&tqx=out:json&gid='+snapshot.gid,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7000)});
+        const raw=await res.text();
+        if(!res.ok)throw Error();
+        const table=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1)).table;
+        result=parse(table.rows.map(r=>Array.from({length:21},(_,i)=>String(r.c[i]?.f??r.c[i]?.v??'').trim())));
+        $('sourceState').textContent='시트 조회 '+new Date().toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'});
+      }catch{
+        if(events.length){$('sourceState').textContent='갱신 실패 · 이전 조회 유지';return;}
+        result=parse(snapshot.rows);
+        $('sourceState').textContent='시트 연결 실패 · '+snapshot.checked+' 저장본';
+      }
+      if(result.basis)$('sourceState').textContent='원본 표기 '+result.basis+' · '+$('sourceState').textContent;
+      events=result.entries;dates=result.dates;
+      if(!dates.includes(chosen))chosen=events[0].date;
+      draw();
+    }catch{$('sourceState').textContent='일정을 불러오지 못했습니다. 다시 시도해 주세요.';}
+    finally{$('reloadDiary').disabled=false;}
+  }
+  $('goDiary').onclick=()=>{
+    if(pending)return;
+    selection++;
+    $('home').hidden=$('workspace').hidden=true;
+    panel.hidden=false;
+    for(const el of $('sections').children)el.classList.toggle('active',el.id==='goDiary');
+    if(!panel.children.length){
+      panel.innerHTML=shell();
+      try{favorites=new Set(JSON.parse(localStorage.getItem(storage())||'[]'));}catch{}
+      $('findSchool').oninput=()=>draw(true);
+    }
+    window.scrollTo(0,0);
+    if(!$('reloadDiary').disabled)sync();
+  };
+  panel.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.id==='reloadDiary'){sync();return;}
+    if(!events.length)return;
+    const {view:mode,kind,step,date,star}=b.dataset;
+    if(star){
+      if(favorites.has(star))favorites.delete(star);else favorites.add(star);
+      try{localStorage.setItem(storage(),JSON.stringify([...favorites]));}catch{msg('이 브라우저에서 관심 대학을 저장할 수 없습니다.');}
+    }
+    if(mode)view=mode;
+    if(b.id==='mySchools')myOnly=!myOnly;
+    if(kind==='all')active.clear();
+    else if(kind!==undefined){if(active.has(+kind))active.delete(+kind);else active.add(+kind);}
+    if(b.id==='toToday')chosen=day();
+    if(step){
+      const [y,m]=chosen.split('-').map(Number);
+      chosen=new Date(Date.UTC(y,m-1+Number(step),1)).toISOString().slice(0,10);
+    }
+    if(date)chosen=date;
+    const top=$('agenda').scrollTop;
+    const cell=star&&b.closest('article').querySelector('a').href;
+    draw(!!mode||kind!==undefined||b.id==='mySchools');
+    $('agenda').scrollTop=star?top:0;
+    if(star)Array.from($('agenda').querySelectorAll('a')).find(a=>a.href===cell)?.closest('article').querySelector('button').focus({preventScroll:true});
+    if(date){
+      $('monthGrid').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      if(matchMedia('(max-width:850px)').matches)$('agenda').scrollIntoView({block:'nearest'});
+    }
+  };
+})();

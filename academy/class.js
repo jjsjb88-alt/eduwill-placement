@@ -122,7 +122,11 @@ async function board(){
   $('work').hidden=false;
   if(window.Academy&&changed)refreshProgress();
   const current=r.today===data.date;
-  $('ranges').textContent=(r.ranges.length?r.ranges.join(' · '):'이 날짜에 연결된 출제 범위가 없습니다.')+(r.published?' / 출제 완료':'');
+  $('ranges').textContent=r.ranges.length?r.ranges.join(' · '):'이 수업일에 연결된 출제 범위가 없습니다.';
+  $('paper-state').textContent=r.published?
+    ((r.opened?'시험 진행 중':'응시 마감')+' · 통과 기준 '+r.cutoff+'점'):
+    (r.opened?'출석 진행 중 · 시험 준비':r.ranges.length?'출석을 열면 시험이 시작됩니다.':'');
+  $('paper-state').hidden=!$('paper-state').textContent;
   $('open').hidden=!current||r.opened;
   $('publish').hidden=!r.opened||r.published||!r.ranges.length;
   $('close').hidden=!r.opened;
@@ -143,10 +147,10 @@ async function board(){
   for(const b of $('totals').children){
     const state=b.dataset.filter;
     const count=state==='수강생'?roster.length:roster.filter(p=>state==='출석'?attended(p):p.state===state).length;
-    b.innerHTML=state+' <strong>'+count+'명</strong>';
+    b.innerHTML=state+' <strong>'+count+'<small>명</small></strong>';
   }
   $('rows').innerHTML=r.people.map(p=>'<tr><td><a href="./?student='+encodeURIComponent(p.id)+'"><b>'+esc(p.name)+'</b></a><br><small>'+esc(p.id)+'</small></td><td>'+
-    esc(p.attendance||'미확인')+'</td><td data-status="'+esc(p.state)+'">'+esc(p.state)+'</td><td>'+esc(p.scores.map((v,i)=>(i+1)+'차 '+v+'점').join(' · ')||'—')+
+    esc(p.attendance||'미확인')+'</td><td data-status="'+esc(p.state)+'"><span>'+esc(p.state)+'</span></td><td>'+ (p.scores.map((v,i)=>(i+1)+'차 <b>'+esc(v)+'점</b>').join(' · ')||'—')+
     '</td><td>'+(current&&p.state!=='소속 변경'?'<button data-id="'+esc(p.id)+'" data-name="'+esc(p.name)+'">확인</button>':'—')+'</td></tr>').join('');
   filterRoster();
 }

@@ -2,7 +2,7 @@
 #account button{background:none;color:#495563;border:0;border-left:1px solid var(--line);padding:3px 0 3px 17px;margin-left:8px;border-radius:0}
 #account button:hover{color:#14181d}
 #account button .ico{margin:0}
-#sections{display:flex;gap:30px;align-self:stretch}
+#sections{display:flex;gap:clamp(14px,2vw,32px);align-self:stretch}
 #sections :is(a,button){display:flex;align-items:center;gap:8px;padding:2px 2px 0;background:transparent;border:0;border-radius:0;font-size:15px;font-weight:560;text-decoration:none;color:#596370}
 #sections .ico{margin:0}
 #sections :is(.active,:hover){color:#171a21;box-shadow:inset 0 -3px var(--gold);font-weight:700}
@@ -51,11 +51,12 @@ body:has(#signin:not(:empty))>header{display:none}
   .openShelf>div{font-size:14px}
 }
 #home{max-width:1600px;margin:auto;display:grid;grid-template-columns:242px minmax(0,1fr);min-height:calc(100dvh - 64px);padding:0}
-#library{min-width:0;padding:32px clamp(24px,3.8vw,68px) 60px}
-#tool-menu{margin:0;padding:22px 14px;background:#f7f8fa;border-right:1px solid var(--line)}
+#library{--gutter:clamp(24px,3.8vw,68px);min-width:0;padding:0 var(--gutter) 60px}
+#tool-menu{margin:0;padding:26px 14px;background:#f8f9fa;border-right:1px solid var(--line);counter-reset:menu}
 #tool-menu summary{display:none}
 #shortcuts>div+div{margin-top:20px}
-#shortcuts h3{font-size:13px;font-weight:630;letter-spacing:-.02em;color:#717986;margin:0 11px 5px}
+#shortcuts h3{display:flex;align-items:baseline;gap:8px;font-size:17px;font-weight:760;letter-spacing:-.045em;color:var(--ink);margin:0 10px 6px;counter-increment:menu}
+#shortcuts h3:before{content:counter(menu,decimal-leading-zero);font-weight:650;font-size:12px;letter-spacing:0;border-bottom:3px solid var(--gold)}
 #shortcuts :is(a,button),#hitTools :is(a,button){
   width:100%;display:flex;gap:10px;align-items:center;background:none;color:#313a48;border:0;border-radius:5px;
   font-size:14px;letter-spacing:-.018em;font-weight:510;text-align:left;padding:8px 10px;line-height:1.5;text-decoration:none
@@ -66,10 +67,8 @@ body:has(#signin:not(:empty))>header{display:none}
 #hitTools:not(:empty){display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 #hitTools :is(a,button){width:auto;gap:6px}
 .desk-top,.desk-top>div,.shelf-title{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-.desk-top{justify-content:space-between;margin-bottom:20px}
-.desk-top h1{font-size:27px;margin:0;font-weight:720}
-.desk-top time{color:var(--muted);font-size:14px}
-.desk-top button{padding:10px 15px}
+.desk-top{justify-content:space-between;margin:0 calc(-1 * var(--gutter)) 26px;padding-inline:var(--gutter)}
+.desk-top time{font-size:14px;color:#49390f;font-weight:550}
 #discover{display:grid;grid-template-columns:auto minmax(0,1fr) auto 138px 115px 82px;align-items:center;gap:8px;padding:6px 6px 6px 17px;border:1px solid #a9b0bb;border-radius:7px;background:#fff}
 #discover:focus-within,.person-search:focus-within{outline:2px solid var(--green);outline-offset:-1px}
 #discover .ico{height:21px;width:21px}
@@ -141,9 +140,11 @@ body:has(#signin:not(:empty))>header{display:none}
 #list { overflow:auto; padding-right:4px; margin-inline:-4px }
 #list .student { padding:9px 10px; margin:0; border-bottom:1px solid #e9ebef }
 .student small { font-size:12px; line-height:1.65; overflow-wrap:anywhere }
-#workspace main { padding-top:24px }
-#profile h1 { font-size:27px; display:inline; margin-right:10px; vertical-align:middle }
-#profile .note { margin-top:0; margin-bottom:2px }
+#workspace main { --gutter:clamp(20px,3vw,53px);padding:0 var(--gutter) 60px }
+#profile{margin-inline:calc(-1 * var(--gutter));padding-inline:var(--gutter);gap:11px}
+#profile .pill{background:#20252d;color:white;font-size:13px;margin:0}
+#profile small,#profile .note{color:#3e350e;font-weight:550}
+#profile .note{order:3;margin-left:auto}
 #tabs:empty { display:none }
 #tabs:empty+#panel { margin-top:18px }
 #panel p { overflow-wrap:anywhere }
@@ -175,7 +176,7 @@ body:has(#signin:not(:empty))>header{display:none}
 #workspace { max-width:1600px;grid-template-columns:260px minmax(0,1fr) }
 #workspace #tabs { gap:clamp(5px,1.45vw,24px) }
 #workspace #tabs button { padding-inline:3px;font-size:15px }
-#workspace .student.sel { background:#e7ebf1;color:var(--ink) }
+#workspace .student.sel { background:#fff3c8;color:var(--ink);box-shadow:inset 3px 0 var(--gold) }
 #panel section {border:0;border-top:1px solid var(--line);border-radius:0;padding:22px 0 8px}
 #panel section:first-child { border-top:0;padding-top:6px }
 #panel #intake button,#panel #grade button { padding:10px 16px }
@@ -188,12 +189,13 @@ body:has(#signin:not(:empty))>header{display:none}
 .unit-tag { display:inline-block;margin:2px 0 2px 6px;padding:3px 7px;border-radius:4px;background:#eef1f6;color:#344d70;font-size:12px;line-height:1.45;font-weight:600;white-space:nowrap }
 .unit-tag.required { background:#fff0d9;color:#814608 }
 #admissionHits td:nth-child(2),#matches td:first-child { max-width:390px;white-space:normal;word-break:keep-all }
+@media(max-width:1220px){header{gap:18px}#sections .ico{display:none}}
 @media(max-width:1080px) {
   header{gap:16px;padding-inline:18px}
   #sections{gap:16px}
   #home{grid-template-columns:202px minmax(0,1fr)}
   #shortcuts :is(a,button){font-size:13px;gap:6px;padding-inline:5px}
-  #library{padding-inline:24px}
+  #library{--gutter:24px}
   #overview{grid-template-columns:minmax(0,1.45fr) minmax(242px,1fr);gap:22px}
   .school-scroll tr>:last-child{display:none}
   .school-scroll td,.school-scroll thead th{padding-inline:7px}
@@ -207,7 +209,7 @@ body:has(#signin:not(:empty))>header{display:none}
   #tool-menu summary{display:list-item;font-weight:600;font-size:14px}
   #shortcuts{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding-top:18px}
   #shortcuts>div+div{margin:0}
-  #library{padding:22px 0}
+  #library{--gutter:4vw;padding:0 0 22px}
   #workspace aside{padding:16px 10px}
   .publication{grid-template-columns:76px minmax(0,1fr) 122px}
   .publication>small{display:none}
@@ -231,13 +233,18 @@ body:has(#signin:not(:empty))>header{display:none}
   .openShelf a{padding:8px 0}
   #login{gap:12px}
   header{padding:12px 4vw 0;gap:10px}
-  #sections{order:3;width:100%;justify-content:space-between;gap:9px}
-  #sections :is(a,button){font-size:14px;padding-bottom:10px}
+  #sections{order:3;width:100%;justify-content:space-between;gap:14px;overflow-x:auto;flex-wrap:nowrap}
+  #sections :is(a,button){font-size:14px;white-space:nowrap;padding-bottom:10px}
   #account{font-size:12px}
   #overview{display:flex;flex-direction:column-reverse;margin-block:22px}
   .desk-top{margin-bottom:12px;gap:8px}
   .desk-top>div{display:block}
-  .desk-top h1{font-size:21px}
+  .desk-top h1{font-size:clamp(21px,5.8vw,26px)}
+  #workspace main{--gutter:14px}
+  #profile .note{width:100%;margin:0}
+  #sections :is(a,button){flex:none}
+  #tabs{overflow:auto;flex-wrap:nowrap}
+  #tabs .tab{flex:none}
   .desk-top time{font-size:12px}
   .desk-top button{padding:9px 11px;font-size:13px}
   #branchTools .shelf-title{margin-bottom:8px}
