@@ -195,14 +195,17 @@ function admissionTitle(row){
   return esc(row.school+' '+row.major)+row.tags.map(tag=>
     '<span class="unit-tag'+(tag.includes('필수')?' required':'')+'">'+esc(tag)+'</span>').join('');
 }
+function admissionSeats(row){
+  return row.seatText||(row.seats==null?'미공개':row.seats+'명');
+}
 function admissionMemo(row){
   return row.year+'학년도 '+row.track+'편입 '+[row.school+' '+row.major,...row.tags].join(' · ')+
-    '\n모집 '+(row.seats==null?'미공개':row.seats+'명')+' · 경쟁률 '+(row.rate==null?'미공개':row.rate+' 대 1')+
+    '\n모집 '+admissionSeats(row)+' · 경쟁률 '+(row.rate==null?'미공개':row.rate+' 대 1')+
     (row.asof?' · '+row.asof:'')+(row.guide?'\n모집요강 '+row.guide:'');
 }
 function admissionTable(){
   const body=admissions.slice(0,expanded?admissions.length:4).map((r,i)=>[
-    esc(r.year),admissionTitle(r),showval(r.seats),showval(r.apps),showval(r.rate),
+    esc(r.year),admissionTitle(r),esc(admissionSeats(r)),showval(r.apps),showval(r.rate),
     esc(r.asof)+' '+link(r.guide,'모집요강')+(r.note?'<details><summary>전형 정보</summary>'+esc(r.note)+'</details>':''),
     '<button data-consult="'+i+'">신규상담에 담기</button>']);
   return '<section><h3>'+admissionTrack+'편입 모집단위 <small>'+admissions.length+'건'+(admissions.length>=100?' · 연도별 최대 100건':'')+'</small></h3>'+

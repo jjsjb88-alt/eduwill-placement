@@ -1,3 +1,4 @@
+import {pastSelection} from './quotas/selection.js?v=20261217-pools';
 import {schoolIdentity,unitIdentity} from './admission-identity.js?v=20261208-department-links';
 import {schoolBaselines,schoolBaselineSource} from './strategy-school-baselines.js?v=20261210-hs-smu';
 import {unitBaselines} from './strategy-unit-baselines.js?v=20261209-all';
@@ -67,7 +68,7 @@ const knownBands=new Set(['안정','적정','도전']);
 const focusKey=(school,campus,track,major)=>JSON.stringify([school,campus,track,major]);
 const shortName = school => school==='한국외국어대학교'?'한국외대':school.replace('대학교','대');
 
-function toCandidate(row,school,focus,officialFields) {
+function toCandidate(row,school,focus,officialFields,history) {
   const state=row.admission;
   if(!state||(officialFields.get(state.id)||row[1])!=='인문') return null;
   const confirmed=state.status==='offered';
@@ -78,15 +79,16 @@ function toCandidate(row,school,focus,officialFields) {
     Number.isFinite(point?.value)&&Number.isFinite(point?.low)?Math.round((point.value-point.low)*10)/10:null;
   const known=focus.get(focusKey(shortName(school),row[2],row[3],row[0]));
   const previous=unitBaselines[state.id];
-  const seats=confirmed?(known?.seats??entry.seats??null):null;
+  const seats=confirmed?(entry.limit?entry.seats:known?.seats??entry.seats??null):null;
   const max=confirmed&&(known?.kind==='최대 모집인원'||/최대/u.test(entry.label||''));
   const group=confirmed?entry.group||null:null;
-  const before=group?null:known?.delta!=null?known.prior:!max?previous?.[0]??null:null;
+  const prior=pastSelection(history,school,row[2],row[3],entry.unit||row[0])[1];
+  const before=group||max||/공동|최대|미확인/.test(prior)?null:known?.delta!=null?known.prior:previous?.[0]??null;
   const note=known?.confirms||entry.scoreNote||state.issues.find(issue=>issue.code!=='guide-only')?.text;
   return {major:row[0],campus:row[2]||'캠퍼스 확인',score,grade:score==null?null:row[4],seats,
-    kind:known?.kind??(max?'최대 모집인원':null),group,confirmed,note,
+    kind:max?'최대 모집인원':known?.kind,limit:entry.limit,pool:entry.pool,selection:entry.selection,group,confirmed,note,
     before,change:Number.isInteger(before)&&Number.isInteger(seats)?seats-before:null,
-    rate:group?null:known?.priorRatio??previous?.[1]??null,source:known?.priorUrl??rates2026};
+    rate:group||max?null:known?.priorRatio??previous?.[1]??null,source:known?.priorUrl??rates2026};
 }
 
 export function compareSchools(report,catalog,track,focusRows=[]) {
@@ -113,7 +115,7 @@ export function compareSchools(report,catalog,track,focusRows=[]) {
     ]));
     const seen=new Set();
     const units=rows.filter(r=>r[3]===track).flatMap(row=>{
-      const item=toCandidate(row,school,focus,officialFields);
+      const item=toCandidate(row,school,focus,officialFields,catalog.history);
       if(!item)return [];
       const id=JSON.stringify([item.major,item.campus]);
       if(seen.has(id))return [];

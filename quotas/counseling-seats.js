@@ -1,4 +1,5 @@
 import {normalizeCampus} from '../admission-identity.js?v=20261204-cau-tuk-dgu';
+import {selection2027} from './selection.js?v=20261217-pools';
 const normalizeUnit=name=>name.normalize('NFKC').replace(/[\s·ㆍ・-]/gu,'').toLowerCase();
 
 // Sookmyung's advanced-department assignment notice, article 216487.
@@ -221,7 +222,7 @@ function ewhaSeatLookup(guide){
     if(!row)return [{label:'모집단위 확인 필요'}];
     const unit=normalizeUnit(row[0])===reported?'':row[0]+' ';
     const seats=row[column];
-    return [{unit:row[0],campus:'서울',label:(unit+(seats==null?'미선발':label==='학사'?'학사 최대':'')).trim(),seats,match:alias?'verified':'exact',status:seats==null||seats===0?'not_offered':'offered'}];
+    return [selection2027(guide,'ewha',row,label,{unit:row[0],campus:'서울',label:(unit+(seats==null?'미선발':label==='학사'?'학사 최대':'')).trim(),seats,match:alias?'verified':'exact',status:seats==null||seats===0?'not_offered':'offered'})];
   };
 }
 
@@ -240,7 +241,7 @@ function currentGuideSeatLookup(guide,school){
     if(!index.get(key).includes(entry))index.get(key).push(entry);
   }
   guide.rows.forEach(([name,campus],i)=>{
-    const entry={name,campus:guide.campus||(['교정','캠퍼스'].includes(guide.headers[0])?campus:school==='dku'?'죽전':['uos','kw','yonsei','sejong'].includes(school)?'서울':undefined),tracks:guide.counseling[i],
+    const entry={name,campus:guide.campus||(['교정','캠퍼스'].includes(guide.headers[0])?campus:school==='dku'?'죽전':['uos','kw','yonsei','sejong'].includes(school)?'서울':undefined),tracks:guide.counseling[i].map((item,j)=>selection2027(guide,school,guide.rows[i],j?'학사':'일반',item)),
       field:['myongji','hansung','smu-seoul','smu-cheonan'].includes(school)?guide.rows[i][fieldColumn]:undefined};
     add(full,name,entry);
     // 자율전공은 같은 학과의 별도 전형이므로 이름 전체로만 찾는다.

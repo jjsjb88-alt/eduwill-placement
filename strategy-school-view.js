@@ -1,4 +1,4 @@
-import {compareSchools} from './strategy-school-model.js?v=20261210-hs-smu';
+import {compareSchools} from './strategy-school-model.js?v=20261217-pools';
 
 const el=(tag,text,cls)=>{
   const node=document.createElement(tag);
@@ -40,7 +40,9 @@ function majors(units,seenGroups) {
     label.append(el('strong',row.major),el('small',row.campus));
     const comparison=row.score==null?el('span',row.confirmed?'성적 비교 보류':'2027 확인 대기','strat-note'):gap(row.score,row.grade);
     const seats=el('span');
-    if(row.group){
+    if(row.limit){
+      seats.append(el('strong',[row.selection,row.pool].filter(Boolean).join(' · ')),el('small',row.limit));
+    }else if(row.group){
       const key=JSON.stringify([row.campus,row.group]);
       seats.append(el('strong',seenGroups.has(key)?'공동 선발':'공동 '+amount(row.seats)),el('small',row.group));
       seenGroups.add(key);

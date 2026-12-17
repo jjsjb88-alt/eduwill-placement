@@ -3,6 +3,8 @@ import {departmentMatcher} from '../department-search.js';
 import {account,login,logout,quotaAdmin,quotaGuide,quotaExcerpt,publishQuota} from '../application-store.js';
 import {gachonTrend,change,seatText} from './trend.js';
 
+import {selection2027} from './selection.js?v=20261217-pools';
+
 const $=id=>document.getElementById(id);
 const gachon='가천대학교', kau='한국항공대학교', swu='서울여자대학교', sookmyung='숙명여자대학교', konkuk='건국대학교', kyonggi='경기대학교', kookmin='국민대학교', ewha='이화여자대학교';
 const kookminSource='https://admission.kookmin.ac.kr/datafiles/contents/2027_%ED%8E%B8%EC%9E%85%ED%95%99_%EB%AA%A8%EC%A7%91%EC%9A%94%EA%B0%95.pdf';
@@ -233,10 +235,23 @@ async function showVerified(id,school,guide){
   const pages=guide.pages??[guide.page];
   showSource(school,pages,guide.source+'#page='+pages[0]);
   $('labels').replaceChildren(tableRow(['모집단위',...data.headers],true));
-  $('seats').replaceChildren(...data.rows.map(row=>{
+  const slug=guide.file.replace(/-2027$/,'');
+  $('seats').replaceChildren(...data.rows.map((row,index)=>{
     const tr=tableRow(row), majors=data.majors?.[row[0]];
     showUnit(tr.firstChild,admissionLabels.describe(school.replace(/대학교$/,'대'),row[0],2027));
     data.headers.forEach((header,i)=>{
+      if(header.endsWith(' 최대')){
+        const track=header.split(' ')[0];
+        const rule=data.counseling?.[index]?.[track==='일반'?0:1]||
+          (slug==='ewha'&&row[i+1]?{label:'최대',seats:row[i+1]}:null);
+        if(rule?.label?.includes('최대')){
+          const {selection,pool,limit}=selection2027(data,slug,row,track,rule);
+          tr.cells[i+1].textContent=limit;
+          const label=document.createElement('small');
+          label.textContent=track+' '+selection+(pool?' · '+pool:'');
+          tr.firstChild.append(label);
+        }else if(rule?.seats&&row[i+1]===rule.seats)tr.cells[i+1].textContent='개별 상한 '+rule.seats+'명';
+      }
       if(row[i+1]!=='○')return;
       if(school===konkuk&&header.endsWith('우선선발'))tr.cells[i+1].textContent='우선선발 실시';
       if(school===kookmin&&header.endsWith('위탁'))tr.cells[i+1].textContent='선발 가능';
@@ -253,7 +268,7 @@ async function showVerified(id,school,guide){
   if(data.schedule){
     showSchedule(school,data.scheduleSource||guide.notice,data.schedule);
     $('scheduleSource').textContent=data.scheduleSource?'입학처 필답시험 일정 공지 ↗':'입학처 모집요강 ↗';
-    notes.textContent=admissionLabels.note(data.notes);
+    notes.textContent=(data.headers.some(h=>h.endsWith(' 최대'))?'같은 공동 인원은 한 번만 셉니다. 최대 인원은 해당 모집단위에서 뽑을 수 있는 상한입니다. ':'')+admissionLabels.note(data.notes);
     $('publishedPdf').after($('textTable'));
     $('textTable').hidden=false;
     $('textTable').open=true;

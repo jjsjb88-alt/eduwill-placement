@@ -1,5 +1,7 @@
 import {normalizeCampus} from './admission-identity.js?v=20261204-cau-tuk-dgu';
 
+import {selection2027} from './quotas/selection.js?v=20261217-pools';
+
 const metadata=new Set(['계열','계열·학부','전형 계열','캠퍼스','교정','대학','단과대학','주요 선발 유형','일반 우선선발','학사 우선선발','학사 대학별 규모','학사 계열 정원','일반선발 고사','대학·학부']);
 const tracks=['일반','학사'];
 const nonNumericSeats=/^(?:약간명?|제한없음|별도선발)$/u;
@@ -60,7 +62,7 @@ export function guideInventory(guide,slug,config,isNaturalEnglish){
           const item=examRouteEntry(entry,route);
           units.push({...base,name:item.unit,track,entries:[item]});
         }
-      }else units.push({...base,track,entries:[entry]});
+      }else units.push({...base,track,entries:[selection2027(guide,slug,row,track,entry)]});
       standard=true;
     }
     if(standard&&slug!=='duksung')continue;

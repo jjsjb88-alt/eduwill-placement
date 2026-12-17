@@ -1,4 +1,5 @@
-import {schoolPanel} from './strategy-school-view.js?v=20261210-hs-smu';
+import {selectionText,pastSelection} from './quotas/selection.js?v=20261217-pools';
+import {schoolPanel} from './strategy-school-view.js?v=20261217-pools';
 
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
@@ -17,7 +18,7 @@ const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1);
 const deltaText = n => n > 0 ? '+'+n+'명' : n < 0 ? '−'+Math.abs(n)+'명' : '유지';
 const deltaTone = n => n > 0 ? 'up' : n < 0 ? 'down' : 'same';
 const name = row => row.school+' '+row.major;
-const seatText = row => (row.kind === '최대 모집인원' ? '최대 ' : '')+row.seats+'명';
+const seatText = row => row.seatText || (row.kind === '최대 모집인원' ? '최대 ' : '')+row.seats+'명';
 const quotaText = row => (row.delta == null ? '' : row.prior+' → ')+seatText(row);
 const route = row => row.track+'편입'+(row.kind === '유형1' ? ' 유형1' : '');
 const title = (id, text) => {
@@ -60,7 +61,7 @@ function choices(rows) {
   const panel = section('지원 순서를 바꾸는 변수');
   const general = rows.filter(row => row.track==='일반'&&!row.closed);
   const best = general.find(row=>row.gap>=0);
-  const near = general.filter(row=>row.gap<0&&row.seats>1&&row.kind!=='최대 모집인원').sort((a,b)=>b.gap-a.gap)[0];
+  const near = general.filter(row=>row.gap<0&&!row.seatText&&row.seats>1&&row.kind!=='최대 모집인원').sort((a,b)=>b.gap-a.gap)[0];
   const expanded = general.filter(row=>row.delta>0&&row!==best&&row!==near).sort((a,b)=>b.delta-a.delta||b.gap-a.gap)[0];
   const sgg = rows.filter(row=>row.school==='서강대');
   const notes = [];
@@ -92,7 +93,7 @@ const filters = [
 const sorts = [
   ['지원 우선순위', null],
   ['백분위 격차', (a,b)=>b.gap-a.gap],
-  ['2027 모집인원', (a,b)=>b.seats-a.seats],
+  ['2027 모집인원', (a,b)=>(b.seatText?0:b.seats)-(a.seatText?0:a.seats)],
   ['모집인원 증가폭', (a,b)=>(b.delta??-Infinity)-(a.delta??-Infinity)],
 ];
 
@@ -201,14 +202,23 @@ export function renderStrategyDocument(report, strategy, catalog) {
     return panel;
   })];
 
-  const {rows,schedule} = analysis;
+  const {schedule} = analysis;
+  const rows=analysis.rows.map(row=>{
+    const item=report.schools.find(s=>s.school.replace('대학교','대')===row.school);
+    const entry=item?.rows.find(r=>r[0]===row.major&&r[2]===row.campus&&r[3]===row.track)?.admission.entries[0];
+    const text=entry&&selectionText(entry);
+    if(text)return {...row,seatText:text,delta:null};
+    const prior=pastSelection(catalog?.history,item?.school||row.school,row.campus,row.track,entry?.unit||row.major)[1];
+    if(/공동|최대|미확인/.test(prior))return {...row,delta:null};
+    return row.kind==='최대 모집인원'?{...row,seatText:seatText(row),delta:null}:row;
+  });
   const open = rows.filter(row=>!row.closed&&row.track==='일반');
   const comparisons = rows.filter(r=>r.delta!=null);
   const metrics = el('dl', null, 'strat-metrics');
   for (const [label,value,detail] of [
     ['안정·적정',open.filter(r=>r.gap>=0).length+'개','접수 마감 전 일반편입 후보'],
     ['도전',open.filter(r=>r.gap<0).length+'개','접수 마감 전 일반편입 후보'],
-    ['모집인원 증가',comparisons.filter(r=>r.delta>0).length+'개','비교 가능 '+comparisons.length+'개 중 · 상한 포함'],
+    ['모집인원 증가',comparisons.filter(r=>r.delta>0).length+'개','비교 가능 '+comparisons.length+'개 중 · 공동 정원과 상한 제외'],
   ]) {
     const stat=el('div');
     const description=el('dd');

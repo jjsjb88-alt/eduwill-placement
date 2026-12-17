@@ -91,7 +91,7 @@ function render(){
  if(tab===4&&s.reports.length){$('reportchoice').onchange=()=>readReport(+$('reportchoice').value).catch(e=>msg(e.message));readReport(+$('reportchoice').value).catch(e=>msg(e.message));}
 }
 function previewAdmissions(r){
- found=r.rows.map(row=>admissionRow(row,r.year,r.track));$('matches').innerHTML='<p class="note">'+r.year+'학년도 · '+r.track+' · '+r.total+'개 모집단위 (최대 100개 표시)</p>'+table(['대학·학과','모집','지원','경쟁률','자료 기준·출처',''],found.map((a,i)=>[admissionTitle(a),showval(a.seats),showval(a.apps),showval(a.rate),esc(a.asof||'')+' '+link(a.guide,'요강')+(a.note?'<details><summary>전형 정보</summary>'+esc(a.note)+'</details>':''),!s||permitted()?'<button data-admit="'+i+'">상담에 기록</button>':'']));
+ found=r.rows.map(row=>admissionRow(row,r.year,r.track));$('matches').innerHTML='<p class="note">'+r.year+'학년도 · '+r.track+' · '+r.total+'개 모집단위 (최대 100개 표시)</p>'+table(['대학·학과','모집','지원','경쟁률','자료 기준·출처',''],found.map((a,i)=>[admissionTitle(a),esc(admissionSeats(a)),showval(a.apps),showval(a.rate),esc(a.asof||'')+' '+link(a.guide,'요강')+(a.note?'<details><summary>전형 정보</summary>'+esc(a.note)+'</details>':''),!s||permitted()?'<button data-admit="'+i+'">상담에 기록</button>':'']));
 }
 function openDialog(html){$('dialogbody').innerHTML=html;$('dialog').showModal();}
 function file64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]);r.onerror=rej;r.readAsDataURL(file);});}

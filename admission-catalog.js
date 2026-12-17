@@ -1,5 +1,5 @@
-import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261209-skku';
-import {seatLookup} from './quotas/counseling-seats.js?v=20261210-hs-smu';
+import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261217-pools';
+import {seatLookup} from './quotas/counseling-seats.js?v=20261217-pools';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
 import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261208-department-links';
 

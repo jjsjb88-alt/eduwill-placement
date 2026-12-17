@@ -1,6 +1,7 @@
+import {selectionText,pastSelection} from './quotas/selection.js?v=20261217-pools';
 import {floorPanels} from './floor-history.js?v=20261211-school-low';
 import {departmentMatcher} from './department-search.js';
-import {renderStrategyDocument} from './counseling-strategy.js?v=20261210-hs-smu';
+import {renderStrategyDocument} from './counseling-strategy.js?v=20261217-pools';
 'use strict';
 /* Staff-only practice signal from observed national mocks and comparable papers. */
 (function(root){
@@ -577,6 +578,22 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     const heading=el('div',null,'seatHeading'),source=el('a','모집요강 보기 ↗');
     source.href='quotas/?school='+encodeURIComponent(row.admission.guideSlug==='dku-che'?'단국대학교(천안)':school.school);source.target='_blank';source.rel='noopener';
     heading.append(el('h3','2027 모집인원'),source);root.replaceChildren(heading,currentLine);
+    const entry=row.admission.entries.find(e=>e.limit);
+    if(entry){
+      currentLine.replaceChildren(el('strong',entry.selection+' · '+(entry.pool||'공동 인원 확인 필요')),el('span',entry.limit));
+      currentLine.className='selectionQuota';
+      root.append(el('small','최대 인원은 선발 상한입니다. 실제 인원은 이보다 적거나 0명일 수 있습니다.'));
+    }
+    const prior=pastSelection(reportCatalog.history,school.school,row.admission.currentCampus,track,row.admission.entries[0]?.unit||department);
+    if(prior.length){
+      const years=el('div',null,'selectionYears');
+      prior.forEach((label,i)=>{
+        if(!label)return;
+        const item=el('span');item.append(el('b',(2025+i)+'학년도 '),document.createTextNode(label));years.append(item);
+      });
+      if(prior.some(label=>label?.includes('추정')))years.append(el('small','공동 추정은 지원자 수 합계와 공시 경쟁률이 일치한 경우입니다.'));
+      root.append(years);
+    }
     if(row.admission.status==='offered'){const trend=el('div');root.append(trend);void showDepartmentTrend(trend,school.school,department,track);}
     if(!row[7])return;
     const historic=el('div','과거 모집인원을 불러오는 중입니다…');
@@ -592,16 +609,14 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
       });
       const entries=cohorts.flatMap(c=>c.entries);
       const counts=entries.map(r=>r[2]).filter(n=>n!=null);
-      const low=Math.min(...counts),high=Math.max(...counts);
-      const range=low===high?String(low):low+'~'+high;
-      const overview=counts.length?'과거 모집인원 '+range+'명 · '+entries.length+'건 중 '+counts.length+'건 확인':'과거 모집인원 확인 필요';
+      const overview='과거 합격 자료 '+entries.length+'건 중 모집인원 기록 '+counts.length+'건';
       const detail=el('details');detail.append(el('summary','연도별 모집인원과 합격자 기록'));
       historic.replaceChildren(el('p',overview),detail);
       if(row[10]?.length){
         const totals=[...(mask&1?['영어 '+entries.reduce((n,r)=>n+(r[3]||0),0)+'건']:[]),...(mask&2?['수학 '+entries.reduce((n,r)=>n+(r[4]||0),0)+'건']:[])];
         historic.prepend(el('p','개편 전 합격 기록 · '+row[10].join(' + ')+' · '+totals.join(' / ')));
       }
-      if(cohorts.length>1)detail.append(el('p','개편 전 명칭별 이력입니다. 기록 수는 과목별이며 모집인원은 요강에서 확인한 수치입니다.'));
+      if(cohorts.length>1)detail.append(el('p','개편 전 명칭별 이력입니다. 기록 수는 과목별이며 모집인원은 당시 자료에 적힌 값입니다.'));
       for(const {name,type,entries} of cohorts){
         const table=el('table'), header=el('tr'), tbody=el('tbody');
         table.append(el('caption',name+' · '+type+'편입'));
@@ -610,8 +625,11 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
         const thead=el('thead');thead.append(header);table.append(thead,tbody);
         for(const [year,campus,seats,english,math,source] of entries){
           const tr=el('tr'), count=el('td');
-          if(source){const a=el('a',seats+'명');a.href=source;a.target='_blank';a.rel='noopener';count.append(a);}
-          else count.textContent=seats!=null?seats+'명':'확인 필요';
+          const raw=seats==null?'확인 필요':seats+'명';
+          const yearText=pastSelection(reportCatalog.history,school.school,campus||row.admission.currentCampus,type,name)[Number(year)-2025];
+          const value=yearText||raw+(seats==null?'':' · 선발 방식 미확인');
+          if(source){const a=el('a',value);a.href=source;a.target='_blank';a.rel='noopener';count.append(a);}
+          else count.textContent=value;
           tr.append(el('td',year+(/\([^)]+\)$/.exec(campus)?.[0]||'')),count);
           if(mask&1)tr.append(el('td',english+'건'));
           if(mask&2)tr.append(el('td',math+'건'));
@@ -627,7 +645,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
           const source=el('details');
           source.append(el('summary',k.split('|')[2]+' · '+[...new Set(rs.map(r=>r[0]))].sort().join('·')+'학년도'));
           for(const [y,c,seats,en,ma,url] of rs){
-            const line=el('p',y+'학년도 '+c+' · '+(seats==null?'모집인원 미확인':'모집 '+seats+'명')+' · 영어 '+(en||0)+'건 / 수학 '+(ma||0)+'건');
+            const line=el('p',y+'학년도 '+c+' · '+(seats==null?'모집인원 미확인':'모집 '+seats+'명 · 선발 방식 미확인')+' · 영어 '+(en||0)+'건 / 수학 '+(ma||0)+'건');
             if(url){const a=el('a',' 모집 근거 ↗');a.href=url;a.target='_blank';a.rel='noopener';line.append(a);}
             source.append(line);
           }
@@ -683,14 +701,19 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
     const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles,strategy]=await Promise.all([
       loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261217-record-fix'),
-      import('./admission-catalog.js?v=20261210-hs-smu'),import('./history-evidence.js?v=20261201-integrity-1'),
+      import('./admission-catalog.js?v=20261217-pools'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
       access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles,
       access.counselingStrategy&&loadSupplement(match,'counseling-strategy')
     ]);
     if(token!==serial)return;
     $('status').textContent='올해 모집 여부와 판정 근거를 확인하고 있습니다…';
-    const catalog=await catalogModule.loadAdmissionCatalog(original.schools,{refresh,includeAll:true});
+    const [catalog,history]=await Promise.all([
+      catalogModule.loadAdmissionCatalog(original.schools,{refresh,includeAll:true}),
+      fetch('./quotas/selection-history.json?v=20261217-pools',{signal:AbortSignal.timeout(6000)})
+        .then(res=>res.ok?res.json():null).catch(()=>null)
+    ]);
+    catalog.history=history;
     if(token!==serial)return;
     reportModel=model;historicalModel=historyModule;currentMatch=match;reportCatalog=catalog;
     if(access.examRadar)original.examFit=radar?.fitFields?{attempts:radar.attempts,fields:radar.fitFields}:undefined;
@@ -852,10 +875,13 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     if(state.provisional&&state.eligible)return '2027 모집표 미연결';
     if(state.status!=='offered')return state.issues.find(i=>['guide-load','unverified-guide','unknown-admission'].includes(i.code))?.text||'올해 모집 확인 필요';
     return state.entries.map(e=>{
+      if(e.limit)return selectionText(e);
+      if(e.individual)return '개별 모집 '+e.seats+'명';
       const pool=e.group||(e.shared?e.unit:null);
       const group=pool&&shownGroups?JSON.stringify([e.campus||state.currentCampus,track,pool]):null;
       const shown=group&&shownGroups.has(group);
       if(group)shownGroups.add(group);
+      if(pool&&selectionText(e))return shown?pool.replace(/ 공동$/,'')+' 공동 선발':selectionText(e);
       return [e.label,Number.isFinite(e.seats)&&!shown?e.seats+'명':''].filter(Boolean).join(' ')||(shown?'공동 모집':'');
     }).join(' / ')||'2027 모집 확인';
   }
@@ -934,6 +960,10 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
         if(state.naturalEnglish)meta.prepend(el('strong','필기 영어만','englishExamBadge'));
         const quote=admissionText(state,shownGroups,t);
         const quota=el('small',quote,'currentSeats');
+        if(state.entries[0]?.limit){
+          const e=state.entries[0];
+          quota.replaceChildren(el('strong',e.selection),' · '+[e.pool,e.limit].filter(Boolean).join(' · '));
+        }
         const seats=compact&&state.status==='offered'&&state.entries.length===1?state.entries[0].seats:null;
         if(Number.isInteger(seats))quota.replaceChildren(el('strong',seats+'명'));
         title.append(quota);
