@@ -59,6 +59,32 @@ test('conflicting duplicate verdicts require review and cannot confirm a choice'
   const a=row('경영학부 경영학전공'),b=row('파이낸스회계학부/파이낸스보험경영학전공','일반','','도전');b[8]=[point(90,95,98)];
   const [r]=get('국민대학교',[a,b]);assert.equal(r.admission.eligible,false);assert.equal(r.admission.canApply,false);assert(r.admission.issues.some(i=>i.code==='conflicting-evidence'));
 });
+test('verified current applications can be recorded independently of the four historical reviews',()=>{
+  const sejongReach=row('국제학부/영어영문학전공,일어일문학전공,중국통상학전공','일반','','도전');
+  sejongReach[8]=[point(90,95,98)];
+  const life=row('생명공학','학사');
+  life[1]='자연';
+  const cases=[
+    ['서강대학교','국어국문학과','일반','short-name',1,[row('국어국문학')]],
+    ['세종대학교','국제학부','일반','conflicting-evidence',8,[
+      row('국제학부/영어영문학,일어일문학,중국통상학'),sejongReach]],
+    ['가톨릭대학교','생명공학과','학사','missing-campus',14,[life]],
+    ['중앙대학교','경제학부','학사','selection-method',4,[row('경제학부','학사')]]
+  ];
+  for(const [name,department,track,issue,seats,rows] of cases){
+    const result=run(school(name,rows)).schools[0];
+    const resolved=historicalRows(result).find(r=>r[0]===department&&r[3]===track);
+    assert.ok(resolved,department);
+    assert.equal(resolved.admission.status,'offered',department);
+    assert.equal(resolved.admission.entries[0].seats,seats,department);
+    assert.equal(resolved.admission.eligible,false,department);
+    assert.ok(resolved.admission.issues.some(i=>i.code===issue),department);
+    const record={school:name,department,track,campus:resolved[2],field:resolved[1],verdict:resolved.admission.label};
+    const policy=createApplicationPolicy([result]);
+    const [change]=planApplicationChange(record,true,new Set(),policy);
+    assert.deepEqual(change,{row:{...record,verdict:'판정 자료 없음'},confirmed:true});
+  }
+});
 test('renamed electronics are deduplicated for bachelor as well as general admission',()=>{
   const result=get('국민대학교',['일반','학사'].flatMap(t=>['전자공학부/지능전자공학전공','전자공학부/에너지전자융합전공'].map(n=>row(n,t))));
   assert.equal(result.length,2);for(const r of result){assert.equal(r.admission.duplicateCount,1);assert(r[0].includes('모빌리티전력전자융합전공'));}

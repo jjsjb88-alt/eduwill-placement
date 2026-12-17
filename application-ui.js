@@ -1,4 +1,4 @@
-import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} from './application-policy.js?v=20261217-diary';
+import {createApplicationPolicy,confirmedKeys,canConfirm,planApplicationChange} from './application-policy.js?v=20261217-record-fix';
 'use strict';
 (() => {
   const $=id=>document.getElementById(id), dialog=$('applicationDialog'), retry=$('recordRetry');

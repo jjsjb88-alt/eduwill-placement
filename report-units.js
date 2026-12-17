@@ -89,6 +89,14 @@ export function validateVerdict(row,metrics){
   }
   return issues;
 }
+// For these verified current units, the official intake can be recorded even
+// when the abbreviated or conflicting historical score link is still held.
+const verifiedCurrentApplications=new Set([
+  unitIdentity('서강대학교','서울','일반','국어국문학과'),
+  unitIdentity('세종대학교','서울','일반','국제학부'),
+  unitIdentity('가톨릭대학교','성심','학사','생명공학과')
+]);
+
 function fallbackAdmission(school,row,unit){
   if(closed.get(school)?.has(normalizeTrack(row[3])+'|'+normalizeUnit(row[0]))||row[14])return {status:'not_offered',entries:[{unit:unit?.name||row[0],status:'not_offered',label:'미선발'}]};
   if(unit?.year===ADMISSION_YEAR)return {status:unit.seats>0?'offered':'not_offered',entries:[{unit:unit.name,seats:unit.seats,status:unit.seats>0?'offered':'not_offered',label:unit.seats>0?'':'미선발',campus:unit.campus}]};
@@ -184,6 +192,12 @@ export function reconcileSchool(school,catalog,metrics){
     const serious=items.flatMap(x=>x.row.admission.issues).filter(x=>['missing-campus','mixed-campus','campus-mismatch','metric-mismatch','weighted-mismatch','invalid-range','verdict-mismatch'].includes(x.code));
     state.issues=[...new Map([...state.issues,...serious].map(x=>[x.code,x])).values()];
     if(serious.length){state.eligible=false;state.canApply=false;if(!row[14])state.label='확인 필요';}
+    if(!state.canApply&&!row[14]&&state.status==='offered'&&verifiedCurrentApplications.has(state.id)){
+      const current=catalog?.resolve(base,row[0],row[3],state.currentCampus);
+      state.canApply=current?.entries.some(entry=>entry.status==='offered'&&entry.seats>0&&
+        normalizeCampus(entry.campus)===state.currentCampus&&normalizeUnit(entry.unit)===normalizeUnit(row[0])&&
+        ['exact','verified'].includes(entry.match))??false;
+    }
     if(row[14])state.label='미선발';
     school.rows.push(row);school.reasons.push(reason);
   }

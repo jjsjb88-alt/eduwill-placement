@@ -33,7 +33,7 @@ export function planApplicationChange(row,confirmed,records,policy){
     const clean=recordFromKey(legacyRecordKey(row));
     if(!clean)throw Error('지원 기록 식별자를 확인해야 합니다.');
     // The display label changed, but confirmed records retain the existing Firestore enum.
-    const verdict=row.verdict==='성적 자료 없음'?'판정 자료 없음':row.verdict;
+    const verdict=['성적 자료 없음','확인 필요'].includes(row.verdict)?'판정 자료 없음':row.verdict;
     return [{row:{...clean,verdict},confirmed:true}];
   }
   return existing.map(key=>({row:{...recordFromKey(key),verdict:row.verdict},confirmed:false}));
