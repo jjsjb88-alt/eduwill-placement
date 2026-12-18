@@ -1,4 +1,5 @@
-import {sharedBand,showSharedBand} from './shared-band.js?v=20261217';
+import {sharedBand,showSharedBand} from './shared-band.js?v=20261217-overview';
+import {selectionScope} from './selection-scope.js?v=20261217';
 import {selectionText,pastSelection} from './quotas/selection.js?v=20261217-pools';
 import {floorPanels} from './floor-history.js?v=20261211-school-low';
 import {departmentMatcher} from './department-search.js';
@@ -307,7 +308,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
   const schoolBase=s=>s.split('(')[0].trim();
   let sharedLoad;
   function loadSharedBands(){
-    return sharedLoad??=Promise.all([sign('shared-bands-20261217:path'),sign('shared-bands-20261217:key')])
+    return sharedLoad??=Promise.all([sign('shared-bands-20261217-kw2:path'),sign('shared-bands-20261217-kw2:key')])
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{sharedLoad=null;return null;});
   }
   let recentData, recentLoad;
@@ -738,6 +739,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     }
     for(const school of data.schools)for(const row of school.rows)
       if(row.admission.eligible&&row[4]==='도전')challengeGaps.set(row,model.schoolCutoffDistance([row]));
+    $('scopeSchool').value='';
     report=data;$('choices').replaceChildren();$('status').textContent='';
     $('student').textContent=data.name;$('branch').textContent=data.branch+' · '+data.asof.replaceAll('-','.')+' 기준';
     [$('english').textContent,$('math').textContent]=data.metrics;
@@ -948,7 +950,19 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     $('schoolPastScores').textContent=schoolScores.length?'기출 OMR · '+schoolScores.map(([year,,subject,score,max])=>year+' '+subject+' '+scoreText(score,max)).join(' · '):'';
     const q=normalize($('department').value),field=$('field').value,track=$('track').value;
     const matchesName=departmentMatcher(q);
-    const matching=(school?.rows||[]).filter(row=>reportModel.matchesTrack(track,row)&&
+    const units=(school?.rows||[]).filter(row=>reportModel.matchesTrack(track,row));
+    const scopes=new Map();
+    for(const row of units){
+      if(!reportModel.matchesField(field,school.school,row))continue;
+      const info=selectionScope(row.admission,row[3]);
+      if(info)scopes.set(info.key,info);
+    }
+    const pickerGroup=$('poolGroup'),prior=pickerGroup.value;
+    pickerGroup.replaceChildren(new Option('전체 모집단위',''),...[...scopes.values()].map(info=>new Option(info.label,info.key)));
+    if(scopes.has(prior))pickerGroup.value=prior;
+    $('poolFilter').hidden=!scopes.size;
+    $('poolHint').textContent=scopes.get(pickerGroup.value)?.note||'선발 묶음을 선택하면 함께 뽑는 모집단위만 보입니다. 학교 판정은 그대로 유지됩니다.';
+    const matching=units.filter(row=>(!pickerGroup.value||selectionScope(row.admission,row[3])?.key===pickerGroup.value)&&
       [row[0],...(row.admission.sources.map(s=>s.department)),...(school.majors?.[row[0]]||[]),row.admission.placement?.faculty||''].some(matchesName));
     const rows=matching.filter(row=>reportModel.matchesField(field,school.school,row));
     $('allFields').hidden=matching.length===rows.length;$('allFields').textContent='계열 전체로 보기 ('+matching.length+'건)';
@@ -1035,9 +1049,9 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
       }
       elements.push(el('p',message,'emptyAssessment'));
     }
-    if(guideOnly.length){const group=el('details',null,'reviewGroup');group.dataset.admissionOnly='true';group.open=!!q||!active.length;
+    if(guideOnly.length){const group=el('details',null,'reviewGroup');group.dataset.admissionOnly='true';group.open=!!q||!!pickerGroup.value||!active.length;
       group.append(el('summary','2027 모집 확인 · 성적 자료 없음 '+guideOnly.length+'개'),...build(guideOnly));elements.push(group);}
-    if(review.length){const group=el('details',null,'reviewGroup');group.open=!!q||!active.length;group.append(el('summary','확인 필요 '+review.length+'개'),el('p','연결 근거 또는 모집·성적 정보를 확인한 뒤 현재 판정에 반영합니다.'),...build(review));elements.push(group);}
+    if(review.length){const group=el('details',null,'reviewGroup');group.open=!!q||!!pickerGroup.value||!active.length;group.append(el('summary','확인 필요 '+review.length+'개'),el('p','연결 근거 또는 모집·성적 정보를 확인한 뒤 현재 판정에 반영합니다.'),...build(review));elements.push(group);}
     if(closed.length){const group=el('details',null,'closedGroup');group.open=!!q;group.append(el('summary','2027 미선발 · 과거 자료 '+closed.length+'개'),...build(closed));elements.push(group);}
     $('rows').replaceChildren(...elements);sortChallengeDepartments($('rows'));$('rows').scrollTop=0;
     $('schoolAnalysis').hidden=!school;
@@ -1064,7 +1078,11 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
   function renderSchools(){
     const field=$('field').value, track=$('track').value;
     const view=report.views[field+'|'+track];
-    const visible=view.filter(([,b])=>band==='전체'||b===band);
+    const scope=$('scopeSchool').value;
+    const visible=view.filter(([i,b])=>(band==='전체'||b===band)&&(!scope||report.schools[i].rows.some(row=>
+      reportModel.matchesTrack(track,row)&&reportModel.matchesField(field,report.schools[i].school,row)&&
+      selectionScope(row.admission,row[3])?.scope===scope)));
+    $('poolGroup').value='';
     const practice=practiceResults(report);
     const fitting=new Set(report.examFit?.fields?.[field]);
     const fits=([i,b])=>b!=='판정 자료 없음'&&fitting.has(report.schools[i].school);
@@ -1102,7 +1120,8 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     if(!visible.length)$('schools').textContent='판정할 수 있는 학교가 없습니다.';
     renderRows();
   }
-  $('track').onchange=$('field').onchange=()=>{band='전체';$('department').value='';renderSchools();};
+  $('poolGroup').onchange=()=>{$('department').value='';renderRows();};
+  $('scopeSchool').onchange=$('track').onchange=$('field').onchange=()=>{band='전체';$('department').value='';renderSchools();};
   $('department').oninput=renderRows;
   $('allFields').onclick=()=>{
     $('field').value='전체';

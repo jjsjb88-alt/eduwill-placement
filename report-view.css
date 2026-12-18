@@ -114,6 +114,10 @@ main:has(#report:not([hidden])){max-width:1480px}
 .schoolIntegrity{margin:0 0 10px;padding:7px 9px;background:#edf1e8;font-size:.78rem;font-variant-numeric:tabular-nums}
 .selectionYears{display:flex;gap:4px 18px;flex-wrap:wrap;margin:10px 0}
 .selectionYears small{flex-basis:100%}
+#poolFilter:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;margin:10px 0;padding:10px 0;border-block:1px solid var(--line);font-size:.88rem}
+#poolFilter label{color:var(--green);font-weight:600;max-width:100%}
+#poolGroup{max-width:100%;font-size:.88rem;font-weight:400;margin-left:4px}
+#poolHint{display:block;font-size:.8rem;color:var(--sub);line-height:1.6}
 .sharedBand{border-left:3px solid var(--green);background:#f2f5ef;padding:12px 16px;margin:0 0 16px;line-height:1.55}
 .sharedBand h3{margin:0;color:var(--green);font-size:.98rem}
 .sharedBand p{margin:4px 0 0;font-size:.84rem}

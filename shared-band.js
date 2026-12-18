@@ -1,12 +1,15 @@
+import {selectionScope} from './selection-scope.js?v=20261217';
+
 // Compare only released cohorts for the current guide's exact selection unit.
 export function sharedBand(state,track,bands){
-  if(state.status!=='offered'||state.entries.length!==1)return null;
-  const entry=state.entries[0],group=entry.group||entry.pool?.replace(/ 공동 \d+명$/,'');
-  if(!group||entry.individual)return null;
+  const current=selectionScope(state,track);
+  if(!current)return null;
+  const group=current.name,entry=state.entries[0];
   const cohort=bands?.find(([slug,campus,t,label,names])=>slug===state.guideSlug&&
     (!campus||campus===state.currentCampus)&&track===t&&label===group&&names.includes(entry.unit));
-  const quota=entry.pool&&entry.limit?[entry.pool,entry.limit].join(' · '):'';
-  return {group,quota,subjects:cohort?.[5],failed:bands==null};
+  const quota=[current.seats,entry.limit].filter(Boolean).join(' · ');
+  return {group,quota,note:current.note,subjects:cohort?.[5],failed:bands==null,
+    facultyCount:state.guideSlug==='kw'&&['인문사회과학대학','정책법학대학'].includes(group)};
 }
 
 export function showSharedBand(el,comparison,metrics,englishOnly){
@@ -14,9 +17,10 @@ export function showSharedBand(el,comparison,metrics,englishOnly){
   const box=el('section',null,'sharedBand');
   box.append(el('h3',group+' · 공동선발 참고'));
   if(quota)box.append(el('strong',quota));
+  if(comparison.note)box.append(el('p',comparison.note));
   if(!subjects){
     box.append(el('p',failed?'공동선발 비교 자료를 불러오지 못했습니다. 다시 조회해 주세요.':
-      '이 범위로 함께 선발한 해의 합격 자료가 충분하지 않습니다. 학과별 판정만 참고하세요.'));
+      '같은 범위로 선발한 과거 합격자 구간은 확인되지 않았습니다. 학과별 판정이 있으면 참고용으로 보세요.'));
     return box;
   }
   box.append(el('p','공동선발 연도의 합격자 모의고사 백분위 중간 50%입니다. 학과 판정에는 합산하지 않습니다.'));
@@ -29,7 +33,7 @@ export function showSharedBand(el,comparison,metrics,englishOnly){
       const side=score<low?'하한 미만':score>high?'상한 초과':'구간 안';
       line.append(el('span','학생 '+score.toFixed(1)+' · '+side));
     }else line.append(el('span','학생 백분위 없음'));
-    line.append(el('small',years.join('·')+'학년도 · '+units+'개 모집단위 · '+count+'건'+(count<10?' · 소표본':'')));
+    line.append(el('small',years.join('·')+'학년도 · '+units+(comparison.facultyCount?'개 학과·학부 · ':'개 모집단위 · ')+count+'건'+(count<10?' · 소표본':'')));
     box.append(line);
   }
   box.append(el('small','소속 학과와 모집인원은 해마다 달라질 수 있습니다. 이 구간은 상담용 참고치입니다.'));
