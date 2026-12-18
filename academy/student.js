@@ -30,12 +30,22 @@ function render(s){
     $('content').innerHTML=head+'<div class="studentcard"><h2>'+(s.submitted?'답안 저장 완료':'출석 접수 완료')+'</h2><p>교직원 화면과 연결되면 결과가 자동으로 표시됩니다.</p></div>';
   }else if(attempt && s.opened){
     $('content').innerHTML=head+'<form id="exam"><div class="testmeta"><b>'+attempt.number+'차 응시</b><span>'+s.count+'문항 · '+s.cutoff+'점 이상 통과</span><span id="answered" aria-live="polite">0 / '+s.count+'</span><progress max="'+s.count+'" value="0" aria-label="응답 문항 수"></progress></div>'+attempt.questions.map((q,i)=>'<fieldset><legend><small>'+String(i+1).padStart(2,'0')+'</small>'+esc(q.word)+'</legend><div class="answers">'+q.choices.map((c,j)=>'<label><input type="radio" required name="q'+i+'" value="'+j+'">'+esc(c)+'</label>').join('')+'</div></fieldset>').join('')+'<button class="primary" type="submit">답안 제출하고 채점</button></form>';
+    // 새로고침·화면 갱신으로 고른 답이 사라지지 않도록 이 탭에 임시 저장한다(같은 문항일 때만 복원).
+    const draft='draft:'+room+':'+s.id+':'+attempt.id,words=attempt.questions.map(q=>q.word).join('|');
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(draft)||'null');
+      if(saved&&saved.words===words)saved.answers.forEach((v,i)=>{if(!Number.isInteger(v))return;const box=$('exam').querySelector('input[name="q'+i+'"][value="'+Number(v)+'"]');if(box)box.checked=true;});
+    }catch{sessionStorage.removeItem(draft);}
     $('exam').onchange=()=>{
+      const values=new FormData($('exam'));
+      sessionStorage.setItem(draft,JSON.stringify({words,answers:attempt.questions.map((_,i)=>values.has('q'+i)?Number(values.get('q'+i)):null)}));
       const n=$('exam').querySelectorAll('input:checked').length;
       $('answered').textContent=n+' / '+s.count;
       $('exam').querySelector('progress').value=n;
     };
-    $('exam').onsubmit=e=>{e.preventDefault();const values=new FormData(e.target);run('submit',{attemptId:attempt.id,answers:attempt.questions.map((_,i)=>Number(values.get('q'+i)))});};
+    $('exam').onchange();
+    $('exam').onsubmit=async e=>{e.preventDefault();const values=new FormData(e.target);
+      if(await run('submit',{attemptId:attempt.id,answers:attempt.questions.map((_,i)=>Number(values.get('q'+i)))}))sessionStorage.removeItem(draft);};
   }else{
     const pass=last!==undefined && last>=s.cutoff;
     const title=last!==undefined?(pass?'통과했습니다':'재시험 대상입니다'):(s.title?'시험을 시작할 수 있습니다':'출석했습니다');
@@ -46,7 +56,7 @@ function render(s){
 }
 async function run(action,payload){
   if(busy)return;busy=true;
-  try{const s=await api('/api/student/'+action,payload,token);notice();render(s);window.scrollTo(0,0);}catch(e){notice(e.message);}finally{busy=false;}
+  try{const s=await api('/api/student/'+action,payload,token);notice();render(s);window.scrollTo(0,0);return true;}catch(e){notice(e.message);return false;}finally{busy=false;}
 }
 async function restore(){
   if(!token){login();return;}

@@ -99,11 +99,13 @@ function showRosterLinks(){
   for(const p of people){
     if(!p.classroom||p.status!=='등록'||(branch!=='본부'&&p.branch!==branch))continue;
     const query=new URLSearchParams({branch:p.branch,classroom:p.classroom}).toString();
-    if(!classes.has(query))classes.set(query,{name:(branch==='본부'?p.branch+' ':'')+p.classroom,count:0});
-    classes.get(query).count++;
+    if(!classes.has(query))classes.set(query,{name:(branch==='본부'?p.branch+' ':'')+p.classroom,count:0,due:0});
+    const room=classes.get(query);
+    room.count++;
+    if(window.ReviewPlan&&ReviewPlan.build(p.grades,day(),{days:1}).schedule[0].words.length)room.due++;
   }
   $('classLinks').innerHTML=[...classes].sort((a,b)=>a[1].name.localeCompare(b[1].name,'ko')).map(([q,r])=>
-    '<a href="./class.html?'+esc(q)+'">'+icon('clipboard-check')+'<b>'+esc(r.name)+'</b><span>'+r.count+'명</span>'+icon('chevron-right')+'</a>').join('')||
+    '<a href="./class.html?'+esc(q)+'">'+icon('clipboard-check')+'<b>'+esc(r.name)+'</b><span>'+r.count+'명'+(r.due?' · 오늘 복습 '+r.due+'명':'')+'</span>'+icon('chevron-right')+'</a>').join('')||
     '<p class="note">학생관리에서 수강반을 지정하면 여기에 출석부가 표시됩니다.</p>';
 }
 function quickMatches(){

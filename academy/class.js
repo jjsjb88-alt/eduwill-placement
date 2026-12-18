@@ -158,14 +158,20 @@ async function board(){
 let reviewPeople=[];
 async function drawReview(data,serial){
   if(!window.ReviewView)return;
-  if(!window.Academy){$('review-summary').innerHTML='<p class="note">학생별 오답 기록은 학사운영실 계정에서 확인할 수 있습니다.</p>';$('review-print-class').hidden=true;return;}
+  if(!window.Academy){$('review-summary').innerHTML='<p class="note">학생별 오답 기록은 학사운영실 계정에서 확인할 수 있습니다.</p>';$('review-print-class').hidden=$('copy-messages').hidden=true;return;}
   const all=await api('/api/students');
   if(serial!==sequence)return;
   reviewPeople=all.filter(p=>p.branch===data.branch&&p.classroom===data.classroom&&p.status==='등록');
   $('review-summary').innerHTML=ReviewView.classSection(reviewPeople);
-  $('review-print-class').hidden=!reviewPeople.length;
+  $('review-print-class').hidden=$('copy-messages').hidden=!reviewPeople.length;
 }
 $('review-print-class').onclick=()=>{if(reviewPeople.length)ReviewView.print(reviewPeople);};
+$('copy-messages').onclick=async()=>{
+  const due=reviewPeople.filter(p=>ReviewPlan.build(p.grades,ReviewView.today()).words.length);
+  if(!due.length){notice('전달할 오답 복습이 없습니다.');return;}
+  const ok=await ReviewView.copy(due.map(p=>ReviewView.messageFor(p)).join('\n\n────────\n\n'));
+  notice(ok?'오답이 있는 학생 '+due.length+'명의 복습 문구를 복사했습니다.':'복사하지 못했습니다.');
+};
 $('copy-retest').onclick=async()=>{
   const data=key(),rows=roster.filter(p=>p.state==='재시험'||p.state==='미응시');
   if(!rows.length){notice('재시험·미응시 학생이 없습니다.');return;}
