@@ -59,3 +59,13 @@ test('복습 플래너 화면은 단어를 이스케이프하고 오답이 없�
   assert.match(window.ReviewView.section({grades:[]},'2026-12-11'),/오답이 아직 없습니다/);
   assert.match(window.ReviewView.classSection([],'2026-12-11'),/등록된 학생이 없습니다/);
 });
+
+test('채점 기록의 정답 뜻을 최근 기록 우선으로 붙이고 오늘 문구에만 표시한다',()=>{
+  const grades=[{...g('2026-12-01',['abate']),meanings:{abate:'옛 뜻'}},{...g('2026-12-09',['abate','vivid']),meanings:{abate:'줄다'}}];
+  const p=plan.build(grades,'2026-12-10');
+  assert.equal(p.words.find(w=>w.word==='abate').meaning,'줄다');
+  assert.equal(p.words.find(w=>w.word==='vivid').meaning,'');
+  const text=plan.message('가상하나',p);
+  assert.match(text,/12\/10\(목\) .*abate\(줄다\)/);
+  assert.doesNotMatch(text,/12\/12\(토\) .*\(줄다\)/);
+});

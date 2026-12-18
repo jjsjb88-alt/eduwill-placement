@@ -25,16 +25,24 @@
     return byWord;
   }
 
+  // 자동 채점이 남긴 정답 뜻(grades[].meanings). 최근 기록을 우선한다.
+  function meaningsOf(grades,today){
+    const found=new Map();
+    for(const g of [...(grades||[])].filter(g=>g?.kind==='데일리'&&valid(g.date)&&g.date<=today).sort((a,b)=>b.date.localeCompare(a.date)))
+      for(const [w,m] of Object.entries(g.meanings||{}))if(!found.has(clean(w))&&clean(m))found.set(clean(w),clean(m));
+    return found;
+  }
+
   function build(grades,today,{days=7}={}){
     if(!valid(today))throw Error('기준일 형식이 올바르지 않습니다.');
-    const words=[];
+    const words=[],meaning=meaningsOf(grades,today);
     for(const [word,dates] of misses(grades)){
       const list=[...dates].filter(d=>d<=today).sort();
       if(!list.length)continue;
       const last=list.at(-1);
       const recent=list.filter(d=>toTime(today)-toTime(d)<REPEAT_WINDOW*DAY);
       const reviews=INTERVALS.map(n=>addDays(last,n));
-      words.push({word,count:list.length,first:list[0],last,repeat:recent.length>=2,reviews});
+      words.push({word,meaning:meaning.get(word)||'',count:list.length,first:list[0],last,repeat:recent.length>=2,reviews});
     }
     words.sort((a,b)=>b.count-a.count||b.last.localeCompare(a.last)||a.word.localeCompare(b.word,'ko'));
     const schedule=[];
@@ -72,7 +80,8 @@
   function message(name,plan){
     const lines=[name+' 학생 어휘 오답 복습 플래너 ('+label(plan.today)+' 기준)'];
     if(!plan.words.length)return lines.concat('기록된 데일리 오답이 없습니다. 지금처럼 유지하세요!').join('\n');
-    for(const s of plan.schedule)if(s.words.length)lines.push('· '+label(s.date)+' '+s.words.join(', '));
+    const withMeaning=w=>{const m=plan.words.find(x=>x.word===w)?.meaning;return m?w+'('+m+')':w;};
+    for(const [i,s] of plan.schedule.entries())if(s.words.length)lines.push('· '+label(s.date)+' '+s.words.map(i===0?withMeaning:w=>w).join(', '));
     if(plan.repeat.length)lines.push('★ 반복 오답(매일 확인): '+plan.repeat.join(', '));
     lines.push('뜻을 가리고 말해 본 뒤, 틀린 단어는 3번 써 보세요.');
     return lines.join('\n');

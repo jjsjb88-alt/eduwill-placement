@@ -28,3 +28,5 @@
   .rv-word{border-color:#999}
   .rv-tip{margin-top:10px}
 }
+.rv-key{font-size:12px;line-height:1.8}
+@media print{.rv-key{break-inside:avoid}}

@@ -1,3 +1,13 @@
+## 2026-12-18 학생 오답 표시와 비공개 원본 동기화
+
+학사운영실은 비공개 `jjsjb88-alt/transfer-operations`의 `academic/build.cjs`가 `web/`·`classroom/`·`academic/`에서 통째로 생성한다. 이 PR의 앞선 변경을 원본에 옮기지 않으면 다음 빌드가 덮어쓰므로 원본 브랜치 `claude/upbeat-thompson-5l8x25`(기준 `improve/academic-library-applications`)에 반영했고, 이번 `academy/` 파일은 그 빌드 결과다(`diary.enc`는 원본 일정 자료가 없어 기존 파일 유지). 변경 전 원본 빌드가 배포본과 바이트 단위로 같음(class.html 줄바꿈만 다름)을 먼저 확인했다.
+
+- 채점 시 틀린 단어·고른 뜻·정답 뜻을 입실 기록 `review`와 성적 `meanings`에 저장. 학생 결과 화면에 틀린 단어 목록과 1·3·7일 복습 날짜를 표시한다. 구형 정답표 수업은 재시험 문항이 같아 통과 전 정답 뜻을 숨긴다. Firestore 규칙 변경 없음(교직원만 입실 기록 갱신).
+- 교직원 복습지에 정답 확인, 학생 전달 문구에 오늘 단어의 뜻. 기존 기록에는 `meanings`가 없어 뜻 없이 표시된다.
+- 학생 일정 공유 만료(2027-04-01)는 `diary.rules`가 강제하는 운영 정책이다. 원본 `academic/cycle.js`로 학년도 값을 모으고 학년도 전환 점검표를 원본 README에 남겼다. 규칙은 바꾸지 않았다.
+
+검증: `node --test tests/*.test.*` 102개, `node scripts/verify-academy.mjs` 46/46(학생 오답 목록·이스케이프·구형 정답 숨김·복습지 정답 확인 추가), 원본 `node academic/test-quiz.mjs`(기존 채점과 같은 오답). 실제 Firebase로 채점·저장하는 흐름과 `build-placement.cjs`(외부 원본 필요)는 이 환경에서 실행하지 못했다. 배포 전 원본 README의 `node academic/verify.cjs --pair`로 가상 학생 두 명의 응시·재시험을 확인할 것.
+
 ## 2026-12-18 학사운영실 화면 자동 검사
 
 `scripts/verify-academy.mjs`가 `academy/`를 임시 폴더로 복사해 `academy.js`를 합성 스텁 `scripts/academy-stub.js`로 바꾼 뒤 Chromium으로 업무 홈·학생 상세 플래너·반 출석부(일괄 복사·명단·일괄 인쇄)·학생 응시(이전 키 이관·답 복원·제출 후 삭제)를 1280px·390px에서 검사한다. 로컬 38/38 통과. 미응답 복원 버그를 다시 넣으면 4건 FAIL·종료코드 1로 잡히는 것을 확인했다. CI의 회귀 작업이 `academy/`를 체크아웃하지 않아 PR #5의 `review-plan` 테스트가 실패하던 것을 고치고, 화면 검사를 `academy-ui` 작업으로 추가했다(실패 시 화면 아티팩트 업로드). 스텁은 번들 로직을 대신하므로 실제 Firebase 동작은 검증하지 않는다.

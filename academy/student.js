@@ -22,6 +22,15 @@ function login(){
     token=res.token;sessionStorage.setItem(storeKey,token);notice();render(res.state);
   }catch(e){notice(e.message);}finally{busy=false;}};
 }
+// 채점 직후 오답 확인. 구형 정답표 수업은 통과 전까지 정답 뜻이 비어 온다.
+function reviewCard(items){
+  const day=n=>{const d=new Date(Date.now()+n*864e5);return new Intl.DateTimeFormat('ko-KR',{month:'numeric',day:'numeric',weekday:'short',timeZone:'Asia/Seoul'}).format(d);};
+  const plan='<p class="muted">복습 일정: '+[1,3,7].map(day).join(' · ')+' (틀린 단어를 뜻을 가리고 다시 확인하세요)</p>';
+  if(!items.length)return '<p class="muted">틀린 단어는 오답 복습 플래너에 자동으로 담깁니다.</p>'+plan;
+  return '<div class="review-list"><p class="over">틀린 단어 '+items.length+'개</p><ul>'+items.map(r=>'<li><b>'+esc(r.word)+'</b>'+
+    (r.answer?' <span>정답 '+esc(r.answer)+'</span>':'')+(r.chosen?' <small>내 답 '+esc(r.chosen)+'</small>':' <small>미응답</small>')+'</li>').join('')+'</ul>'+
+    (items.some(r=>!r.answer)?'<p class="muted">재시험을 통과하면 정답 뜻이 표시됩니다.</p>':'')+'</div>'+plan;
+}
 function render(s){
   current=s;
   const attempt=s.attempt,last=s.scores.at(-1);
@@ -50,7 +59,7 @@ function render(s){
     const pass=last!==undefined && last>=s.cutoff;
     const title=last!==undefined?(pass?'통과했습니다':'재시험 대상입니다'):(s.title?'시험을 시작할 수 있습니다':'출석했습니다');
     const sub=!s.opened?'오늘 입실·응시가 마감됐습니다.':last!==undefined?('통과 기준 '+s.cutoff+'점'):s.title?(s.count+'문항 · '+s.cutoff+'점 이상 통과'):'선생님이 시험을 열면 이 화면에 표시됩니다.';
-    $('content').innerHTML=head+'<div class="studentcard"><p class="over">'+(last!==undefined?'채점 결과':'수업 안내')+'</p>'+(last!==undefined?'<strong class="result-score">'+last+'<small>점</small></strong>':'')+'<h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p>'+(last!==undefined&&last<100?'<p class="muted">틀린 단어는 오답 복습 플래너에 자동으로 담깁니다. 선생님이 안내하는 1·3·7일 복습 일정에 맞춰 다시 확인하세요.</p>':'')+(s.scores.length>1?'<p class="muted">응시 기록 '+s.scores.map((x,i)=>(i+1)+'차 '+x+'점').join(' · ')+'</p>':'')+(s.opened&&s.title&&!pass?'<button id="start" class="primary">'+(last!==undefined?'재시험 시작':'시험 시작')+'</button>':'')+'</div>';
+    $('content').innerHTML=head+'<div class="studentcard"><p class="over">'+(last!==undefined?'채점 결과':'수업 안내')+'</p>'+(last!==undefined?'<strong class="result-score">'+last+'<small>점</small></strong>':'')+'<h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p>'+(last!==undefined&&last<100?reviewCard(s.review||[]):'')+(s.scores.length>1?'<p class="muted">응시 기록 '+s.scores.map((x,i)=>(i+1)+'차 '+x+'점').join(' · ')+'</p>':'')+(s.opened&&s.title&&!pass?'<button id="start" class="primary">'+(last!==undefined?'재시험 시작':'시험 시작')+'</button>':'')+'</div>';
     if($('start'))$('start').onclick=()=>run('start',{});
   }
 }

@@ -4,6 +4,7 @@
   const P=window.ReviewPlan;
   const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+  const meaningOf=(plan,w)=>plan.words.find(x=>x.word===w)?.meaning||'';
   const chips=words=>words.length?words.map(w=>'<span class="rv-word">'+h(w)+'</span>').join(''):'<span class="rv-none">—</span>';
 
   function scheduleTable(plan){
@@ -33,6 +34,7 @@
         rows.map((w,i)=>'<tr><td>'+(i+1)+'</td><td>'+h(w)+'</td><td></td><td>□</td></tr>').join('')+'</tbody></table>':
         '<p>복습할 오답이 없습니다.</p>')+
       '<h2>7일 복습 플래너</h2>'+scheduleTable(plan)+
+      (rows.some(w=>meaningOf(plan,w))?'<h2>정답 확인 (셀프 테스트 후)</h2><p class="rv-key">'+rows.map((w,i)=>(i+1)+'. '+h(w)+' — '+h(meaningOf(plan,w)||'뜻 기록 없음')).join('　')+'</p>':'')+
       '<p class="rv-tip">뜻을 가리고 말해 본 뒤, 틀린 단어는 3번 써 보세요.</p></article>';
   }
 

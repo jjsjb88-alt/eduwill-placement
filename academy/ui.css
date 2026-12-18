@@ -30,3 +30,8 @@
 .learner .result-score small{font-size:26px;margin-left:6px}
 .learner .studentcard button{margin-top:24px}
 @media(max-width:780px){.learner .student,.learner .bar{width:calc(100% - 40px)}.learner .answers label{font-size:14px;padding:10px 8px}.learner .testmeta{font-size:13px;gap:6px}}
+.learner .review-list{margin-top:18px;text-align:left}
+.learner .review-list ul{list-style:none;margin:6px 0 0;padding:0}
+.learner .review-list li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:8px 0;border-top:1px solid #e0e3e8;overflow-wrap:anywhere}
+.learner .review-list li span{font-weight:600}
+.learner .review-list li small{color:#606975}

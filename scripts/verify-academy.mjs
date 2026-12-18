@@ -63,9 +63,11 @@ try{
     await page.evaluate(()=>{window.print=()=>{window.__sheets=document.querySelectorAll('#review-print .rv-sheet').length;};});
     await page.click('[data-act=review-print]');
     check(t('학생 복습지 인쇄 1장'),await page.evaluate(()=>window.__sheets)===1);
+    check(t('복습지 정답 확인'),await page.evaluate(()=>document.querySelector('#review-print .rv-key')?.textContent.includes('abate — 줄다')));
     await page.click('[data-act=review-copy]');
     await page.waitForFunction(()=>document.getElementById('feedback').textContent);
-    check(t('학생 전달 문구 복사'),(await page.evaluate(()=>navigator.clipboard.readText())).includes('가상하나 학생 어휘 오답 복습 플래너'));
+    const message=await page.evaluate(()=>navigator.clipboard.readText());
+    check(t('학생 전달 문구 복사'),message.includes('가상하나 학생 어휘 오답 복습 플래너')&&message.includes('abate(줄다)'),message.slice(0,120));
     check(t('학생 상세 가로 넘침 없음'),await overflow()<=0);
     await shot('학생상세');
 
@@ -95,7 +97,14 @@ try{
     const keys=await page.evaluate(()=>[sessionStorage.getItem('class:r'),sessionStorage.getItem('bupyeong:r')]);
     check(t('이전 입실 키 이관'),keys[0]==='done'&&keys[1]===null,JSON.stringify(keys));
     const card=await page.textContent('#content');
-    check(t('결과 화면 복습 안내'),card.includes('오답 복습 플래너')&&!card.includes('부평'));
+    check(t('결과 화면 오답 목록'),card.includes('틀린 단어 2개')&&card.includes('정답 줄다')&&card.includes('내 답 늘다')&&card.includes('미응답')&&!card.includes('부평'),card.slice(0,120));
+    check(t('결과 화면 오답 이스케이프'),(await page.locator('.review-list i').count())===0&&card.includes('<i>vivid</i>'));
+    check(t('결과 화면 복습 일정'),/복습 일정: .+ · .+ · .+/.test(card));
+    await page.evaluate(()=>sessionStorage.setItem('class:r','legacy'));
+    await page.reload();
+    await page.waitForSelector('.review-list');
+    const legacy=await page.textContent('#content');
+    check(t('구형 정답표는 정답 숨김'),legacy.includes('재시험을 통과하면 정답 뜻이 표시됩니다')&&!legacy.includes('정답 줄다'));
     await shot('학생결과');
 
     // 학생 응시: 고른 답 보존(미응답은 비워 둠)
