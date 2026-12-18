@@ -153,7 +153,26 @@ async function board(){
     esc(p.attendance||'미확인')+'</td><td data-status="'+esc(p.state)+'"><span>'+esc(p.state)+'</span></td><td>'+ (p.scores.map((v,i)=>(i+1)+'차 <b>'+esc(v)+'점</b>').join(' · ')||'—')+
     '</td><td>'+(current&&p.state!=='소속 변경'?'<button data-id="'+esc(p.id)+'" data-name="'+esc(p.name)+'">확인</button>':'—')+'</td></tr>').join('');
   filterRoster();
+  drawReview(data,serial).catch(()=>{});
 }
+let reviewPeople=[];
+async function drawReview(data,serial){
+  if(!window.ReviewView)return;
+  if(!window.Academy){$('review-summary').innerHTML='<p class="note">학생별 오답 기록은 학사운영실 계정에서 확인할 수 있습니다.</p>';$('review-print-class').hidden=true;return;}
+  const all=await api('/api/students');
+  if(serial!==sequence)return;
+  reviewPeople=all.filter(p=>p.branch===data.branch&&p.classroom===data.classroom&&p.status==='등록');
+  $('review-summary').innerHTML=ReviewView.classSection(reviewPeople);
+  $('review-print-class').hidden=!reviewPeople.length;
+}
+$('review-print-class').onclick=()=>{if(reviewPeople.length)ReviewView.print(reviewPeople);};
+$('copy-retest').onclick=async()=>{
+  const data=key(),rows=roster.filter(p=>p.state==='재시험'||p.state==='미응시');
+  if(!rows.length){notice('재시험·미응시 학생이 없습니다.');return;}
+  const text=[data.branch+' '+data.classroom+' '+data.date+' 어휘 데일리 재시험·미응시 '+rows.length+'명',
+    ...rows.map(p=>'· '+p.name+' ('+p.id+') '+p.state+(p.scores.length?' · 최근 '+p.scores.at(-1)+'점':''))].join('\n');
+  notice(await ReviewView.copy(text)?'재시험·미응시 명단을 복사했습니다.':'복사하지 못했습니다.');
+};
 async function change(action,extra={}){
   if(busy)return;
   busy=true;

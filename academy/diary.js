@@ -13,18 +13,20 @@
   };
   const norm=s=>s.toLowerCase().replaceAll('대학교','대').replaceAll('여자대','여대').replace(/[\s()]/g,'');
   const pad=n=>String(n).padStart(2,'0');
-  const dateKey=(m,d)=>(m>=10?'2026':'2027')+'-'+pad(m)+'-'+pad(d);
+  // N학년도 편입 일정은 하반기(7~12월)가 N-1년, 상반기(1~6월)가 N년이다.
+  const dateKey=(year,m,d)=>(m>=7?year-1:year)+'-'+pad(m)+'-'+pad(d);
   const stamp=d=>d.slice(5,7)+'.'+d.slice(-2)+' ('+'일월화수목금토'[new Date(d+'T12:00:00').getDay()]+')';
   const parse=rows=>{
     const entries=[],dates=[];
     let week;
-    if(!rows[0][0].includes('2027학년도'))throw Error();
+    const year=Number(String(rows[0][0]).match(/(20\d\d)학년도/)?.[1]);
+    if(!year)throw Error();
     for(const [i,row] of rows.entries()){
       if(i<5)continue;
       if(/^\d+월\s*\d+일$/.test(row[0])){
         week=Array.from({length:7},(_,j)=>{
           const [,m,d]=row[j*3].match(/^(\d+)월\s*(\d+)일$/);
-          const key=dateKey(+m,+d);
+          const key=dateKey(year,+m,+d);
           if(new Date(key+'T12:00:00').getDay()!==j||dates.includes(key))throw Error();
           dates.push(key);
           return key;

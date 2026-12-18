@@ -1,8 +1,11 @@
 'use strict';
-const query=new URLSearchParams(location.search), room=query.get('room')||'', storeKey='bupyeong:'+room;
+const query=new URLSearchParams(location.search), room=query.get('room')||'', storeKey='class:'+room, legacyKey='bupyeong:'+room;
 const fixed=window.Academy&&query.get('v')==='2';
 let scanned=fixed&&new URLSearchParams(location.hash.slice(1)).get('code');
 if(fixed&&location.hash)history.replaceState(null,'',location.pathname+location.search);
+// 이전 저장 키로 입실한 학생이 다시 입실하지 않도록 한 번 옮긴다.
+if(!sessionStorage.getItem(storeKey)&&sessionStorage.getItem(legacyKey))sessionStorage.setItem(storeKey,sessionStorage.getItem(legacyKey));
+sessionStorage.removeItem(legacyKey);
 let token=sessionStorage.getItem(storeKey)||'', current=null, busy=false;
 function intro(label,title){return '<p class="over">'+esc(label)+'</p><h1>'+esc(title)+'</h1>';}
 function login(){
@@ -22,7 +25,7 @@ function login(){
 function render(s){
   current=s;
   const attempt=s.attempt,last=s.scores.at(-1);
-  const head=intro((s.classLabel||'부평 오전반')+' · '+s.day,(attempt||s.title)?(s.title||'어휘 데일리'):'오늘 수업')+'<p class="lead"><b>'+esc(s.name)+'</b> <small>'+esc(s.id)+'</small> · '+ktime(s.arrived)+' 출석'+(s.submitted?' · '+ktime(s.submitted)+' 제출 완료':'')+'</p>';
+  const head=intro((s.classLabel||'어휘 데일리 수업')+' · '+s.day,(attempt||s.title)?(s.title||'어휘 데일리'):'오늘 수업')+'<p class="lead"><b>'+esc(s.name)+'</b> <small>'+esc(s.id)+'</small> · '+ktime(s.arrived)+' 출석'+(s.submitted?' · '+ktime(s.submitted)+' 제출 완료':'')+'</p>';
   if(s.pending){
     $('content').innerHTML=head+'<div class="studentcard"><h2>'+(s.submitted?'답안 저장 완료':'출석 접수 완료')+'</h2><p>교직원 화면과 연결되면 결과가 자동으로 표시됩니다.</p></div>';
   }else if(attempt && s.opened){
@@ -37,7 +40,7 @@ function render(s){
     const pass=last!==undefined && last>=s.cutoff;
     const title=last!==undefined?(pass?'통과했습니다':'재시험 대상입니다'):(s.title?'시험을 시작할 수 있습니다':'출석했습니다');
     const sub=!s.opened?'오늘 입실·응시가 마감됐습니다.':last!==undefined?('통과 기준 '+s.cutoff+'점'):s.title?(s.count+'문항 · '+s.cutoff+'점 이상 통과'):'선생님이 시험을 열면 이 화면에 표시됩니다.';
-    $('content').innerHTML=head+'<div class="studentcard"><p class="over">'+(last!==undefined?'채점 결과':'수업 안내')+'</p>'+(last!==undefined?'<strong class="result-score">'+last+'<small>점</small></strong>':'')+'<h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p>'+(s.scores.length>1?'<p class="muted">응시 기록 '+s.scores.map((x,i)=>(i+1)+'차 '+x+'점').join(' · ')+'</p>':'')+(s.opened&&s.title&&!pass?'<button id="start" class="primary">'+(last!==undefined?'재시험 시작':'시험 시작')+'</button>':'')+'</div>';
+    $('content').innerHTML=head+'<div class="studentcard"><p class="over">'+(last!==undefined?'채점 결과':'수업 안내')+'</p>'+(last!==undefined?'<strong class="result-score">'+last+'<small>점</small></strong>':'')+'<h2>'+esc(title)+'</h2><p>'+esc(sub)+'</p>'+(last!==undefined&&last<100?'<p class="muted">틀린 단어는 오답 복습 플래너에 자동으로 담깁니다. 선생님이 안내하는 1·3·7일 복습 일정에 맞춰 다시 확인하세요.</p>':'')+(s.scores.length>1?'<p class="muted">응시 기록 '+s.scores.map((x,i)=>(i+1)+'차 '+x+'점').join(' · ')+'</p>':'')+(s.opened&&s.title&&!pass?'<button id="start" class="primary">'+(last!==undefined?'재시험 시작':'시험 시작')+'</button>':'')+'</div>';
     if($('start'))$('start').onclick=()=>run('start',{});
   }
 }

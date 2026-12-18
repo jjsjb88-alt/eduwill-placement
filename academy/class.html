@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261217c"><link rel="stylesheet" href="./class.css?v=20261217c"></head>
+<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261218-review"><link rel="stylesheet" href="./class.css?v=20261218-review"><link rel="stylesheet" href="./review.css?v=20261218-review"></head>
 <body><header><div class="brand"><strong>에듀윌</strong><span>편입</span></div><a href="./"><svg class="ico" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg> 업무 홈</a></header>
 <main class="classpage"><div class="class-top page-head"><h1>반 출석부</h1>
 <div class="grid"><label>분원<select id="branch"></select></label><label>수강반<select id="classroom"></select></label><label>수업일<input type="date" id="date"></label></div></div>
@@ -37,6 +37,11 @@
 
 <details id="entrybox" hidden><summary>학생 입실 QR</summary><img id="qr" width="160" height="160" alt="학생 입실 QR"><p><a id="entry" target="_blank" rel="noopener">학생 입실 화면 열기</a></p></details>
 
+</section>
+<section id="review-panel">
+<h2><svg class="ico" aria-hidden="true"><use href="./icons.svg#list-checks"/></svg>오답 복습 플래너</h2>
+<div id="review-summary"><p class="note">반 데일리 오답을 불러오면 표시됩니다.</p></div>
+<div class="rv-actions"><button type="button" id="review-print-class">반 학생별 복습지 인쇄</button><button type="button" id="copy-retest">재시험·미응시 명단 복사</button></div>
 </section></div>
 <dialog id="code"><p id="person"></p><strong id="pin"></strong><p>이 학생에게 개인적으로 전달해 주세요.</p><form method="dialog"><button>닫기</button></form></dialog>
 <dialog id="class-display" aria-labelledby="display-heading">
@@ -52,4 +57,4 @@
     <div class="display-bottom"><span id="display-total"></span><form method="dialog"><button>교실 화면 닫기</button></form></div>
   </div>
 </dialog>
-</main><script src="./academy.js?v=20261217c"></script><script src="./common.js?v=20261217c"></script><script src="./progress-store.js?v=20261217c"></script><script src="./class.js?v=20261217c"></script></body></html>
+</main><script src="./academy.js?v=20261218-review"></script><script src="./common.js?v=20261218-review"></script><script src="./progress-store.js?v=20261218-review"></script><script src="./review-plan.js?v=20261218-review"></script><script src="./review-view.js?v=20261218-review"></script><script src="./class.js?v=20261218-review"></script></body></html>

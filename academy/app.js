@@ -45,7 +45,7 @@ function renderList(){
 async function openStudent(id){const order=++selection;const v=await api('student?id='+encodeURIComponent(id));if(order!==selection)return;s=v;report=null;reportId=0;ticket=null;renderList();render();showStudents();}
 function startIntake(){selection++;s=null;tab=0;studentStage=1;draftKey=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();renderList();render();showStudents();$('intake').elements.namedItem('name').focus();}
 function resources(){
- return '<section><h3>편입정보 · 경쟁률</h3><form id="lookup"><div class="grid">'+input('대학 또는 학과','q','search',s?.target||'','placeholder="가천대 경영"')+select('학년도','year',['2027','2026','2025'])+select('전형','track',['일반','학사'],s?.track)+'</div><button>조회</button> '+link('https://jjsjb88-alt.github.io/transfer-rates-dashboard/','편입 통합검색 열기')+'</form><div id="matches"></div></section>';
+ return '<section><h3>편입정보 · 경쟁률</h3><form id="lookup"><div class="grid">'+input('대학 또는 학과','q','search',s?.target||'','placeholder="가천대 경영"')+select('학년도','year',admissionYears)+select('전형','track',['일반','학사'],s?.track)+'</div><button>조회</button> '+link('https://jjsjb88-alt.github.io/transfer-rates-dashboard/','편입 통합검색 열기')+'</form><div id="matches"></div></section>';
 }
 function intakeView(){
  if(!s)return '<section><form id="intake"><div class="grid">'+input('학생 이름','name','text','','required maxlength="50"')+select('상담 분원','branch',session.staff.branch==='본부'?session.branches:[session.staff.branch])+select('지원 전형','track',['미정','일반','학사'])+input('희망 대학·학과','target')+'</div><label>상담 내용<textarea name="note"></textarea></label><button class="primary">접수하고 학생번호 발급</button></form></section>'+resources();
@@ -61,6 +61,7 @@ function scoresView(past){
  const rows=s.grades.filter(g=>(g.kind==='기출')===past), can=permitted()&&s.status==='등록';
  const room=!past&&s.classroom?'<a class="link" href="./class.html?'+esc(new URLSearchParams({branch:s.branch,classroom:s.classroom}).toString())+'">'+esc(s.branch+' '+s.classroom)+' 출석부 · 어휘 데일리 열기</a>':'';
  let html='<section><div class="shelf-title"><h2>'+(past?'대학별 기출모의고사':'데일리 · 주간 · 월간')+'</h2>'+room+'</div>'+table(['시험일','구분 · 시험','과목','차수','원점수 / 만점','백분위 · 인원','출처'],rows.map(g=>[esc(g.date),esc(g.kind+' · '+(past?g.school+' '+g.year+' ':'')+g.title),esc(g.subject),g.attempt+'차','<strong>'+esc(g.score)+'</strong> / '+esc(g.maximum),showval(g.percentile)+' · '+showval(g.population),esc(g.origin)+(g.submitted?'<details><summary>제출·오답</summary>'+esc(g.submitted.slice(0,16).replace('T',' '))+' 제출<br>'+esc(g.wrong===null?'문항별 답안 미보관':g.wrong.join(', ')||'모두 정답')+'</details>':'')]))+'</section>';
+ if(!past&&window.ReviewView)html+=ReviewView.section(s);
  if(!can)return html+'<p class="note">소속 분원에서 수강등록 후 성적을 입력할 수 있습니다.</p>';
  if(past&&window.Academy)html+='<section>'+link(omr+'omr.html','기출 OMR 채점 열기 ↗')+'<p>채점 결과는 아래에 입력하거나 성적관리에서 CSV로 등록하세요.</p></section>';
  else if(past)html+='<section><h3>기출 OMR 연결</h3><form id="omr"><div class="grid">'+input('응시일','date','date',day(),'required')+input('OMR에 적힌 연락처 끝 4자리','tail','text','','pattern="[0-9]{4}" maxlength="4" required')+'<label>원본 엑셀<input name="file" type="file" accept=".xlsx,.xlsm,.xls" required></label></div><button>점수 대조</button></form><div id="preview"></div></section>';
@@ -112,6 +113,8 @@ document.addEventListener('click',async e=>{
  if(b.dataset.act==='add-filing'){editApplication();return;}
  if(b.dataset.act==='logout'){await api('logout',{});location.reload();return;}
  if(b.dataset.act==='template'){downloadTemplate();return;}
+ if(b.dataset.act==='review-print'&&s){ReviewView.print([s]);return;}
+ if(b.dataset.act==='review-copy'&&s){msg(await ReviewView.copy(ReviewView.messageFor(s))?'학생에게 보낼 복습 문구를 복사했습니다.':'복사하지 못했습니다. 다시 시도해 주세요.');return;}
  if(b.dataset.act==='calculate'){pending=true;b.disabled=true;msg('기존 풀버전으로 계산 중입니다.');await api('placement',{student:s.id});await openStudent(s.id);msg('판정 결과를 저장했습니다.');}
  if(b.dataset.act==='confirm-omr'){pending=true;const r=await api('omr-confirm',{student:s.id,token:ticket});await openStudent(s.id);msg(r.saved+'건을 반영했습니다.');}
  }catch(err){msg(err.message);}finally{pending=false;b.disabled=false;}

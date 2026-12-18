@@ -3,6 +3,8 @@ const pages='https://jjsjb88-alt.github.io/';
 const analysis=pages+'Transfer_Analysis/';
 const counseling=pages+'eduwill-placement/';
 const omr='https://jbseo-commits.github.io/eduwill-omr/';
+// 학년도가 바뀌면 여기 한 곳만 고친다. 첫 값이 모집인원표의 기준 학년도다.
+const admissionYears=['2027','2026','2025'],currentYear=admissionYears[0];
 const toolsByGroup={
   '입시·상담':[
     ['＋ 신규상담 접수','intake','notebook-pen'],
@@ -121,6 +123,7 @@ function showDirectory(schools,totals,track){
     return '<tr><th scope="row"><button data-school="'+esc(name)+'">'+esc(name)+'</button></th>'+
       column('일반',row.general)+column('학사',row.bachelor)+'<td>'+icon('chevron-right')+'</td></tr>';
   }).join('');
+  $('examples').querySelector('h2').textContent=currentYear+'학년도 모집인원';
   $('schoolCount').textContent=track+'편입 · '+schools.length+'개 대학·캠퍼스';
   $('examples').hidden=!schools.length;
 }
@@ -128,7 +131,7 @@ function populateShelf(){
   $('shortcuts').innerHTML=Object.entries(toolsByGroup).map(([name,tools])=>
     '<div><h3>'+name+'</h3>'+tools.filter(t=>available(...t)&&!['intake','filings','/class'].includes(t[1])).map(shortcut).join('')+'</div>').join('');
   const previous=$('period').value;
-  const years=[...new Set(['2027','2026','2025',...library.rows.map(x=>x.year).filter(Boolean)])].sort().reverse();
+  const years=[...new Set([...admissionYears,...library.rows.map(x=>x.year).filter(Boolean)])].sort().reverse();
   $('period').innerHTML='<option value="">전체 연도</option>'+options(years,previous);
 }
 async function showHome(){
@@ -153,7 +156,7 @@ function matches(text,words){
 function drawLibrary(){
   const words=queryWords(),year=$('period').value;
   const filtering=words.length||year||category!=='전체';
-  $('overview').hidden=!!words.length||category!=='전체'||(!!year&&year!=='2027');
+  $('overview').hidden=!!words.length||category!=='전체'||(!!year&&year!==currentYear);
   $('examples').hidden=!$('universities').childElementCount;
   $('resetSearch').hidden=!filtering;
   $('resultHeading').textContent=filtering?'검색 결과':'공통 자료실';
@@ -218,11 +221,11 @@ async function searchLibrary(){
   const q=$('term').value.trim();
   visible=20;expanded=false;admissions=[];
   drawLibrary();
-  const years=['2027','2026','2025'].filter(year=>!period||year===period);
-  if(!q&&(!period||period==='2027')&&category==='전체'){
+  const years=admissionYears.filter(year=>!period||year===period);
+  if(!q&&(!period||period===currentYear)&&category==='전체'){
     if(!$('universities').childElementCount)$('examples').hidden=true;
     try{
-      const {schools,totals}=await api('admissions?'+new URLSearchParams({q,year:'2027',track,directory:1}));
+      const {schools,totals}=await api('admissions?'+new URLSearchParams({q,year:currentYear,track,directory:1}));
       if(seq!==searchSeq)return;
       showDirectory(schools,totals,track);
     }catch(err){if(seq===searchSeq)msg(err.message);}
@@ -237,7 +240,7 @@ async function searchLibrary(){
     for(const result of results){
       if(result.status==='rejected'){msg(result.reason.message);continue;}
       const {rows,year}=result.value;
-      const units=year==='2027'&&q===directorySchool&&q?rows.filter(r=>r.school===q):rows;
+      const units=year===currentYear&&q===directorySchool&&q?rows.filter(r=>r.school===q):rows;
       admissions.push(...units.map(row=>admissionRow(row,year,track)));
     }
     admissionTrack=track;
@@ -314,7 +317,7 @@ function libraryEvents(){
       clearTimeout(timer);
       directorySchool=b.dataset.school;
       if(b.dataset.track)$('route').value=b.dataset.track;
-      $('term').value=directorySchool;$('period').value='2027';category='전체';searchLibrary();
+      $('term').value=directorySchool;$('period').value=currentYear;category='전체';searchLibrary();
       $('term').focus();$('term').setSelectionRange(directorySchool.length,directorySchool.length);
     }
     if(b.id==='expandAdmissions'){expanded=!expanded;drawLibrary();}
