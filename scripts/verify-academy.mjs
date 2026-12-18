@@ -1,0 +1,128 @@
+// 학사운영실 화면 회귀 검사. 합성 데이터만 사용한다.
+//   node scripts/verify-academy.mjs [--shots 폴더]
+// academy/를 임시 폴더에 복사하고 academy.js를 scripts/academy-stub.js로 바꾼 뒤
+// 업무 홈·학생 상세·반 출석부·학생 응시 화면을 PC(1280)·휴대폰(390) 폭에서 검사한다.
+import {createServer} from 'node:http';
+import {cp,mkdtemp,readFile,rm,mkdir} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import {join,extname,resolve,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const require=createRequire(import.meta.url);
+let chromium;
+try{({chromium}=require('playwright'));}
+catch{console.error('playwright가 필요합니다: npm i --no-save playwright && npx playwright install chromium');process.exit(2);}
+
+const repo=fileURLToPath(new URL('../',import.meta.url));
+const shotArg=process.argv.indexOf('--shots'),shots=shotArg>0?resolve(process.argv[shotArg+1]):'';
+const root=await mkdtemp(join(tmpdir(),'academy-verify-'));
+await cp(join(repo,'academy'),join(root,'academy'),{recursive:true});
+await cp(join(repo,'scripts/academy-stub.js'),join(root,'academy/academy.js'));
+if(shots)await mkdir(shots,{recursive:true});
+
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const server=createServer(async(req,res)=>{
+  let path=decodeURIComponent(new URL(req.url,'http://x').pathname);
+  if(path.endsWith('/'))path+='index.html';
+  const file=resolve(root,'.'+path);
+  if(!file.startsWith(root+sep)){res.writeHead(403).end();return;}
+  try{res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'}).end(await readFile(file));}
+  catch{res.writeHead(404).end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base='http://127.0.0.1:'+server.address().port+'/academy/';
+
+const results=[];
+const check=(name,ok,detail='')=>{results.push({name,ok:!!ok,detail});};
+const browser=await chromium.launch();
+try{
+  for(const [width,height,tag] of [[1280,900,'PC'],[390,844,'휴대폰']]){
+    const context=await browser.newContext({viewport:{width,height}});
+    await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(base).origin});
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('stub: daily-settings'))errors.push(m.text());});
+    const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+    const shot=async name=>{if(shots)await page.screenshot({path:join(shots,tag+'-'+name+'.png'),fullPage:true});};
+    const t=name=>tag+' · '+name;
+
+    // 업무 홈: 반 링크에 오늘 복습 인원
+    await page.goto(base);
+    await page.waitForSelector('#classLinks a');
+    check(t('업무 홈 오늘 복습 인원'),/오늘 복습 2명/.test(await page.textContent('#classLinks')));
+    check(t('업무 홈 가로 넘침 없음'),await overflow()<=0);
+
+    // 학생 상세 › 성적관리 플래너
+    await page.goto(base+'?student=S0001');
+    await page.waitForSelector('.review-plan');
+    const plan=await page.textContent('.review-plan');
+    check(t('학생 플래너 요약'),plan.includes('오답 단어 5개')&&plan.includes('반복 오답 1개'),plan.slice(0,80));
+    check(t('학생 플래너 7일'),(await page.locator('.review-plan .rv-table tbody tr').count())===7);
+    await page.evaluate(()=>{window.print=()=>{window.__sheets=document.querySelectorAll('#review-print .rv-sheet').length;};});
+    await page.click('[data-act=review-print]');
+    check(t('학생 복습지 인쇄 1장'),await page.evaluate(()=>window.__sheets)===1);
+    await page.click('[data-act=review-copy]');
+    await page.waitForFunction(()=>document.getElementById('feedback').textContent);
+    check(t('학생 전달 문구 복사'),(await page.evaluate(()=>navigator.clipboard.readText())).includes('가상하나 학생 어휘 오답 복습 플래너'));
+    check(t('학생 상세 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생상세');
+
+    // 반 출석부
+    await page.goto(base+'class.html');
+    await page.waitForSelector('#review-summary .rv-top');
+    check(t('반 오답 상위 단어'),/abate\s*2명/.test(await page.textContent('#review-summary')));
+    await page.click('#copy-messages');
+    await page.waitForFunction(()=>/복습 문구/.test(document.getElementById('notice').textContent));
+    const batch=await page.evaluate(()=>navigator.clipboard.readText());
+    check(t('반 전체 문구 일괄 복사'),batch.includes('가상하나')&&batch.includes('가상두리')&&!batch.includes('가상세찌'));
+    await page.click('#copy-retest');
+    await page.waitForFunction(()=>/명단/.test(document.getElementById('notice').textContent));
+    const retest=await page.evaluate(()=>navigator.clipboard.readText());
+    check(t('재시험·미응시 명단'),retest.includes('재시험·미응시 2명')&&retest.includes('가상하나')&&retest.includes('가상세찌'));
+    await page.evaluate(()=>{window.print=()=>{window.__sheets=document.querySelectorAll('#review-print .rv-sheet').length;};});
+    await page.click('#review-print-class');
+    check(t('반 복습지 일괄 인쇄'),await page.evaluate(()=>window.__sheets)===3);
+    check(t('반 출석부 가로 넘침 없음'),await overflow()<=0);
+    await shot('반출석부');
+
+    // 학생 응시: 이전 저장 키 이관과 결과 안내
+    await page.goto(base+'student.html?room=r');
+    await page.evaluate(()=>{sessionStorage.clear();sessionStorage.setItem('bupyeong:r','done');});
+    await page.reload();
+    await page.waitForSelector('.studentcard');
+    const keys=await page.evaluate(()=>[sessionStorage.getItem('class:r'),sessionStorage.getItem('bupyeong:r')]);
+    check(t('이전 입실 키 이관'),keys[0]==='done'&&keys[1]===null,JSON.stringify(keys));
+    const card=await page.textContent('#content');
+    check(t('결과 화면 복습 안내'),card.includes('오답 복습 플래너')&&!card.includes('부평'));
+    await shot('학생결과');
+
+    // 학생 응시: 고른 답 보존(미응답은 비워 둠)
+    await page.evaluate(()=>{sessionStorage.clear();sessionStorage.setItem('class:r','exam');});
+    await page.reload();
+    await page.waitForSelector('#exam');
+    await page.check('input[name=q1][value="2"]');
+    await page.reload();
+    await page.waitForSelector('#exam');
+    check(t('새로고침 후 답 복원'),await page.isChecked('input[name=q1][value="2"]')&&(await page.textContent('#answered')).startsWith('1 /'));
+    check(t('미응답 문항은 비움'),(await page.locator('input[name=q0]:checked').count())===0);
+    check(t('응시 화면 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생응시');
+    await page.check('input[name=q0][value="0"]');
+    await page.click('#exam button[type=submit]');
+    await page.waitForSelector('.studentcard');
+    check(t('제출 후 임시 답안 삭제'),await page.evaluate(()=>!Object.keys(sessionStorage).some(k=>k.startsWith('draft:'))));
+
+    check(t('스크립트 오류 없음'),!errors.length,errors.join(' | '));
+    await context.close();
+  }
+}finally{
+  await browser.close();
+  server.close();
+  await rm(root,{recursive:true,force:true});
+}
+for(const r of results)console.log((r.ok?'PASS ':'FAIL ')+r.name+(r.ok||!r.detail?'':' — '+r.detail));
+const failed=results.filter(r=>!r.ok).length;
+console.log(`\n${results.length-failed}/${results.length} 통과`);
+process.exit(failed?1:0);

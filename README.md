@@ -29,4 +29,6 @@
 
 검증: Node 24에서 `node --test tests/*.test.*`. 합성 검수 화면은 `node scripts/preview-synthetic.mjs /tmp/placement-review`로 새 빈 디렉터리에 만들 수 있습니다. 생성된 화면과 저장소 대역은 실제 학생·계정에 연결되지 않습니다. 운영 암호화 자료나 저장소 SDK를 복사하지 않습니다. 일반 환경에서는 출력된 서버 명령을 사용하고, 관리형 작업 환경에서는 지정된 미리보기 경로를 사용하세요.
 
+학사운영실 화면 회귀 검사는 `node scripts/verify-academy.mjs`(Playwright 필요, `--shots 폴더`로 화면 저장)로 실행합니다. `academy/`를 임시 폴더에 복사하고 `academy.js`를 합성 데이터 스텁(`scripts/academy-stub.js`)으로 바꿔 업무 홈·학생 상세·반 출석부·학생 응시를 PC·휴대폰 폭에서 확인하며, Firebase나 운영 계정에는 연결하지 않습니다. 번들(`academy.js`) 자체의 로직은 검사 대상이 아닙니다.
+
 자세한 검증 결과와 비공개 판정 엔진·6축 분석 연결 조건은 [개선 검증 기록](docs/placement-integrity-20261201.md)에 정리했습니다.
