@@ -30,13 +30,16 @@
         if(localStorage.getItem('stub:kiosk')==='denied')return {enabled:false,unavailable:true};  // 운영 규칙 배포 전
         return {enabled:localStorage.getItem('stub:kiosk')==='1'};
       case 'class/open':case 'class/sync':log(route,body);return {};
+      case 'tails':{localStorage.setItem('stub:tails',JSON.stringify(body));
+        const names=people.map(p=>p.name),lines=body.text.split('\n');
+        return {saved:lines.filter(l=>names.includes(l.split(' ')[0])&&/\d{4}/.test(l)).length,missing:lines.map(l=>l.split(' ')[0]).filter(n=>!names.includes(n)),ambiguous:[],invalid:lines.filter(l=>!/\d{4}/.test(l))};}
       case 'join':sessionStorage.setItem('stub:join',JSON.stringify(body));return {token:'stub-token',state:{...state('done'),room:body.room}};
       case 'students':return people;
       case 'student':return people.find(p=>p.id===new URLSearchParams(query).get('id'));
       case 'materials':return {groups:['입시정보','수업자료'],tools:[],rows:[]};
       case 'admissions':return {schools:['가상대학교'],totals:{'가상대학교':{general:10,bachelor:5}}};
       case 'class/rooms':return ['오전반'];
-      case 'class/board':return {people:people.map((p,i)=>({id:p.id,name:p.name,attendance:'출석',state:['재시험','통과','미응시'][i],scores:i===2?[]:[70+i*20]})),
+      case 'class/board':return {people:people.map((p,i)=>({id:p.id,name:p.name,attendance:'출석',state:['재시험','통과','미응시'][i],scores:i===2?[]:[70+i*20],tail:i===0})),
         opened:false,started:false,kiosk:false,today,entry:'',code:null,legacy:false,published:true,ranges:['가상 교재 1~30'],cutoff:80};
       case 'student/state':return state(sessionStorage.getItem('class:r'));
       case 'student/submit':return state('done');

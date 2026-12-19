@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261219-kiosk1"><link rel="stylesheet" href="./class.css?v=20261219-kiosk1"><link rel="stylesheet" href="./review.css?v=20261219-kiosk1"></head>
+<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261219-tail1"><link rel="stylesheet" href="./class.css?v=20261219-tail1"><link rel="stylesheet" href="./review.css?v=20261219-tail1"></head>
 <body><header><div class="brand"><strong>에듀윌</strong><span>편입</span></div><a href="./"><svg class="ico" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg> 업무 홈</a></header>
 <main class="classpage"><div class="class-top page-head"><h1>반 출석부</h1>
 <div class="grid"><label>분원<select id="branch"></select></label><label>수강반<select id="classroom"></select></label><label>수업일<input type="date" id="date"></label></div></div>
@@ -33,6 +33,12 @@
   <small id="kiosk-unavailable" hidden>운영 규칙(입구 태블릿 블록)이 배포된 뒤 켤 수 있습니다.</small>
   <a href="./kiosk.html" target="_blank" rel="noopener">입구 태블릿 화면 열기 ↗</a>
 </div>
+<details id="tail-setting" hidden>
+  <summary>학생 입실 확인 <span id="tail-count"></span></summary>
+  <small>학생은 <b>이름 + 전화번호 뒷 4자리</b>로 입실합니다. 한 줄에 한 명씩 이름과 뒷자리(또는 전화번호 전체)를 붙여 넣으세요. 뒷 4자리만 저장됩니다. 등록하지 않은 학생은 개인 입실번호(입실번호 '확인')로 입실합니다. 오늘 이미 연 수업은 다음 출석 열기부터 적용됩니다.</small>
+  <textarea id="tail-text" rows="5" placeholder="가상하나 0000&#10;가상두리 000-0000-0000"></textarea>
+  <button type="button" id="save-tails">붙여 넣은 명단 저장</button>
+</details>
 <h3>출제 범위</h3><p id="progress" role="status"></p>
 <a href="../daily/" target="_blank" rel="noopener" id="generator">데일리 시험지 만들기 ↗</a>
 <button type="button" id="refresh-progress">공유 진도 불러오기</button>
@@ -49,7 +55,7 @@
 <div id="review-summary"><p class="note">반 데일리 오답을 불러오면 표시됩니다.</p></div>
 <div class="rv-actions"><button type="button" id="copy-messages">반 전체 전달 문구 복사</button><button type="button" id="review-print-class">반 학생별 복습지 인쇄</button><button type="button" id="copy-retest">재시험·미응시 명단 복사</button></div>
 </section></div>
-<dialog id="code"><p id="person"></p><strong id="pin"></strong><p>이 학생에게 개인적으로 전달해 주세요.</p><form method="dialog"><button>닫기</button></form></dialog>
+<dialog id="code"><p id="person"></p><strong id="pin"></strong><p id="pin-tail"></p><p>이 학생에게 개인적으로 전달해 주세요.</p><form method="dialog"><button>닫기</button></form></dialog>
 <dialog id="class-display" aria-labelledby="display-heading">
   <div class="display-area">
     <div class="display-top"><span>편입 학습실　/　출석</span><span id="display-day"></span></div>
@@ -63,4 +69,4 @@
     <div class="display-bottom"><span id="display-total"></span><form method="dialog"><button>교실 화면 닫기</button></form></div>
   </div>
 </dialog>
-</main><script src="./academy.js?v=20261219-kiosk1"></script><script src="./common.js?v=20261219-kiosk1"></script><script src="./progress-store.js?v=20261219-kiosk1"></script><script src="./review-plan.js?v=20261219-kiosk1"></script><script src="./review-view.js?v=20261219-kiosk1"></script><script src="./attendance-auto.js?v=20261219-kiosk1"></script><script src="./class.js?v=20261219-kiosk1"></script></body></html>
+</main><script src="./academy.js?v=20261219-tail1"></script><script src="./common.js?v=20261219-tail1"></script><script src="./progress-store.js?v=20261219-tail1"></script><script src="./review-plan.js?v=20261219-tail1"></script><script src="./review-view.js?v=20261219-tail1"></script><script src="./attendance-auto.js?v=20261219-tail1"></script><script src="./class.js?v=20261219-tail1"></script></body></html>

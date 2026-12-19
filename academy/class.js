@@ -177,12 +177,29 @@ async function board(){
     const count=state==='수강생'?roster.length:roster.filter(p=>state==='출석'?attended(p):p.state===state).length;
     b.innerHTML=state+' <strong>'+count+'<small>명</small></strong>';
   }
-  $('rows').innerHTML=r.people.map(p=>'<tr><td><a href="./?student='+encodeURIComponent(p.id)+'"><b>'+esc(p.name)+'</b></a><br><small>'+esc(p.id)+'</small></td><td>'+
+  $('rows').innerHTML=r.people.map(p=>'<tr><td><a href="./?student='+encodeURIComponent(p.id)+'"><b>'+esc(p.name)+'</b></a><br><small>'+esc(p.id)+'</small>'+(window.Academy&&!p.tail?' <small class="no-tail">뒷자리 미등록</small>':'')+'</td><td>'+
     esc(p.attendance||'미확인')+'</td><td data-status="'+esc(p.state)+'"><span>'+esc(p.state)+'</span></td><td>'+ (p.scores.map((v,i)=>(i+1)+'차 <b>'+esc(v)+'점</b>').join(' · ')||'—')+
     '</td><td>'+(current&&p.state!=='소속 변경'?'<button data-id="'+esc(p.id)+'" data-name="'+esc(p.name)+'">확인</button>':'—')+'</td></tr>').join('');
   filterRoster();
+  if(window.Academy){
+    $('tail-setting').hidden=false;
+    $('tail-count').textContent=roster.filter(p=>p.tail).length+' / '+roster.length+'명 등록';
+  }
   drawReview(data,serial).catch(()=>{});
 }
+$('save-tails').onclick=async()=>{
+  const text=$('tail-text').value.trim();
+  if(!text)return notice('이름과 전화번호 뒷자리를 붙여 넣으세요.');
+  $('save-tails').disabled=true;
+  try{
+    const {branch,classroom}=key();
+    const r=await api('/api/tails',{branch,classroom,text});
+    $('tail-text').value='';
+    notice(['입실 확인 '+r.saved+'명 저장',r.missing.length?'반에 없는 이름: '+r.missing.join(', '):'',
+      r.ambiguous.length?'동명이인(학생 상세에서 개별 입력): '+r.ambiguous.join(', '):'',r.invalid.length?'뒷자리 없음: '+r.invalid.join(', '):''].filter(Boolean).join(' · '));
+    viewing='';await board();
+  }catch(e){notice(e.message);}finally{$('save-tails').disabled=false;}
+};
 let reviewPeople=[];
 async function drawReview(data,serial){
   if(!window.ReviewView)return;
@@ -227,7 +244,7 @@ async function change(action,extra={}){
 $('rows').onclick=async e=>{
   const b=e.target.closest('[data-id]');if(!b)return;
   const result=await change('pin',{student:b.dataset.id});
-  if(result){$('person').textContent=b.dataset.name+' · '+b.dataset.id;$('pin').textContent=result.pin;$('code').showModal();}
+  if(result){$('person').textContent=b.dataset.name+' · '+b.dataset.id;$('pin').textContent=result.pin;$('pin-tail').textContent=result.tail?'이 학생은 이름과 전화번호 뒷자리 '+result.tail+'로 입실합니다. 입실번호는 예비용입니다.':'';$('code').showModal();}
 };
 $('code').onclose=()=>{$('pin').textContent='';};
 $('open').onclick=()=>change('open',{cutoff:Number($('cutoff').value)});

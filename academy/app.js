@@ -49,10 +49,10 @@ function resources(){
  return '<section><h3>편입정보 · 경쟁률</h3><form id="lookup"><div class="grid">'+input('대학 또는 학과','q','search',s?.target||'','placeholder="가천대 경영"')+select('학년도','year',admissionYears)+select('전형','track',['일반','학사'],s?.track)+'</div><button>조회</button> '+link('https://jjsjb88-alt.github.io/transfer-rates-dashboard/','편입 통합검색 열기')+'</form><div id="matches"></div></section>';
 }
 function intakeView(){
- if(!s)return '<section><form id="intake"><div class="grid">'+input('학생 이름','name','text','','required maxlength="50"')+select('상담 분원','branch',session.staff.branch==='본부'?session.branches:[session.staff.branch])+select('지원 전형','track',['미정','일반','학사'])+input('희망 대학·학과','target')+'</div><label>상담 내용<textarea name="note"></textarea></label><button class="primary">접수하고 학생번호 발급</button></form></section>'+resources();
+ if(!s)return '<section><form id="intake"><div class="grid">'+input('학생 이름','name','text','','required maxlength="50"')+select('상담 분원','branch',session.staff.branch==='본부'?session.branches:[session.staff.branch])+select('지원 전형','track',['미정','일반','학사'])+input('희망 대학·학과','target')+input('전화번호 뒷 4자리 <small>입실 확인용</small>','tail','text','','inputmode="numeric" maxlength="13" autocomplete="off"')+'</div><label>상담 내용<textarea name="note"></textarea></label><button class="primary">접수하고 학생번호 발급</button></form></section>'+resources();
  return '<section><h2>최초 상담</h2><p>'+esc(s.intake||'메모 없음')+'</p><small>'+esc(s.created.slice(0,10))+' 접수 · 희망 모집단위 '+esc(s.target||'미정')+'</small></section>'+resources();
 }
-function studentsView(){return '<section><h2>수강 · 출결</h2><p>'+esc(s.branch)+' · '+esc(s.classroom||'반 미배정')+'</p>'+(permitted()?'<form id="enroll"><div class="grid">'+input('수강반','classroom','text',s.classroom,'required')+'</div><button>수강반 저장</button></form>':'')+
+function studentsView(){return '<section><h2>수강 · 출결</h2><p>'+esc(s.branch)+' · '+esc(s.classroom||'반 미배정')+'</p>'+(permitted()?'<form id="enroll"><div class="grid">'+input('수강반','classroom','text',s.classroom,'required')+'</div><button>수강반 저장</button></form><form id="tail"><div class="grid">'+input('전화번호 뒷 4자리 <small>학생은 이름과 이 4자리로 입실</small>','tail','text',s.tail||'','inputmode="numeric" maxlength="13" autocomplete="off"')+'</div><button>입실 확인 저장</button></form>':'')+
  (permitted()&&s.status==='등록'?'<form id="att"><div class="grid">'+input('수업일','date','date',day(),'required')+input('수업','lesson','text',s.classroom,'required')+select('출결','state',['출석','지각','결석','보강'])+'</div><button>출결 기록</button></form>':'')+
  table(['수업일','수업','출결','분원'],s.attendance.map(a=>[esc(a.date),esc(a.lesson),esc(a.state),esc(a.branch)]))+'</section>'+
  (permitted()?'<section><form id="note"><label>다음 상담자에게 남길 메모<textarea name="note" required></textarea></label><button>메모 기록</button></form><details><summary>다른 분원으로 이관</summary><form id="transfer"><div class="grid">'+select('인계 분원','branch',session.branches.filter(b=>b!==s.branch))+input('새 반','classroom')+input('인계 사유','note','text','','required')+'</div><button>이관 저장</button></form></details></section>':'')+logView();}
@@ -131,7 +131,7 @@ document.addEventListener('submit',async e=>{
  case 'registerMaterial':await saveMaterial(data);break;
  case 'intake':{const r=await api('intake',{...data,request:draftKey});await reloadList();tab=1;await openStudent(r.id);msg('신규상담을 등록했습니다.');break;}
  case 'lookup':previewAdmissions(await api('admissions?'+new URLSearchParams(data)));break;
- case 'enroll':case 'att':case 'note':case 'transfer':await api('student',{...data,student:id,action:f.id==='att'?'attendance':f.id});await reloadList();await openStudent(id);msg('학생 기록을 저장했습니다.');break;
+ case 'enroll':case 'att':case 'note':case 'transfer':case 'tail':await api('student',{...data,student:id,action:f.id==='att'?'attendance':f.id});await reloadList();await openStudent(id);msg('학생 기록을 저장했습니다.');break;
  case 'grade':await api('grade',{...data,student:id});await openStudent(id);msg('성적을 저장했습니다.');break;
  case 'csv':{const r=await api('import',{csv:await data.file.text()});await openStudent(id);msg(r.total+'행 대조 · 신규 '+r.saved+'건');break;}
  case 'pilot':{const r=await api('daily',{student:id,external:data.external});await openStudent(id);msg('출결과 점수를 대조했습니다. 신규 성적 '+r.saved+'건');break;}
