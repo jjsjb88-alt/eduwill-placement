@@ -1,0 +1,51 @@
+// 학사운영실 화면 검사용 가짜 Academy. 합성 학생만 쓰고 Firebase·운영 계정에 연결하지 않는다.
+// scripts/verify-academy.mjs가 임시 폴더의 academy.js를 이 파일로 바꿔 끼운다.
+(()=>{
+  const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+  const ago=n=>new Date(Date.parse(today+'T00:00:00Z')-n*864e5).toISOString().slice(0,10);
+  const g=(d,wrong,score)=>({kind:'데일리',subject:'어휘',date:d,branch:'시연',title:'오전반 어휘 데일리',attempt:1,score,maximum:100,origin:'자동 채점',submitted:d+'T10:00:00',wrong,meanings:Object.fromEntries(wrong.map(w=>[w,{abate:'줄다',vivid:'선명한'}[w]]).filter(x=>x[1]))});
+  const mk=(id,name,grades)=>({id,name,branch:'시연',classroom:'오전반',status:'등록',track:'일반',created:ago(30)+'T09:00:00',intake:'',target:'',attendance:[],grades,reports:[],applications:[],events:[]});
+  const people=[
+    mk('S0001','가상하나',[g(ago(1),['abate','vivid','candid'],90),g(ago(3),['vivid','obscure'],93),g(ago(7),['lucid'],97)]),
+    mk('S0002','가상두리',[g(ago(1),['abate'],97)]),
+    mk('S0003','가상세찌',[])
+  ];
+  const exam={id:1,number:1,questions:[{word:'abate',choices:['줄다','늘다','막다','열다']},{word:'vivid',choices:['선명한','흐린','작은','느린']}]};
+  const state=mode=>({id:'S0001',name:'가상하나',day:today,classLabel:'시연 오전반',title:'어휘 데일리',room:'r',opened:true,
+    count:mode==='exam'?2:30,arrived:today+'T09:00:00',submitted:mode==='exam'?null:today+'T09:20:00',
+    scores:mode==='exam'?[]:[70],cutoff:80,pending:false,attempt:mode==='exam'?exam:null,
+    review:mode==='exam'?[]:mode==='legacy'?[{word:'abate',chosen:'늘다',answer:null}]:[{word:'abate',chosen:'늘다',answer:'줄다'},{word:'<i>vivid</i>',chosen:null,answer:'선명한'}]});
+  // 입구 태블릿 검사용 기록: localStorage 'stub:kiosk'(사용 여부)·'stub:calls'(출석 열기 호출), sessionStorage 'stub:role'.
+  const log=(route,body)=>localStorage.setItem('stub:calls',JSON.stringify([...JSON.parse(localStorage.getItem('stub:calls')||'[]'),{route,body}]));
+  const day={date:today,code:'135790',nonce:'0123456789abcdef'};
+  async function api(path,body){
+    const [route,query]=path.replace(/^\/api\//,'').split('?');
+    switch(route){
+      case 'session':return sessionStorage.getItem('stub:role')==='kiosk'?{staff:null,kiosk:{login:'tablet',branch:'시연'}}:
+        sessionStorage.getItem('stub:role')==='none'?{staff:null}:{staff:{login:'stub',branch:'시연'},branches:['시연'],dailyBranches:[]};
+      case 'login':sessionStorage.setItem('stub:role',body.login==='tablet'?'kiosk':'staff');return {};
+      case 'logout':sessionStorage.setItem('stub:role','none');return {};
+      case 'kiosk-config':
+        if(body){localStorage.setItem('stub:kiosk',body.enabled?'1':'0');log(route,body);return {enabled:body.enabled};}
+        if(localStorage.getItem('stub:kiosk')==='denied')return {enabled:false,unavailable:true};  // 운영 규칙 배포 전
+        return {enabled:localStorage.getItem('stub:kiosk')==='1'};
+      case 'class/open':case 'class/sync':log(route,body);return {};
+      case 'tails':{localStorage.setItem('stub:tails',JSON.stringify(body));
+        const names=people.map(p=>p.name),lines=body.text.split('\n');
+        return {saved:lines.filter(l=>names.includes(l.split(' ')[0])&&/\d{4}/.test(l)).length,missing:lines.map(l=>l.split(' ')[0]).filter(n=>!names.includes(n)),ambiguous:[],invalid:lines.filter(l=>!/\d{4}/.test(l))};}
+      case 'join':sessionStorage.setItem('stub:join',JSON.stringify(body));return {token:'stub-token',state:{...state('done'),room:body.room||'a'.repeat(40)}};  // 태블릿 QR 입실은 입실 기록이 반 주소를 알려 준다
+      case 'students':return people;
+      case 'student':return people.find(p=>p.id===new URLSearchParams(query).get('id'));
+      case 'materials':return {groups:['입시정보','수업자료'],tools:[],rows:[]};
+      case 'admissions':return {schools:['가상대학교'],totals:{'가상대학교':{general:10,bachelor:5}}};
+      case 'class/rooms':return ['오전반'];
+      case 'class/board':return {people:people.map((p,i)=>({id:p.id,name:p.name,attendance:'출석',state:['재시험','통과','미응시'][i],scores:i===2?[]:[70+i*20],tail:i===0})),
+        opened:false,started:false,kiosk:false,today,entry:'',code:null,legacy:false,published:true,ranges:['가상 교재 1~30'],cutoff:80};
+      case 'student/state':return state(sessionStorage.getItem('class:r'));
+      case 'student/submit':return state('done');
+    }
+    throw Error('stub: '+route);
+  }
+  const fakeQr='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#fff"/><path d="M0 0h3v3H0zM5 0h3v3H5zM0 5h3v3H0zM4 4h1v1H4zM6 5h1v2H6z"/></svg>');
+  window.Academy={api,qr:()=>fakeQr,kiosk:{every:30000,watch:(branch,render)=>{render(day);return ()=>{};},rotate:async()=>{window.__rotated=(window.__rotated||0)+1;}},generator:()=>'#',diary:{roster:async()=>[],watch:()=>()=>{},share:async()=>''}};
+})();

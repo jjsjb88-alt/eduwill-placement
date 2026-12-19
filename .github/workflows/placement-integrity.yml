@@ -6,6 +6,9 @@ on:
       - 'full-2026.html'
       - 'report-view.css'
       - 'quotas/**'
+      - 'academy/**'
+      - 'scripts/academy-stub.js'
+      - 'scripts/verify-academy.mjs'
       - 'tests/**'
       - '.github/workflows/placement-integrity.yml'
   push:
@@ -14,6 +17,9 @@ on:
       - '*.js'
       - 'full-2026.html'
       - 'quotas/**'
+      - 'academy/**'
+      - 'scripts/academy-stub.js'
+      - 'scripts/verify-academy.mjs'
       - 'tests/**'
       - '.github/workflows/placement-integrity.yml'
 permissions:
@@ -30,8 +36,30 @@ jobs:
             /full-2026.html
             /quotas/*.js
             /quotas/*.json
+            /academy/*.js
             /tests/
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - run: node --test tests/*.test.*
+  academy-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /academy/
+            /scripts/academy-stub.js
+            /scripts/verify-academy.mjs
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm i --no-save --no-package-lock playwright@1.63.0
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/verify-academy.mjs --shots academy-shots
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: academy-shots
+          path: academy-shots

@@ -1,0 +1,251 @@
+// 학사운영실 화면 회귀 검사. 합성 데이터만 사용한다.
+//   node scripts/verify-academy.mjs [--shots 폴더]
+// academy/를 임시 폴더에 복사하고 academy.js를 scripts/academy-stub.js로 바꾼 뒤
+// 업무 홈·학생 상세·반 출석부·학생 응시 화면을 PC(1280)·휴대폰(390) 폭에서 검사한다.
+import {createServer} from 'node:http';
+import {cp,mkdtemp,readFile,rm,mkdir} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import {join,extname,resolve,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const require=createRequire(import.meta.url);
+let chromium;
+try{({chromium}=require('playwright'));}
+catch{console.error('playwright가 필요합니다: npm i --no-save playwright && npx playwright install chromium');process.exit(2);}
+
+const repo=fileURLToPath(new URL('../',import.meta.url));
+const shotArg=process.argv.indexOf('--shots'),shots=shotArg>0?resolve(process.argv[shotArg+1]):'';
+const root=await mkdtemp(join(tmpdir(),'academy-verify-'));
+await cp(join(repo,'academy'),join(root,'academy'),{recursive:true});
+await cp(join(repo,'scripts/academy-stub.js'),join(root,'academy/academy.js'));
+if(shots)await mkdir(shots,{recursive:true});
+
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const server=createServer(async(req,res)=>{
+  let path=decodeURIComponent(new URL(req.url,'http://x').pathname);
+  if(path.endsWith('/'))path+='index.html';
+  const file=resolve(root,'.'+path);
+  if(!file.startsWith(root+sep)){res.writeHead(403).end();return;}
+  try{res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'}).end(await readFile(file));}
+  catch{res.writeHead(404).end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base='http://127.0.0.1:'+server.address().port+'/academy/';
+
+const results=[];
+const check=(name,ok,detail='')=>{results.push({name,ok:!!ok,detail});};
+const browser=await chromium.launch();
+try{
+  for(const [width,height,tag] of [[1280,900,'PC'],[390,844,'휴대폰']]){
+    const context=await browser.newContext({viewport:{width,height}});
+    await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(base).origin});
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('stub: daily-settings'))errors.push(m.text());});
+    const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+    const shot=async name=>{if(shots)await page.screenshot({path:join(shots,tag+'-'+name+'.png'),fullPage:true});};
+    const t=name=>tag+' · '+name;
+
+    // 업무 홈: 반 링크에 오늘 복습 인원
+    await page.goto(base);
+    await page.waitForSelector('#classLinks a');
+    check(t('업무 홈 오늘 복습 인원'),/오늘 복습 2명/.test(await page.textContent('#classLinks')));
+    check(t('업무 홈 가로 넘침 없음'),await overflow()<=0);
+
+    // 학생 상세 › 성적관리 플래너
+    await page.goto(base+'?student=S0001');
+    await page.waitForSelector('.review-plan');
+    const plan=await page.textContent('.review-plan');
+    check(t('학생 플래너 요약'),plan.includes('오답 단어 5개')&&plan.includes('반복 오답 1개'),plan.slice(0,80));
+    check(t('학생 플래너 7일'),(await page.locator('.review-plan .rv-table tbody tr').count())===7);
+    await page.evaluate(()=>{window.print=()=>{window.__sheets=document.querySelectorAll('#review-print .rv-sheet').length;};});
+    await page.click('[data-act=review-print]');
+    check(t('학생 복습지 인쇄 1장'),await page.evaluate(()=>window.__sheets)===1);
+    check(t('복습지 정답 확인'),await page.evaluate(()=>document.querySelector('#review-print .rv-key')?.textContent.includes('abate — 줄다')));
+    await page.click('[data-act=review-copy]');
+    await page.waitForFunction(()=>document.getElementById('feedback').textContent);
+    const message=await page.evaluate(()=>navigator.clipboard.readText());
+    check(t('학생 전달 문구 복사'),message.includes('가상하나 학생 어휘 오답 복습 플래너')&&message.includes('abate(줄다)'),message.slice(0,120));
+    check(t('학생 상세 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생상세');
+
+    // 반 출석부
+    await page.goto(base+'class.html');
+    await page.waitForSelector('#review-summary .rv-top');
+    check(t('반 오답 상위 단어'),/abate\s*2명/.test(await page.textContent('#review-summary')));
+    await page.click('#copy-messages');
+    await page.waitForFunction(()=>/복습 문구/.test(document.getElementById('notice').textContent));
+    const batch=await page.evaluate(()=>navigator.clipboard.readText());
+    check(t('반 전체 문구 일괄 복사'),batch.includes('가상하나')&&batch.includes('가상두리')&&!batch.includes('가상세찌'));
+    await page.click('#copy-retest');
+    await page.waitForFunction(()=>/명단/.test(document.getElementById('notice').textContent));
+    const retest=await page.evaluate(()=>navigator.clipboard.readText());
+    check(t('재시험·미응시 명단'),retest.includes('재시험·미응시 2명')&&retest.includes('가상하나')&&retest.includes('가상세찌'));
+    await page.evaluate(()=>{window.print=()=>{window.__sheets=document.querySelectorAll('#review-print .rv-sheet').length;};});
+    await page.click('#review-print-class');
+    check(t('반 복습지 일괄 인쇄'),await page.evaluate(()=>window.__sheets)===3);
+    check(t('반 출석부 가로 넘침 없음'),await overflow()<=0);
+    await shot('반출석부');
+
+    // 학생 응시: 이전 저장 키 이관과 결과 안내
+    await page.goto(base+'student.html?room=r');
+    await page.evaluate(()=>{sessionStorage.clear();sessionStorage.setItem('bupyeong:r','done');});
+    await page.reload();
+    await page.waitForSelector('.studentcard');
+    const keys=await page.evaluate(()=>[sessionStorage.getItem('class:r'),sessionStorage.getItem('bupyeong:r')]);
+    check(t('이전 입실 키 이관'),keys[0]==='done'&&keys[1]===null,JSON.stringify(keys));
+    const card=await page.textContent('#content');
+    check(t('결과 화면 오답 목록'),card.includes('틀린 단어 2개')&&card.includes('정답 줄다')&&card.includes('내 답 늘다')&&card.includes('미응답')&&!card.includes('부평'),card.slice(0,120));
+    check(t('결과 화면 오답 이스케이프'),(await page.locator('.review-list i').count())===0&&card.includes('<i>vivid</i>'));
+    check(t('결과 화면 복습 일정'),/복습 일정: .+ · .+ · .+/.test(card));
+    await page.evaluate(()=>sessionStorage.setItem('class:r','legacy'));
+    await page.reload();
+    await page.waitForSelector('.review-list');
+    const legacy=await page.textContent('#content');
+    check(t('구형 정답표는 정답 숨김'),legacy.includes('재시험을 통과하면 정답 뜻이 표시됩니다')&&!legacy.includes('정답 줄다'));
+    await shot('학생결과');
+
+    // 학생 응시: 고른 답 보존(미응답은 비워 둠)
+    await page.evaluate(()=>{sessionStorage.clear();sessionStorage.setItem('class:r','exam');});
+    await page.reload();
+    await page.waitForSelector('#exam');
+    await page.check('input[name=q1][value="2"]');
+    await page.reload();
+    await page.waitForSelector('#exam');
+    check(t('새로고침 후 답 복원'),await page.isChecked('input[name=q1][value="2"]')&&(await page.textContent('#answered')).startsWith('1 /'));
+    check(t('미응답 문항은 비움'),(await page.locator('input[name=q0]:checked').count())===0);
+    check(t('응시 화면 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생응시');
+    await page.check('input[name=q0][value="0"]');
+    await page.click('#exam button[type=submit]');
+    await page.waitForSelector('.studentcard');
+    check(t('제출 후 임시 답안 삭제'),await page.evaluate(()=>!Object.keys(sessionStorage).some(k=>k.startsWith('draft:'))));
+
+    // 운영 규칙 배포 전: 스위치는 잠기고 안내만 보인다
+    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();localStorage.setItem('stub:kiosk','denied');});
+    await page.goto(base+'class.html');
+    await page.waitForSelector('#kiosk-setting:not([hidden])');
+    check(t('규칙 배포 전 스위치 잠금'),await page.isDisabled('#kiosk-enabled')&&await page.isVisible('#kiosk-unavailable'));
+    await page.goto(base);
+    await page.waitForSelector('#classLinks a');
+    await page.waitForTimeout(300);
+    check(t('규칙 배포 전 업무 홈 오류 없음'),!/자동 열기/.test(await page.textContent('#feedback')));
+    // 입구 태블릿: 반 출석부 스위치 → 오늘 출석 자동 열기
+    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+    await page.goto(base+'class.html');
+    await page.waitForSelector('#kiosk-setting:not([hidden])');
+    check(t('태블릿 스위치 표시(소속 분원)'),!(await page.isChecked('#kiosk-enabled'))&&!(await page.isDisabled('#kiosk-enabled'))&&!(await page.isVisible('#kiosk-unavailable')));
+    await page.check('#kiosk-enabled');
+    await page.waitForFunction(()=>/자동 열기/.test(document.getElementById('notice').textContent));
+    const calls=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]'));
+    let made=await calls();
+    check(t('스위치 켜면 오늘 출석 열기'),made.some(c=>c.route==='kiosk-config'&&c.body.enabled===true)&&made.some(c=>c.route==='class/open'&&c.body.classroom==='오전반'&&c.body.cutoff===80),JSON.stringify(made));
+    await shot('반출석부-태블릿');
+
+    // 업무 홈 로그인 시 자동 열기
+    await page.evaluate(()=>localStorage.setItem('stub:calls','[]'));
+    await page.goto(base);
+    await page.waitForFunction(()=>/오늘 출석 자동 열기/.test(document.getElementById('feedback').textContent));
+    made=await calls();
+    check(t('업무 홈 로그인 시 자동 열기'),made.filter(c=>c.route==='class/open').length===1,JSON.stringify(made));
+    await page.evaluate(()=>{localStorage.setItem('stub:kiosk','0');localStorage.setItem('stub:calls','[]');});
+    await page.goto(base);
+    await page.waitForSelector('#classLinks a');
+    await page.waitForTimeout(300);
+    check(t('태블릿 꺼진 분원은 자동 열기 안 함'),!(await calls()).length);
+
+    // 입구 태블릿 화면
+    await page.evaluate(()=>sessionStorage.setItem('stub:role','none'));
+    await page.goto(base+'kiosk.html');
+    await page.waitForSelector('#login');
+    await page.fill('input[name=login]','tablet');
+    await page.fill('input[name=password]','stub-pass');
+    await page.click('#login button');
+    await page.waitForSelector('.kiosk-qr');
+    check(t('태블릿 QR 표시'),/QR을 스캔하세요/.test(await page.textContent('#kiosk'))&&/시연 입구 태블릿/.test(await page.textContent('.kiosk-foot')));
+    check(t('태블릿 접속 시 QR 교체 요청'),await page.evaluate(()=>window.__rotated>=1));
+    check(t('태블릿 화면 가로 넘침 없음'),await overflow()<=0);
+    await shot('입구태블릿');
+
+    // 학생: 기억된 반이 없는 폰이 태블릿 QR을 스캔
+    const roomId='a'.repeat(40),hash='#code=135790&n=0123456789abcdef';
+    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+    await page.goto(base+'student.html?branch=시연&v=2&kiosk=1'+hash);
+    await page.waitForSelector('#login');
+    check(t('처음 폰도 태블릿 QR에서 바로 입력'),await page.isVisible('#name')&&(await page.inputValue('#attendance-code'))==='135790'&&/입구 태블릿 QR을 읽었습니다/.test(await page.textContent('#content')));
+    await page.fill('#name','가상하나');
+    await page.fill('#tail','0000');
+    await Promise.all([page.waitForURL(/room=a{40}/),page.click('#login button[type=submit]')]);
+    const first=await page.evaluate(r=>[JSON.parse(localStorage.getItem('academy-device:시연')||'null'),JSON.parse(sessionStorage.getItem('stub:join')),sessionStorage.getItem('class:'+r)],roomId);
+    check(t('첫 태블릿 입실 후 내 반 화면으로 이동·기억'),first[0]?.room===roomId&&first[1].room===''&&first[1].nonce==='0123456789abcdef'&&first[1].pin==='n:가상하나:0000',JSON.stringify(first));
+    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+    // 반 링크로 한 번 입실하며 이 폰 기억하기
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2'+hash);
+    await page.waitForSelector('#login');
+    check(t('태블릿 QR 인증번호 자동 입력'),(await page.inputValue('#attendance-code'))==='135790'&&await page.isChecked('#remember'));
+    check(t('입실 화면 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생입실');
+    check(t('기본 입실은 이름·뒷자리'),await page.isVisible('#name')&&await page.isVisible('#tail')&&!(await page.isVisible('#pin')));
+    await page.fill('#name',' 가상 하나 ');
+    await page.fill('#tail','0000');
+    await page.click('#login button[type=submit]');
+    await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
+    const saved=await page.evaluate(()=>[JSON.parse(localStorage.getItem('academy-device:시연')||'null'),JSON.parse(sessionStorage.getItem('stub:join'))]);
+    check(t('이 폰 기억하기 저장'),saved[0]?.room===roomId&&saved[0]?.pin==='n:가상하나:0000'&&saved[1].pin==='n:가상하나:0000'&&saved[1].nonce==='0123456789abcdef'&&saved[1].code==='135790',JSON.stringify(saved));
+    // 다음 날: 태블릿 QR만 스캔하면 기억된 반으로 이동해 자동 입실
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'student.html?branch=시연&v=2&kiosk=1'+hash);
+    await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
+    const auto=await page.evaluate(()=>[location.search,JSON.parse(sessionStorage.getItem('stub:join')),location.hash]);
+    check(t('기억된 폰 QR 스캔만으로 입실'),auto[0].includes('room='+roomId)&&auto[1].pin==='n:가상하나:0000'&&auto[1].nonce==='0123456789abcdef'&&!auto[2],JSON.stringify(auto));
+    // 기억하기 끄면 지움
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');  // 같은 주소+해시만 바꾸면 새로 열리지 않는다
+    await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2#code=135790');
+    await page.waitForSelector('#login');
+    await page.uncheck('#remember');
+    await page.click('#login button[type=submit]');
+    await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
+    check(t('기억하기 끄면 저장 삭제'),await page.evaluate(()=>localStorage.getItem('academy-device:시연')===null));
+    // 뒷자리 미등록 학생: 입실번호로 전환
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2#code=135790');
+    await page.waitForSelector('#switch-mode');
+    await page.click('#switch-mode');
+    check(t('입실번호 전환 시 인증번호 유지'),await page.isVisible('#pin')&&!(await page.isVisible('#name'))&&(await page.inputValue('#attendance-code'))==='135790');
+    await page.fill('#pin','P0000');
+    await page.click('#login button[type=submit]');
+    await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
+    check(t('입실번호로 입실'),await page.evaluate(()=>JSON.parse(sessionStorage.getItem('stub:join')).pin==='P0000'));
+
+    // 반 출석부: 뒷자리 일괄 등록
+    await page.goto(base+'class.html');
+    await page.waitForSelector('#tail-setting:not([hidden])');
+    check(t('뒷자리 등록 현황'),(await page.textContent('#tail-count')).includes('1 / 3명')&&(await page.locator('.no-tail').count())===2);
+    await page.click('#tail-setting summary');
+    await page.fill('#tail-text','가상두리 000-0000-0001\n없는이름 0002\n가상세찌');
+    await page.click('#save-tails');
+    await page.waitForFunction(()=>/입실 확인/.test(document.getElementById('notice').textContent));
+    const tailNote=await page.textContent('#notice');
+    check(t('뒷자리 일괄 저장 결과'),tailNote.includes('반에 없는 이름: 없는이름')&&tailNote.includes('뒷자리 없음: 가상세찌'),tailNote);
+    const sent=await page.evaluate(()=>JSON.parse(localStorage.getItem('stub:tails')||'null'));
+    check(t('뒷자리 일괄 요청'),sent?.classroom==='오전반'&&sent.text.includes('가상두리'));
+    check(t('반 출석부 가로 넘침 없음(등록 열림)'),await overflow()<=0);
+    await shot('반출석부-뒷자리');
+
+    check(t('스크립트 오류 없음'),!errors.length,errors.join(' | '));
+    await context.close();
+  }
+}finally{
+  await browser.close();
+  server.close();
+  await rm(root,{recursive:true,force:true});
+}
+for(const r of results)console.log((r.ok?'PASS ':'FAIL ')+r.name+(r.ok||!r.detail?'':' — '+r.detail));
+const failed=results.filter(r=>!r.ok).length;
+console.log(`\n${results.length-failed}/${results.length} 통과`);
+process.exit(failed?1:0);
