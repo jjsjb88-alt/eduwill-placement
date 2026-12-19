@@ -173,9 +173,16 @@ try{
     const roomId='a'.repeat(40),hash='#code=135790&n=0123456789abcdef';
     await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
     await page.goto(base+'student.html?branch=시연&v=2&kiosk=1'+hash);
-    await page.waitForSelector('.studentcard');
-    check(t('처음 폰은 반 링크 안내'),/처음 한 번만 반 링크로 입실하세요/.test(await page.textContent('#content')));
+    await page.waitForSelector('#login');
+    check(t('처음 폰도 태블릿 QR에서 바로 입력'),await page.isVisible('#name')&&(await page.inputValue('#attendance-code'))==='135790'&&/입구 태블릿 QR을 읽었습니다/.test(await page.textContent('#content')));
+    await page.fill('#name','가상하나');
+    await page.fill('#tail','0000');
+    await Promise.all([page.waitForURL(/room=a{40}/),page.click('#login button[type=submit]')]);
+    const first=await page.evaluate(r=>[JSON.parse(localStorage.getItem('academy-device:시연')||'null'),JSON.parse(sessionStorage.getItem('stub:join')),sessionStorage.getItem('class:'+r)],roomId);
+    check(t('첫 태블릿 입실 후 내 반 화면으로 이동·기억'),first[0]?.room===roomId&&first[1].room===''&&first[1].nonce==='0123456789abcdef'&&first[1].pin==='n:가상하나:0000',JSON.stringify(first));
+    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
     // 반 링크로 한 번 입실하며 이 폰 기억하기
+    await page.goto(base+'kiosk.css');
     await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2'+hash);
     await page.waitForSelector('#login');
     check(t('태블릿 QR 인증번호 자동 입력'),(await page.inputValue('#attendance-code'))==='135790'&&await page.isChecked('#remember'));

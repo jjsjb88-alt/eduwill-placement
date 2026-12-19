@@ -36,7 +36,7 @@
     }else if(day.nonce!==last){
       last=day.nonce;shownAt=Date.now();
       $('kiosk').innerHTML='<div class="kiosk-board"><div><p class="over">'+esc(branch)+' · '+esc(date)+'</p><h1>휴대폰 카메라로<br>QR을 스캔하세요</h1>'+
-        '<ol><li>처음이면 선생님이 공유한 반 링크로 한 번 입실하고 <b>이 폰 기억하기</b>를 켜 주세요.</li><li>다음부터는 이 QR만 스캔하면 출석됩니다.</li><li>QR은 30초마다 바뀝니다. 사진으로 찍은 QR은 곧 쓸 수 없습니다.</li></ol></div>'+
+        '<ol><li>처음 한 번만 <b>이름과 전화번호 뒷 4자리</b>를 입력하고 <b>이 폰 기억하기</b>를 켜 두세요.</li><li>다음부터는 이 QR만 스캔하면 바로 출석됩니다.</li><li>QR은 30초마다 바뀝니다. 사진으로 찍은 QR은 곧 쓸 수 없습니다.</li></ol></div>'+
         '<div class="kiosk-qr"><img id="qr" alt="오늘 출석 QR"><progress id="left" max="100" value="100" aria-label="QR 교체까지 남은 시간"></progress><small id="clock"></small></div></div>';
       $('qr').src=Academy.qr(entryUrl(day));
     }

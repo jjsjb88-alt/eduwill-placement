@@ -33,7 +33,7 @@
       case 'tails':{localStorage.setItem('stub:tails',JSON.stringify(body));
         const names=people.map(p=>p.name),lines=body.text.split('\n');
         return {saved:lines.filter(l=>names.includes(l.split(' ')[0])&&/\d{4}/.test(l)).length,missing:lines.map(l=>l.split(' ')[0]).filter(n=>!names.includes(n)),ambiguous:[],invalid:lines.filter(l=>!/\d{4}/.test(l))};}
-      case 'join':sessionStorage.setItem('stub:join',JSON.stringify(body));return {token:'stub-token',state:{...state('done'),room:body.room}};
+      case 'join':sessionStorage.setItem('stub:join',JSON.stringify(body));return {token:'stub-token',state:{...state('done'),room:body.room||'a'.repeat(40)}};  // 태블릿 QR 입실은 입실 기록이 반 주소를 알려 준다
       case 'students':return people;
       case 'student':return people.find(p=>p.id===new URLSearchParams(query).get('id'));
       case 'materials':return {groups:['입시정보','수업자료'],tools:[],rows:[]};
