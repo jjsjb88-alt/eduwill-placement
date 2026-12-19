@@ -1,26 +1,47 @@
 'use strict';
 const query=new URLSearchParams(location.search), room=query.get('room')||'', storeKey='class:'+room, legacyKey='bupyeong:'+room;
 const fixed=window.Academy&&query.get('v')==='2';
-let scanned=fixed&&new URLSearchParams(location.hash.slice(1)).get('code');
-if(fixed&&location.hash)history.replaceState(null,'',location.pathname+location.search);
+const hashed=new URLSearchParams(location.hash.slice(1));
+let scanned=fixed&&hashed.get('code'), nonce=fixed&&/^[0-9a-f]{16}$/.test(hashed.get('n')||'')?hashed.get('n'):'';
+// 이 폰 기억하기: 분원별로 반 고정 링크와 개인 입실번호를 이 기기에만 저장한다(입구 태블릿 QR만 스캔하면 입실).
+const deviceKey='academy-device:'+(query.get('branch')||'');
+const remembered=(()=>{try{const v=JSON.parse(localStorage.getItem(deviceKey)||'null');return v&&/^[0-9a-f]{40}$/.test(v.room)&&v.pin?v:null;}catch{return null;}})();
+// 입구 태블릿 QR에는 반 정보가 없다. 기억된 반으로 옮겨 자동 입실한다.
+const kioskEntry=fixed&&!room&&query.get('kiosk')==='1';
+const leaving=!!(kioskEntry&&remembered);
+if(leaving)location.replace(location.pathname+'?'+new URLSearchParams({branch:query.get('branch'),room:remembered.room,v:'2'})+location.hash);
+if(fixed&&location.hash&&!leaving)history.replaceState(null,'',location.pathname+location.search);
 // 이전 저장 키로 입실한 학생이 다시 입실하지 않도록 한 번 옮긴다.
 if(!sessionStorage.getItem(storeKey)&&sessionStorage.getItem(legacyKey))sessionStorage.setItem(storeKey,sessionStorage.getItem(legacyKey));
 sessionStorage.removeItem(legacyKey);
 let token=sessionStorage.getItem(storeKey)||'', current=null, busy=false;
 function intro(label,title){return '<p class="over">'+esc(label)+'</p><h1>'+esc(title)+'</h1>';}
+function kioskFirstTime(){
+  $('content').innerHTML=intro('출석 확인','처음 한 번만 반 링크로 입실하세요')+'<div class="studentcard"><p>이 폰에 저장된 반 정보가 없습니다.</p><p>선생님이 공유한 <b>반 고정 링크</b>로 들어가 개인 입실번호를 입력하고 <b>이 폰 기억하기</b>를 켜 두면, 다음부터는 입구 태블릿 QR만 스캔하면 됩니다.</p></div>';
+}
 function login(){
-  $('content').innerHTML=intro('출석 확인','오늘 수업 입실')+'<p class="lead">선생님께 받은 개인 입실번호를 입력하세요.</p><form class="studentcard" id="login"><label>개인 입실번호<input id="pin" autocomplete="off" maxlength="12" required></label><button type="submit" class="primary">입실하고 출석 기록</button></form>';
+  $('content').innerHTML=intro('출석 확인','오늘 수업 입실')+'<p class="lead">선생님께 받은 개인 입실번호를 입력하세요.</p><form class="studentcard" id="login"><label>개인 입실번호<input id="pin" autocomplete="off" maxlength="12" required></label>'+(fixed?'<label class="remember"><input type="checkbox" id="remember" checked> 이 폰 기억하기 <small>다음부터 입구 태블릿 QR만 스캔</small></label>':'')+'<button type="submit" class="primary">입실하고 출석 기록</button></form>';
   if(fixed){
     const valid=/^[0-9]{6}$/.test(scanned);
     $('content').querySelector('.lead').textContent=valid?'교실 QR을 읽었습니다. 개인 입실번호를 입력하세요.':'개인 입실번호와 교실 화면의 인증번호를 입력하세요.';
     $('login').querySelector('button').insertAdjacentHTML('beforebegin','<label>오늘의 출석 인증번호<input id="attendance-code" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="인증번호 6자리" required></label>');
     if(valid)$('attendance-code').value=scanned;
+    if(nonce)$('content').querySelector('.lead').textContent='입구 태블릿 QR을 읽었습니다.'+(remembered?.room===room?' 입실 중입니다…':' 개인 입실번호를 입력하세요.');
+    if(remembered?.room===room)$('pin').value=remembered.pin;
     scanned=null;
   }
   $('login').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
-    const res=await api('/api/join',{room,entry:query.get('entry'),pin:$('pin').value,...(fixed?{code:$('attendance-code').value}:{})});
+    const pin=$('pin').value;
+    const res=await api('/api/join',{room,entry:query.get('entry'),pin,...(fixed?{code:$('attendance-code').value,...(nonce?{nonce}:{})}:{})});
+    if(fixed){
+      if($('remember')?.checked)localStorage.setItem(deviceKey,JSON.stringify({room,pin}));
+      else if(remembered?.room===room)localStorage.removeItem(deviceKey);
+    }
+    nonce='';
     token=res.token;sessionStorage.setItem(storeKey,token);notice();render(res.state);
   }catch(e){notice(e.message);}finally{busy=false;}};
+  // 기억된 폰이 태블릿 QR로 들어오면 바로 입실한다.
+  if(fixed&&nonce&&remembered?.room===room&&$('attendance-code').value)$('login').requestSubmit();
 }
 // 채점 직후 오답 확인. 구형 정답표 수업은 통과 전까지 정답 뜻이 비어 온다.
 function reviewCard(items){
@@ -72,17 +93,17 @@ async function restore(){
   try{const s=await api('/api/student/state',undefined,token);if(s.room!==room)throw new Error('입실 QR을 확인하세요.');render(s);}
   catch(e){if(fixed){sessionStorage.removeItem(storeKey);token='';}else notice(e.message);login();}
 }
-restore();
-if(window.Academy){
-  if(fixed)window.addEventListener('hashchange',()=>{
-    const next=new URLSearchParams(location.hash.slice(1)).get('code');
+if(leaving){}else if(kioskEntry)kioskFirstTime();else restore();
+if(window.Academy&&!leaving){
+  if(fixed&&!kioskEntry)window.addEventListener('hashchange',()=>{
+    const next=new URLSearchParams(location.hash.slice(1));
     history.replaceState(null,'',location.pathname+location.search);
-    if(!token&&/^[0-9]{6}$/.test(next)){scanned=next;notice();login();}
+    if(!token&&/^[0-9]{6}$/.test(next.get('code'))){scanned=next.get('code');nonce=/^[0-9a-f]{16}$/.test(next.get('n')||'')?next.get('n'):'';notice();login();}
   });
   window.addEventListener('academy-student',e=>{
     if(!busy&&JSON.stringify(e.detail)!==JSON.stringify(current))render(e.detail);
   });
   window.addEventListener('academy-closed',()=>{sessionStorage.removeItem(storeKey);token='';current=null;login();notice('수업이 마감되었습니다.');});
-}else setInterval(async()=>{if(!token||busy||!current||current.attempt)return;
+}else if(!window.Academy)setInterval(async()=>{if(!token||busy||!current||current.attempt)return;
   try{const s=await api('/api/student/state',undefined,token);if(!busy&&JSON.stringify(s)!==JSON.stringify(current))render(s);}catch(e){notice(e.message);}
 },3000);

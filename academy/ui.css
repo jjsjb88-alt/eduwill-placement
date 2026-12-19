@@ -35,3 +35,6 @@
 .learner .review-list li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding:8px 0;border-top:1px solid #e0e3e8;overflow-wrap:anywhere}
 .learner .review-list li span{font-weight:600}
 .learner .review-list li small{color:#606975}
+.learner .remember{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-weight:500}
+.learner .remember input{width:18px;height:18px;flex:none;accent-color:var(--ink)}
+.learner .remember small{flex-basis:100%;color:#606975;font-weight:400}

@@ -33,6 +33,7 @@ async function boot(){session=await api('session');if(!session.staff){bootForm()
    tab=studentStage=2;await openStudent(target);return;
  }
  showHome();
+ if(window.autoOpenAttendance)autoOpenAttendance(session).then(r=>{const t=autoOpenSummary(r);if(t)msg(t);}).catch(e=>msg('오늘 출석 자동 열기를 하지 못했습니다. '+e.message));
 }
 async function reloadList(){people=await api('students');renderList();
  if(!$('home').hidden){showRosterLinks();quickMatches();}}

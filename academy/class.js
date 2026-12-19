@@ -48,11 +48,29 @@ async function roomsList(preferred){
   if(rooms.includes(preferred))$('classroom').value=preferred;
   await board();
 }
+// 입구 태블릿 수업: 교실 화면도 태블릿과 같은 QR을 띄운다(입력용 인증번호는 쓸 수 없다).
+let kioskView={branch:'',off:null,timer:null};
+function stopKioskView(){kioskView.off?.();clearInterval(kioskView.timer);kioskView={branch:'',off:null,timer:null};}
+function kioskEntry(branch,day){
+  const url=new URL('student.html',location.href);
+  url.search=new URLSearchParams({branch,v:'2',kiosk:'1'}).toString();
+  url.hash=new URLSearchParams({code:day.code,n:day.nonce}).toString();
+  return url.href;
+}
+function watchKioskView(branch){
+  if(kioskView.branch===branch)return;
+  stopKioskView();
+  kioskView.branch=branch;
+  kioskView.off=Academy.kiosk.watch(branch,day=>{if(day.code)$('class-qr').src=Academy.qr(kioskEntry(branch,day));});
+  // 태블릿이 꺼져 있어도 교실 화면이 열려 있는 동안 QR이 계속 유효하도록 함께 교체한다.
+  kioskView.timer=setInterval(()=>{if($('class-display').open)Academy.kiosk.rotate(branch).catch(()=>{});},Academy.kiosk.every);
+}
 function displayClass(r,data){
   $('share-class').hidden=!!r.legacy;
   $('show-class').hidden=!r.code;
   $('copy-fallback').value=r.entry;
   if(!r.code){
+    stopKioskView();
     $('gate').textContent='';
     $('class-qr').removeAttribute('src');
     $('class-display').close();
@@ -61,9 +79,19 @@ function displayClass(r,data){
   $('display-heading').textContent=data.branch+' · '+data.classroom;
   $('display-day').textContent=data.date.replaceAll('-','. ');
   $('display-range').textContent=r.published?r.ranges.join(' · '):'수업 입실';
-  if($('gate').textContent!==r.code||previousEntry!==r.entry){
-    $('gate').textContent=r.code;
-    $('class-qr').src=Academy.qr(r.entry+'#code='+r.code);
+  $('gate').closest('.digits').hidden=!!r.kiosk;
+  $('class-display').classList.toggle('kiosk-mode',!!r.kiosk);
+  $('display-qr-label').textContent=r.kiosk?'입구 태블릿과 같은 QR · 30초마다 바뀝니다':'QR로 인증번호 자동 입력';
+  if(r.kiosk){
+    $('gate').textContent='';
+    watchKioskView(data.branch);
+    if(!$('class-display').open)Academy.kiosk.rotate(data.branch).catch(()=>{});
+  }else{
+    stopKioskView();
+    if($('gate').textContent!==r.code||previousEntry!==r.entry){
+      $('gate').textContent=r.code;
+      $('class-qr').src=Academy.qr(r.entry+'#code='+r.code);
+    }
   }
   $('display-total').textContent='출석 '+r.people.filter(p=>['출석','지각','보강'].includes(p.attendance)).length+' / '+r.people.length+'명';
 }
@@ -220,8 +248,35 @@ $('file').onchange=async e=>{
   }catch(err){notice(err.message);}
 };
 $('plan').onsubmit=e=>{e.preventDefault();if(loadedPlan)change('plan',{plan:loadedPlan,group:$('group').value});};
-$('branch').onchange=()=>roomsList('').catch(e=>notice(e.message));
+$('branch').onchange=()=>{roomsList('').catch(e=>notice(e.message));kioskSetting();};
 $('classroom').onchange=$('date').onchange=()=>board().catch(e=>notice(e.message));
+let staffBranch='';
+async function kioskSetting(){
+  if(!window.Academy)return;
+  const branch=$('branch').value;
+  try{
+    const c=await api('/api/kiosk-config?'+query({branch}));
+    if(branch!==$('branch').value)return;
+    $('kiosk-enabled').checked=!!c.enabled;
+    $('kiosk-enabled').disabled=staffBranch!==branch||!!c.unavailable;
+    $('kiosk-unavailable').hidden=!c.unavailable;
+    $('kiosk-setting').hidden=false;
+  }catch{$('kiosk-setting').hidden=true;}
+}
+$('kiosk-enabled').onchange=async e=>{
+  const branch=$('branch').value,enabled=e.target.checked;
+  e.target.disabled=true;
+  try{
+    await api('/api/kiosk-config',{branch,enabled});
+    if(enabled){
+      notice('입구 태블릿을 켰습니다. 오늘 출석을 여는 중입니다…');
+      const r=await autoOpenAttendance({staff:{branch}});
+      notice(autoOpenSummary(r)||'오늘 열 반이 없거나 이미 열려 있습니다.');
+      viewing='';await board();
+    }else notice('입구 태블릿을 껐습니다. 이미 연 오늘 수업은 그대로이며, 내일부터 반별로 출석을 엽니다.');
+  }catch(err){e.target.checked=!enabled;notice(err.message);}
+  finally{kioskSetting();}
+};
 async function start(){
   const session=await api('/api/session');
   if(!session.staff){location.replace('./');return;}
@@ -232,10 +287,12 @@ async function start(){
     exit.onclick=async()=>{await api('/api/logout',{});location.replace('./');};
     document.querySelector('header').append(exit);
   }
+  staffBranch=session.staff.branch;
   $('branch').innerHTML=branches.map(option).join('');
   if(branches.includes(params.get('branch')))$('branch').value=params.get('branch');
   $('date').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
   await roomsList(params.get('classroom'));
+  kioskSetting();
   if(params.has('plan')&&sessionStorage.getItem('ops.plan')){
     loadPlan(JSON.parse(sessionStorage.getItem('ops.plan')));
     $('file').required=false;

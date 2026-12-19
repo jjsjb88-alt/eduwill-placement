@@ -105,3 +105,7 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
 .digits{margin-top:5vh;font-weight:700}
 #gate{display:block;font:820 clamp(60px,9.3vw,152px)/1.2 Desk,system-ui,sans-serif;letter-spacing:.055em;font-variant-numeric:tabular-nums}
 @media(max-width:720px){.display-body{flex-direction:column;text-align:center}.display-qr img{width:min(60vw,32vh)}.digits{margin-top:18px}.display-top,.display-bottom{padding:14px 0;font-size:14px}}
+#kiosk-setting{display:grid;gap:4px;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--tint)}
+#kiosk-setting .kiosk-switch{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;color:var(--ink)}
+#kiosk-setting input{width:18px;height:18px;flex:none}
+#kiosk-setting small{color:var(--muted)}
