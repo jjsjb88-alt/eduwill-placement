@@ -24,7 +24,12 @@
       case 'session':return sessionStorage.getItem('stub:role')==='none'?{staff:null}:{staff:{login:'stub',branch:'시연'},branches:['시연'],dailyBranches:[]};
       case 'login':sessionStorage.setItem('stub:role','staff');return {};
       case 'logout':sessionStorage.setItem('stub:role','none');return {};
-      case 'kiosk-pair':log(route,body);return {token:'ab'.repeat(16),ms:120000};  // 가상 연결 토큰
+      case 'kiosk-pair':{  // 가상 연결 토큰. 'stub:pairMs'(쉼표 목록)가 있으면 호출마다 앞에서부터 유효 시간을 쓴다.
+        log(route,body);
+        const seq=(localStorage.getItem('stub:pairMs')||'').split(',').filter(Boolean);
+        const ms=seq.length?Number(seq.shift()):120000;localStorage.setItem('stub:pairMs',seq.join(','));
+        return {token:'ab'.repeat(16),ms};
+      }
       case 'kiosk-config':
         if(body){localStorage.setItem('stub:kiosk',body.enabled?'1':'0');log(route,body);return {enabled:body.enabled};}
         if(localStorage.getItem('stub:kiosk')==='denied')return {enabled:false,unavailable:true};  // 운영 규칙 배포 전
@@ -51,9 +56,12 @@
   }
   const fakeQr='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#fff"/><path d="M0 0h3v3H0zM5 0h3v3H5zM0 5h3v3H0zM4 4h1v1H4zM6 5h1v2H6z"/></svg>');
   // 태블릿 연결: 토큰 'e'×32는 시간이 지난 연결 QR, 나머지는 가상 연결값을 준다. 'stub:gone'이면 연결이 끊긴 것처럼 거부한다.
-  const kiosk={every:30000,pairMs:120000,
+  // 'stub:silent'이면 서버 응답이 없는 것처럼 아무것도 그리지 않고, 'stub:every'는 교체 간격(ms)을 줄인다.
+  // window.__kioskFail(오류)로 구독 오류를 일으킬 수 있다(다른 탭이 새로 연결한 경우 등).
+  const kiosk={every:Number(localStorage.getItem('stub:every'))||30000,pairMs:120000,
     claim:async(branch,token)=>{if(token==='e'.repeat(32))throw Error('연결 QR 시간이 지났거나 이미 사용한 QR입니다. 교직원 화면에서 새 연결 QR을 띄워 다시 스캔하세요.');window.__claimed={branch,token};return 'cd'.repeat(16);},
-    watch:(branch,render,fail,tablet)=>{const gone=localStorage.getItem('stub:gone')==='1';setTimeout(()=>gone?fail?.(Object.assign(Error('denied'),{code:'permission-denied'})):render(day));window.__watched={branch,tablet};return ()=>{};},
+    watch:(branch,render,fail,tablet)=>{const gone=localStorage.getItem('stub:gone')==='1',silent=localStorage.getItem('stub:silent')==='1';
+      setTimeout(()=>gone?fail?.(Object.assign(Error('denied'),{code:'permission-denied'})):silent||render(day));window.__watched={branch,tablet};window.__kioskFail=fail;return ()=>{};},
     rotate:async(branch,tablet)=>{window.__rotated=(window.__rotated||0)+1;window.__rotatedWith=tablet;}};
   window.Academy={api,qr:()=>fakeQr,kiosk,generator:()=>'#',diary:{roster:async()=>[],watch:()=>()=>{},share:async()=>''}};
 })();

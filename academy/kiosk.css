@@ -13,4 +13,5 @@ body.kiosk{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column
 .kiosk-pair .brand{justify-content:center}
 .kiosk-foot{padding:10px 20px;font-size:13px}
 #notice{margin:0;padding:0 20px 10px;color:#b42318;text-align:center;min-height:1.2em}
+#notice.ok{color:#067647}
 @media (max-width:760px),(orientation:portrait){.kiosk-board{grid-template-columns:1fr;gap:20px;text-align:center}.kiosk-board ol{text-align:left;display:inline-block}.kiosk-qr img,.kiosk-qr progress{width:min(78vw,48vh,420px)}}

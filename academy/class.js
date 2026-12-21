@@ -302,7 +302,7 @@ async function kioskSetting(){
   }catch{$('kiosk-setting').hidden=true;}
 }
 // 입구 태블릿 연결: 2분 동안 한 번 쓰는 연결 QR을 띄운다(태블릿 계정 없음). renew는 지금 연결된 태블릿을 모두 끊는다.
-let pairTimer=null;
+let pairTimer=null,pairSeq=0;  // 겹친 요청(두 번 누름)은 마지막 것만 화면에 쓴다
 function pairUrl(branch,token){
   const url=new URL('kiosk.html',location.href);
   url.hash=new URLSearchParams({b:branch,p:token}).toString();
@@ -315,11 +315,13 @@ function clearPair(text=''){
   $('pair-time').textContent=text;
 }
 async function showPair(renew=false){
-  const branch=$('branch').value;
+  const branch=$('branch').value,seq=++pairSeq;
   clearPair('연결 QR을 만드는 중…');
   if(!$('pair-dialog').open)$('pair-dialog').showModal();
   try{
     const r=await api('/api/kiosk-pair',{branch,renew});
+    if(renew)notice('지금까지 연결된 입구 태블릿을 모두 끊었습니다. 새 QR로 태블릿을 다시 연결하세요.');
+    if(seq!==pairSeq)return;
     const url=pairUrl(branch,r.token),until=Date.now()+(r.ms||120000);
     $('pair-qr').src=Academy.qr(url);
     $('pair-dialog').dataset.url=url;
@@ -328,9 +330,8 @@ async function showPair(renew=false){
       if(!rest){clearPair('시간이 지났습니다. [새 QR]을 누르세요.');return;}
       $('pair-time').textContent=Math.floor(rest/60)+':'+String(rest%60).padStart(2,'0')+' 남음';
     };
-    left();pairTimer=setInterval(left,1000);
-    if(renew)notice('지금까지 연결된 입구 태블릿을 모두 끊었습니다. 새 QR로 태블릿을 다시 연결하세요.');
-  }catch(err){clearPair(err.message);}
+    clearInterval(pairTimer);left();pairTimer=setInterval(left,1000);
+  }catch(err){if(seq===pairSeq)clearPair(err.message);}
 }
 if(window.Academy){
   $('kiosk-pair').onclick=()=>showPair(false);
@@ -345,7 +346,7 @@ if(window.Academy){
     window.open(url,'_blank','noopener');
     showPair(false);
   };
-  $('pair-dialog').addEventListener('close',()=>clearPair());
+  $('pair-dialog').addEventListener('close',()=>{pairSeq++;clearPair();});
 }
 $('kiosk-enabled').onchange=async e=>{
   const branch=$('branch').value,enabled=e.target.checked;

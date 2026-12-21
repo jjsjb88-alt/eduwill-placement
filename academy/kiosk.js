@@ -4,7 +4,10 @@
 (()=>{
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const note=(t='')=>{$('notice').textContent=t;};
+  const note=(t='',ok=false)=>{const n=$('notice');n.textContent=t;n.classList.toggle('ok',ok);};  // ok: 성공 안내(초록), 그 밖은 오류(빨강)
+  // 연결 결과 안내는 20초 동안 남긴다(QR 교체가 바로 지우지 않게).
+  let flashTimer=null,rotateNote='';
+  const flash=(t,ok=false)=>{clearTimeout(flashTimer);note(t,ok);flashTimer=setTimeout(()=>{if($('notice').textContent===t)note();},20000);};
   const store='academy-kiosk';
   let stop=null,timer=null,tick=null,lock=null,retry=null,branch='',tablet='',shownAt=0,last='';
   const every=()=>window.Academy?.kiosk?.every||30000;
@@ -19,8 +22,11 @@
     note(message);
   }
   // 연결이 바뀌면(교직원이 새로 연결) 이 태블릿의 저장값은 더 쓸 수 없다.
+  // 다른 탭이 이미 새로 연결해 저장했으면 그 연결로 바꾸고, 저장값이 이 탭의 연결값일 때만 지운다.
   function disconnected(){
-    localStorage.removeItem(store);
+    const mine=tablet,kept=saved();
+    if(kept&&kept.tablet!==mine){start(kept);return;}
+    if(kept)localStorage.removeItem(store);
     pairView('연결이 끊겼습니다. 교직원이 다른 태블릿을 새로 연결했거나 연결을 바꿨습니다. 교직원 PC의 반 출석부에서 다시 연결하세요.');
   }
   function entryUrl(day){
@@ -49,9 +55,10 @@
   }
   function progress(){
     const left=$('left');if(!left)return;
-    const rest=Math.max(0,every()-(Date.now()-shownAt));
+    const age=Date.now()-shownAt,rest=Math.max(0,every()-age);
     left.value=Math.round(100*rest/every());
-    $('clock').textContent='다음 QR까지 '+Math.ceil(rest/1000)+'초';
+    // 마지막 교체 뒤 75초가 지나면 입실할 수 없다(academy.rules). 그 전에 QR이 멈춘 것을 화면에 알린다.
+    $('clock').textContent=age>2*every()?'QR이 바뀌지 않고 있습니다 · 인터넷 연결을 확인하세요':'다음 QR까지 '+Math.ceil(rest/1000)+'초';
   }
   async function keepAwake(){
     try{if(navigator.wakeLock&&!document.hidden)lock=await navigator.wakeLock.request('screen');}catch{}
@@ -62,14 +69,22 @@
   }
   function rotate(){
     if(!tablet)return;
-    Academy.kiosk.rotate(branch,tablet).then(()=>note()).catch(err=>{if(!failed(err))note('QR을 바꾸지 못했습니다. 인터넷 연결을 확인하세요. '+err.message);});
+    const mine=tablet;  // 늦게 끝난 이전 연결의 결과는 지금 연결에 쓰지 않는다
+    // 다른 화면과 겹친 교체는 kiosk.js가 조용히 넘기고, 연결이 바뀐 것이 서버에서 확인된 거부만 여기로 온다.
+    Academy.kiosk.rotate(branch,mine).then(()=>{if(mine!==tablet)return;if(rotateNote&&$('notice').textContent===rotateNote)note();rotateNote='';}).catch(err=>{
+      if(mine!==tablet||failed(err))return;
+      rotateNote='QR을 바꾸지 못했습니다. 인터넷 연결을 확인하세요. '+(err.code||err.message);note(rotateNote);
+    });
   }
   function quit(){stop?.();clearInterval(timer);clearInterval(tick);clearTimeout(retry);stop=null;tablet='';lock?.release?.().catch(()=>{});document.querySelector('.kiosk-foot')?.remove();}
   function start(pairing){
     quit();
     branch=pairing.branch;tablet=pairing.tablet;last='';note();
+    const mine=tablet;
+    // 서버가 확인한 QR만 보여 주므로 받기 전에는 빈 화면 대신 안내를 둔다.
+    $('kiosk').innerHTML='<div class="kiosk-wait"><p class="over">'+esc(branch)+' · '+esc(today())+'</p><h1>출석 QR을 불러오는 중입니다</h1><p>잠시 뒤에도 그대로이면 태블릿의 인터넷 연결을 확인하세요.</p></div>';
     stop=Academy.kiosk.watch(branch,render,err=>{
-      if(failed(err))return;
+      if(mine!==tablet||failed(err))return;
       note('QR 정보를 받지 못했습니다. 인터넷 연결을 확인하세요. 잠시 후 다시 시도합니다. '+(err.code||err.message));
       const again=saved();retry=setTimeout(()=>{if(again)start(again);},30000);
     },tablet);
@@ -86,10 +101,10 @@
       const value={branch:b,tablet:await Academy.kiosk.claim(b,p)};
       localStorage.setItem(store,JSON.stringify(value));
       start(value);
-      note('이 태블릿을 '+b+' 입구 태블릿으로 연결했습니다.');
+      flash('이 태블릿을 '+b+' 입구 태블릿으로 연결했습니다.',true);
     }catch(err){
       const kept=saved();
-      if(kept){start(kept);note(err.message+' 기존 연결('+kept.branch+')로 계속 표시합니다.');}
+      if(kept){start(kept);flash(err.message+' 기존 연결('+kept.branch+')로 계속 표시합니다.');}
       else pairView(err.message);
     }
   }
