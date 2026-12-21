@@ -169,12 +169,17 @@ try{
     await shot('반출석부-태블릿');
 
     // 업무 홈 로그인 시 자동 열기
-    await page.evaluate(()=>localStorage.setItem('stub:calls','[]'));
+    await page.evaluate(()=>{localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');});
     await page.goto(base);
     await page.waitForFunction(()=>/오늘 출석 자동 열기/.test(document.getElementById('feedback').textContent));
     made=await calls();
     check(t('업무 홈 로그인 시 자동 열기'),made.filter(c=>c.route==='class/open').length===1,JSON.stringify(made));
-    await page.evaluate(()=>{localStorage.setItem('stub:kiosk','0');localStorage.setItem('stub:calls','[]');});
+    await page.evaluate(()=>localStorage.setItem('stub:calls','[]'));
+    await page.goto(base);
+    await page.waitForSelector('#classLinks a');
+    await page.waitForTimeout(300);
+    check(t('같은 날 업무 홈을 다시 열면 반복 안 함'),!(await calls()).some(c=>c.route==='class/open'));
+    await page.evaluate(()=>{localStorage.setItem('stub:kiosk','0');localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');});
     await page.goto(base);
     await page.waitForSelector('#classLinks a');
     await page.waitForTimeout(300);
@@ -196,14 +201,18 @@ try{
     // 학생: 기억된 반이 없는 폰이 태블릿 QR을 스캔
     const roomId='a'.repeat(40),hash='#code=135790&n=0123456789abcdef';
     await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
-    await page.goto(base+'student.html?branch=시연&v=2&kiosk=1'+hash);
+    await page.goto(base+'student.html?branch=시연&v=2&kiosk=1#code=135790&n=eeeeeeeeeeeeeeee');  // 입력하는 사이 시간이 지나는 QR
     await page.waitForSelector('#login');
     check(t('처음 폰도 태블릿 QR에서 바로 입력'),await page.isVisible('#name')&&(await page.inputValue('#attendance-code'))==='135790'&&/입구 태블릿 QR을 읽었습니다/.test(await page.textContent('#content')));
     await page.fill('#name','가상하나');
     await page.fill('#tail','0000');
-    await Promise.all([page.waitForURL(/room=a{40}/),page.click('#login button[type=submit]')]);
-    const first=await page.evaluate(r=>[JSON.parse(localStorage.getItem('academy-device:시연')||'null'),JSON.parse(sessionStorage.getItem('stub:join')),sessionStorage.getItem('class:'+r)],roomId);
-    check(t('첫 태블릿 입실 후 내 반 화면으로 이동·기억'),first[0]?.room===roomId&&first[1].room===''&&first[1].nonce==='0123456789abcdef'&&first[1].pin==='n:가상하나:0000',JSON.stringify(first));
+    await page.click('#login button[type=submit]');
+    await page.waitForFunction(()=>/QR 유효 시간/.test(document.getElementById('notice').textContent));
+    check(t('QR 시간 초과 시 입력 내용 보관'),await page.evaluate(()=>JSON.parse(localStorage.getItem('academy-draft:시연')||'null')?.pin==='n:가상하나:0000'));
+    // 같은 탭에서 다시 스캔(주소의 #만 바뀜) → 입력 없이 바로 입실
+    await Promise.all([page.waitForURL(/room=a{40}/),page.evaluate(()=>{location.hash='code=135790&n=0123456789abcdef';})]);
+    const first=await page.evaluate(r=>[JSON.parse(localStorage.getItem('academy-device:시연')||'null'),JSON.parse(sessionStorage.getItem('stub:join')),sessionStorage.getItem('class:'+r),localStorage.getItem('academy-draft:시연')],roomId);
+    check(t('다시 스캔하면 바로 입실·내 반 이동·기억'),first[0]?.room===roomId&&first[1].room===''&&first[1].nonce==='0123456789abcdef'&&first[1].pin==='n:가상하나:0000'&&first[3]===null,JSON.stringify(first));
     await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
     // 반 링크로 한 번 입실하며 이 폰 기억하기
     await page.goto(base+'kiosk.css');
@@ -225,7 +234,25 @@ try{
     await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
     const auto=await page.evaluate(()=>[location.search,JSON.parse(sessionStorage.getItem('stub:join')),location.hash]);
     check(t('기억된 폰 QR 스캔만으로 입실'),auto[0].includes('room='+roomId)&&auto[1].pin==='n:가상하나:0000'&&auto[1].nonce==='0123456789abcdef'&&!auto[2],JSON.stringify(auto));
+    // 다른 학생이 이 폰으로 입실: 기억을 바꾸기 전에 묻고, 취소하면 그대로
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2#code=135790');
+    await page.waitForSelector('#login');
+    await page.fill('#name','가상두리');
+    await page.fill('#tail','0001');
+    let asked='';
+    page.once('dialog',d=>{asked=d.message();d.dismiss();});
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('.device-note');
+    check(t('다른 학생 입실 시 기억 변경 확인'),/가상 ?하나/.test(asked)&&asked.includes('가상두리')&&await page.evaluate(()=>JSON.parse(localStorage.getItem('academy-device:시연')).pin==='n:가상하나:0000'),asked);
+    check(t('결과 화면에 기억된 학생 표시'),/가상 ?하나/.test(await page.textContent('.device-note')));
+    await shot('학생결과-기억');
+    await page.click('#forget');
+    check(t('기억 지우기'),await page.evaluate(()=>localStorage.getItem('academy-device:시연')===null));
+    const rememberAgain=()=>page.evaluate(r=>localStorage.setItem('academy-device:시연',JSON.stringify({room:r,pin:'n:가상하나:0000',name:'가상하나',tail:'0000'})),roomId);
     // 기억하기 끄면 지움
+    await rememberAgain();
     await page.evaluate(()=>sessionStorage.clear());
     await page.goto(base+'kiosk.css');  // 같은 주소+해시만 바꾸면 새로 열리지 않는다
     await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2#code=135790');
@@ -234,13 +261,14 @@ try{
     await page.click('#login button[type=submit]');
     await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
     check(t('기억하기 끄면 저장 삭제'),await page.evaluate(()=>localStorage.getItem('academy-device:시연')===null));
-    // 뒷자리 미등록 학생: 입실번호로 전환
+    // 뒷자리 미등록 학생: 입실번호로 전환(이름으로 기억된 값이 입실번호 칸에 들어가지 않음)
+    await rememberAgain();
     await page.evaluate(()=>sessionStorage.clear());
     await page.goto(base+'kiosk.css');
     await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2#code=135790');
     await page.waitForSelector('#switch-mode');
     await page.click('#switch-mode');
-    check(t('입실번호 전환 시 인증번호 유지'),await page.isVisible('#pin')&&!(await page.isVisible('#name'))&&(await page.inputValue('#attendance-code'))==='135790');
+    check(t('입실번호 전환 시 인증번호 유지'),await page.isVisible('#pin')&&!(await page.isVisible('#name'))&&(await page.inputValue('#attendance-code'))==='135790'&&(await page.inputValue('#pin'))==='');
     await page.fill('#pin','P0000');
     await page.click('#login button[type=submit]');
     await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
@@ -250,6 +278,11 @@ try{
     await page.goto(base+'class.html');
     await page.waitForSelector('#tail-setting:not([hidden])');
     check(t('뒷자리 등록 현황'),(await page.textContent('#tail-count')).includes('1 / 3명')&&(await page.locator('.no-tail').count())===2);
+    check(t('이름·뒷자리 중복 표시'),(await page.textContent('#rows')).includes('이름·뒷자리 중복'));
+    await page.click('#rows button[data-id=S0001]');
+    await page.waitForSelector('#code[open]');
+    check(t('입실번호 안내: 이름 입실 학생'),(await page.textContent('#pin-tail')).includes('입실번호로는 입실되지 않습니다'));
+    await page.click('#code button');
     await page.click('#tail-setting summary');
     // 엑셀 파일로 불러오기: 제목 줄 아래 머리글, 보호자 번호 열은 건너뜀, 숫자 셀(앞자리 0 빠짐)도 끝 4자리
     await page.setInputFiles('#tail-file',{name:'명단.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -269,7 +302,7 @@ try{
     await page.click('#save-tails');
     await page.waitForFunction(()=>/입실 확인/.test(document.getElementById('notice').textContent));
     const tailNote=await page.textContent('#notice');
-    check(t('뒷자리 일괄 저장 결과'),tailNote.includes('반에 없는 이름: 없는이름')&&tailNote.includes('뒷자리 없음: 가상세찌'),tailNote);
+    check(t('뒷자리 일괄 저장 결과'),tailNote.includes('반에 없는 이름: 없는이름')&&tailNote.includes('뒷자리 없음: 가상세찌')&&tailNote.includes('이름·뒷자리가 같아 입실번호로 입실: 가상세찌'),tailNote);
     const sent=await page.evaluate(()=>JSON.parse(localStorage.getItem('stub:tails')||'null'));
     check(t('뒷자리 일괄 요청'),sent?.classroom==='오전반'&&sent.text.includes('가상두리'));
     check(t('반 출석부 가로 넘침 없음(등록 열림)'),await overflow()<=0);

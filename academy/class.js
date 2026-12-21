@@ -85,7 +85,6 @@ function displayClass(r,data){
   if(r.kiosk){
     $('gate').textContent='';
     watchKioskView(data.branch);
-    if(!$('class-display').open)Academy.kiosk.rotate(data.branch).catch(()=>{});
   }else{
     stopKioskView();
     if($('gate').textContent!==r.code||previousEntry!==r.entry){
@@ -96,7 +95,10 @@ function displayClass(r,data){
   $('display-total').textContent='출석 '+r.people.filter(p=>['출석','지각','보강'].includes(p.attendance)).length+' / '+r.people.length+'명';
 }
 if(window.Academy){
-  $('show-class').onclick=()=>$('class-display').showModal();
+  $('show-class').onclick=()=>{
+    $('class-display').showModal();
+    if(kioskView.branch)Academy.kiosk.rotate(kioskView.branch).catch(()=>{});  // 화면을 열 때 새 QR로
+  };
   $('copy-class').onclick=async()=>{
     const field=$('copy-fallback');
     try{await navigator.clipboard.writeText(field.value);notice('학생용 고정 링크를 복사했습니다. 반에 한 번만 공유하세요.');}
@@ -177,13 +179,13 @@ async function board(){
     const count=state==='수강생'?roster.length:roster.filter(p=>state==='출석'?attended(p):p.state===state).length;
     b.innerHTML=state+' <strong>'+count+'<small>명</small></strong>';
   }
-  $('rows').innerHTML=r.people.map(p=>'<tr><td><a href="./?student='+encodeURIComponent(p.id)+'"><b>'+esc(p.name)+'</b></a><br><small>'+esc(p.id)+'</small>'+(window.Academy&&!p.tail?' <small class="no-tail">뒷자리 미등록</small>':'')+'</td><td>'+
+  $('rows').innerHTML=r.people.map(p=>'<tr><td><a href="./?student='+encodeURIComponent(p.id)+'"><b>'+esc(p.name)+'</b></a><br><small>'+esc(p.id)+'</small>'+(window.Academy?entryNote(p):'')+'</td><td>'+
     esc(p.attendance||'미확인')+'</td><td data-status="'+esc(p.state)+'"><span>'+esc(p.state)+'</span></td><td>'+ (p.scores.map((v,i)=>(i+1)+'차 <b>'+esc(v)+'점</b>').join(' · ')||'—')+
     '</td><td>'+(current&&p.state!=='소속 변경'?'<button data-id="'+esc(p.id)+'" data-name="'+esc(p.name)+'">확인</button>':'—')+'</td></tr>').join('');
   filterRoster();
   if(window.Academy){
     $('tail-setting').hidden=false;
-    $('tail-count').textContent=roster.filter(p=>p.tail).length+' / '+roster.length+'명 등록';
+    $('tail-count').textContent='이름·뒷자리 입실 '+roster.filter(p=>p.entry==='name').length+' / '+roster.length+'명';
   }
   drawReview(data,serial).catch(()=>{});
 }
@@ -206,10 +208,17 @@ $('save-tails').onclick=async()=>{
     const r=await api('/api/tails',{branch,classroom,text});
     $('tail-text').value='';
     notice(['입실 확인 '+r.saved+'명 저장',r.missing.length?'반에 없는 이름: '+r.missing.join(', '):'',
-      r.ambiguous.length?'동명이인(학생 상세에서 개별 입력): '+r.ambiguous.join(', '):'',r.invalid.length?'뒷자리 없음: '+r.invalid.join(', '):''].filter(Boolean).join(' · '));
+      r.ambiguous.length?'동명이인(학생 상세에서 개별 입력): '+r.ambiguous.join(', '):'',r.invalid.length?'뒷자리 없음: '+r.invalid.join(', '):'',
+      r.dup?.length?'이름·뒷자리가 같아 입실번호로 입실: '+r.dup.join(', '):''].filter(Boolean).join(' · '));
     viewing='';await board();
   }catch(e){notice(e.message);}finally{$('save-tails').disabled=false;}
 };
+// 학생별 입실 방식 표시(오늘 연 수업은 열 때 정한 방식).
+function entryNote(p){
+  if(p.entry==='name')return '';
+  const text=p.dup?'이름·뒷자리 중복 · 입실번호':p.tail?'오늘은 입실번호 · 다음 출석부터 이름':'뒷자리 미등록';
+  return ' <small class="no-tail">'+text+'</small>';
+}
 let reviewPeople=[];
 async function drawReview(data,serial){
   if(!window.ReviewView)return;
@@ -254,7 +263,7 @@ async function change(action,extra={}){
 $('rows').onclick=async e=>{
   const b=e.target.closest('[data-id]');if(!b)return;
   const result=await change('pin',{student:b.dataset.id});
-  if(result){$('person').textContent=b.dataset.name+' · '+b.dataset.id;$('pin').textContent=result.pin;$('pin-tail').textContent=result.tail?'이 학생은 이름과 전화번호 뒷자리 '+result.tail+'로 입실합니다. 입실번호는 예비용입니다.':'';$('code').showModal();}
+  if(result){$('person').textContent=b.dataset.name+' · '+b.dataset.id;$('pin').textContent=result.pin;$('pin-tail').textContent=result.entry==='name'?'이 학생은 오늘 이름과 전화번호 뒷자리('+result.tail+')로 입실합니다. 아래 입실번호로는 입실되지 않습니다.':result.dup?'같은 이름·뒷자리 학생이 있어 아래 입실번호로 입실합니다.':result.tail?'오늘은 아래 입실번호로 입실합니다. 다음 출석 열기부터 이름과 뒷자리로 입실합니다.':'';$('code').showModal();}
 };
 $('code').onclose=()=>{$('pin').textContent='';};
 $('open').onclick=()=>change('open',{cutoff:Number($('cutoff').value)});
@@ -297,10 +306,11 @@ $('kiosk-enabled').onchange=async e=>{
     await api('/api/kiosk-config',{branch,enabled});
     if(enabled){
       notice('입구 태블릿을 켰습니다. 오늘 출석을 여는 중입니다…');
-      const r=await autoOpenAttendance({staff:{branch}});
-      notice(autoOpenSummary(r)||'오늘 열 반이 없거나 이미 열려 있습니다.');
+      const r=await autoOpenAttendance({staff:{branch}},{force:true});
+      notice([autoOpenSummary(r)||'오늘 새로 열 반이 없습니다.',
+        r?.manual.length?'이미 반별로 연 반('+r.manual.join(', ')+')은 오늘은 기존 반 QR로 입실하고, 다음 출석 열기부터 태블릿 QR을 씁니다.':''].filter(Boolean).join(' · '));
       viewing='';await board();
-    }else notice('입구 태블릿을 껐습니다. 이미 연 오늘 수업은 그대로이며, 내일부터 반별로 출석을 엽니다.');
+    }else notice('입구 태블릿을 껐습니다. 이미 연 오늘 수업은 계속 태블릿 QR이 필요합니다(교실 화면을 열면 같은 QR이 표시됩니다). 반별 인증번호로 바꾸려면 그 반을 수업 마감한 뒤 출석 열기를 다시 누르세요.');
   }catch(err){e.target.checked=!enabled;notice(err.message);}
   finally{kioskSetting();}
 };
