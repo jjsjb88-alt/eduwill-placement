@@ -12,7 +12,11 @@ body.kiosk{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column
 .kiosk-qr progress{width:min(42vw,62vh,420px);height:8px;accent-color:var(--green)}
 .kiosk-qr small,.kiosk-foot{color:var(--muted)}
 .kiosk-wait{text-align:center;max-width:620px}
-.kiosk-foot{display:flex;justify-content:space-between;align-items:center;padding:10px 20px;font-size:13px}
+.kiosk-foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 20px;font-size:13px}
 .kiosk-foot button{font:inherit;font-size:12px;padding:4px 10px;background:none;border:1px solid var(--line);border-radius:6px;color:var(--muted)}
+.logout-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.logout-form label{display:flex;flex-direction:row;gap:6px;align-items:center;white-space:nowrap}
+.logout-form input{font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--line);border-radius:6px;width:150px}
+.kiosk-foot .logout-form .primary{background:var(--gold);color:#17191e;border-color:var(--gold);font-weight:700}
 #notice{margin:0;padding:0 20px 10px;color:#b42318;text-align:center;min-height:1.2em}
-@media (max-width:760px),(orientation:portrait){.kiosk-board{grid-template-columns:1fr;gap:20px;text-align:center}.kiosk-board ol{text-align:left;display:inline-block}.kiosk-qr img,.kiosk-qr progress{width:min(78vw,48vh,420px)}}
+@media (max-width:760px),(orientation:portrait){.logout-form{flex-basis:100%}.kiosk-board{grid-template-columns:1fr;gap:20px;text-align:center}.kiosk-board ol{text-align:left;display:inline-block}.kiosk-qr img,.kiosk-qr progress{width:min(78vw,48vh,420px)}}

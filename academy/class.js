@@ -193,10 +193,10 @@ $('tail-file').onchange=async e=>{
   const file=e.target.files[0];e.target.value='';
   if(!file)return;
   try{
-    const {lines,skipped}=tailLines(await readSheet(file));
+    const {lines,skipped,column}=tailLines(await readSheet(file));
     if(!lines.length)throw Error('파일에서 이름과 전화번호를 찾지 못했습니다.');
     $('tail-text').value=lines.join('\n');
-    notice('파일에서 '+lines.length+'명을 읽었습니다(뒷 4자리만 표시). 확인 후 "붙여 넣은 명단 저장"을 누르세요.'+(skipped.length?' 번호가 없어 건너뜀: '+skipped.slice(0,10).join(', ')+(skipped.length>10?' 외 '+(skipped.length-10)+'명':''):''));
+    notice('파일의 '+column+'에서 '+lines.length+'명을 읽었습니다(뒷 4자리만 표시). 학생 본인 번호가 맞는지 확인한 뒤 "붙여 넣은 명단 저장"을 누르세요.'+(skipped.length?' 번호가 없어 건너뜀: '+skipped.slice(0,10).join(', ')+(skipped.length>10?' 외 '+(skipped.length-10)+'명':''):''));
   }catch(err){notice(err.message);}
 };
 $('save-tails').onclick=async()=>{
@@ -296,6 +296,7 @@ async function kioskSetting(){
     $('kiosk-enabled').checked=!!c.enabled;
     $('kiosk-enabled').disabled=staffBranch!==branch||!!c.unavailable;
     $('kiosk-unavailable').hidden=!c.unavailable;
+    $('share-note').textContent=c.enabled?'입구 태블릿 사용 중: 학생은 태블릿 QR을 스캔해 입실합니다. 이 링크는 태블릿을 끈 날을 위한 예비용입니다.':'첫 수업 전에 한 번만 공유하세요. 매 수업의 QR과 인증번호는 자동으로 바뀝니다.';
     $('kiosk-setting').hidden=false;
   }catch{$('kiosk-setting').hidden=true;}
 }

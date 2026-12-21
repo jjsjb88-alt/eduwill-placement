@@ -25,6 +25,7 @@
         sessionStorage.getItem('stub:role')==='none'?{staff:null}:{staff:{login:'stub',branch:'시연'},branches:['시연'],dailyBranches:[]};
       case 'login':sessionStorage.setItem('stub:role',body.login==='tablet'?'kiosk':'staff');return {};
       case 'logout':sessionStorage.setItem('stub:role','none');return {};
+      case 'kiosk-logout':if(body.password!=='stub-pass')throw Error('암호가 다릅니다.');sessionStorage.setItem('stub:role','none');return {};
       case 'kiosk-config':
         if(body){localStorage.setItem('stub:kiosk',body.enabled?'1':'0');log(route,body);return {enabled:body.enabled};}
         if(localStorage.getItem('stub:kiosk')==='denied')return {enabled:false,unavailable:true};  // 운영 규칙 배포 전
@@ -35,7 +36,7 @@
         return {saved:lines.filter(l=>names.includes(l.split(' ')[0])&&/\d{4}/.test(l)).length,missing:lines.map(l=>l.split(' ')[0]).filter(n=>!names.includes(n)),ambiguous:[],invalid:lines.filter(l=>!/\d{4}/.test(l)),dup:['가상세찌']};}
       case 'join':
         if(body.nonce==='eeeeeeeeeeeeeeee')throw Error('QR 유효 시간이 지났습니다. 입구 태블릿의 QR을 한 번 더 스캔하면 방금 입력한 내용으로 바로 입실됩니다.');  // 시간이 지난 QR
-        sessionStorage.setItem('stub:join',JSON.stringify(body));return {token:'stub-token',state:{...state('done'),room:body.room||'a'.repeat(40)}};  // 태블릿 QR 입실은 입실 기록이 반 주소를 알려 준다
+        sessionStorage.setItem('stub:join',JSON.stringify(body));return {token:'stub-token',state:{...state('done'),name:/^n:/.test(body.pin)?body.pin.split(':')[1]:'가상하나',room:body.room||'a'.repeat(40)}};  // 태블릿 QR 입실은 입실 기록이 반 주소를 알려 준다
       case 'students':return people;
       case 'student':return people.find(p=>p.id===new URLSearchParams(query).get('id'));
       case 'materials':return {groups:['입시정보','수업자료'],tools:[],rows:[]};

@@ -40,3 +40,4 @@
 .learner .remember small{flex-basis:100%;color:#606975;font-weight:400}
 .link-button{background:none;border:0;padding:10px 0 0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:13px;cursor:pointer;width:auto;min-height:0;box-shadow:none}
 .device-note{margin:18px 0 0;font-size:13px;color:var(--muted);line-height:1.6}.device-note .link-button{padding:0;margin-left:4px}
+.learner .studentcard.quick{border-top:0;padding-top:0}.studentcard.quick button[type=submit]{width:100%;min-height:52px;font-size:17px}

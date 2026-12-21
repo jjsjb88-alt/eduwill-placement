@@ -179,6 +179,13 @@ try{
     await page.waitForSelector('#classLinks a');
     await page.waitForTimeout(300);
     check(t('같은 날 업무 홈을 다시 열면 반복 안 함'),!(await calls()).some(c=>c.route==='class/open'));
+    // 켜 둔 업무 홈: 다시 볼 때 오늘 기록이 없으면(밤새 켜 두어 날짜가 바뀜) 자동 열기, 같은 날은 반복 안 함
+    await page.evaluate(()=>{localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');document.dispatchEvent(new Event('visibilitychange'));});
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]').some(c=>c.route==='class/open'));
+    check(t('켜 둔 업무 홈: 날짜가 바뀌면 다시 볼 때 자동 열기'),(await calls()).filter(c=>c.route==='class/open').length===1);
+    await page.evaluate(()=>{localStorage.setItem('stub:calls','[]');document.dispatchEvent(new Event('visibilitychange'));});
+    await page.waitForTimeout(300);
+    check(t('켜 둔 업무 홈: 같은 날 다시 볼 때 반복 안 함'),!(await calls()).some(c=>c.route==='class/open'));
     await page.evaluate(()=>{localStorage.setItem('stub:kiosk','0');localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');});
     await page.goto(base);
     await page.waitForSelector('#classLinks a');
@@ -197,6 +204,19 @@ try{
     check(t('태블릿 접속 시 QR 교체 요청'),await page.evaluate(()=>window.__rotated>=1));
     check(t('태블릿 화면 가로 넘침 없음'),await overflow()<=0);
     await shot('입구태블릿');
+    // 태블릿 로그아웃은 태블릿 암호를 다시 입력해야 한다(지나가던 학생이 눌러도 QR 유지)
+    await page.click('#logout');
+    await page.waitForSelector('#logout-form');
+    await page.fill('#logout-password','wrong-pass');
+    await page.click('#logout-form button.primary');
+    await page.waitForFunction(()=>/암호가 다릅니다/.test(document.getElementById('notice').textContent));
+    check(t('태블릿 로그아웃: 틀린 암호면 QR 유지'),await page.isVisible('.kiosk-qr')&&(await page.inputValue('#logout-password'))==='');
+    check(t('태블릿 로그아웃 칸 가로 넘침 없음'),await overflow()<=0);
+    await shot('입구태블릿-로그아웃');
+    await page.fill('#logout-password','stub-pass');
+    await page.click('#logout-form button.primary');
+    await page.waitForSelector('#login');
+    check(t('태블릿 로그아웃: 암호 확인 후 로그인 화면'),!(await page.isVisible('.kiosk-qr')));
 
     // 학생: 기억된 반이 없는 폰이 태블릿 QR을 스캔
     const roomId='a'.repeat(40),hash='#code=135790&n=0123456789abcdef';
@@ -228,12 +248,26 @@ try{
     await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
     const saved=await page.evaluate(()=>[JSON.parse(localStorage.getItem('academy-device:시연')||'null'),JSON.parse(sessionStorage.getItem('stub:join'))]);
     check(t('이 폰 기억하기 저장'),saved[0]?.room===roomId&&saved[0]?.pin==='n:가상하나:0000'&&saved[1].pin==='n:가상하나:0000'&&saved[1].nonce==='0123456789abcdef'&&saved[1].code==='135790',JSON.stringify(saved));
-    // 다음 날: 태블릿 QR만 스캔하면 기억된 반으로 이동해 자동 입실
+    // 다음 날: 태블릿 QR을 스캔하면 기억된 학생 이름 버튼이 나오고 한 번 누르면 입실(친구 폰을 빌린 경우 엉뚱한 학생으로 바로 입실되지 않게)
     await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');
     await page.goto(base+'student.html?branch=시연&v=2&kiosk=1'+hash);
-    await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
+    await page.waitForSelector('#login');
+    await page.waitForTimeout(200);
+    const quick=await page.textContent('#login button[type=submit]');
+    check(t('기억된 폰: 이름 버튼 표시(자동 입실 안 함)'),/가상하나 학생으로 입실/.test(quick)&&!(await page.isVisible('#name'))&&!(await page.evaluate(()=>sessionStorage.getItem('stub:join'))),quick);
+    check(t('기억된 폰 화면 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생입실-기억된폰');
+    await Promise.all([page.waitForURL(/room=a{40}/),page.click('#login button[type=submit]')]);
     const auto=await page.evaluate(()=>[location.search,JSON.parse(sessionStorage.getItem('stub:join')),location.hash]);
-    check(t('기억된 폰 QR 스캔만으로 입실'),auto[0].includes('room='+roomId)&&auto[1].pin==='n:가상하나:0000'&&auto[1].nonce==='0123456789abcdef'&&!auto[2],JSON.stringify(auto));
+    check(t('이름 버튼 한 번으로 입실·내 반 이동'),auto[0].includes('room='+roomId)&&auto[1].pin==='n:가상하나:0000'&&auto[1].nonce==='0123456789abcdef'&&!auto[2],JSON.stringify(auto));
+    // 친구 폰을 빌린 학생: '다른 학생이에요' → 빈 입력 칸, 기억하기 꺼짐(주인 폰의 기억을 덮어쓰지 않음)
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'student.html?branch=시연&v=2&kiosk=1'+hash);
+    await page.waitForSelector('#switch-mode');
+    await page.click('#switch-mode');
+    check(t('다른 학생이에요: 빈 입력·기억하기 꺼짐'),await page.isVisible('#name')&&(await page.inputValue('#name'))===''&&!(await page.isChecked('#remember'))&&(await page.inputValue('#attendance-code'))==='135790');
     // 다른 학생이 이 폰으로 입실: 기억을 바꾸기 전에 묻고, 취소하면 그대로
     await page.evaluate(()=>sessionStorage.clear());
     await page.goto(base+'kiosk.css');
@@ -291,6 +325,16 @@ try{
     const fromXlsx=await page.inputValue('#tail-text');
     check(t('엑셀 파일 불러오기'),fromXlsx==='가상하나 0000\n가상 두리 0001',JSON.stringify(fromXlsx));
     check(t('엑셀 번호 없는 학생 안내'),/2명을 읽었습니다/.test(await page.textContent('#notice'))&&/건너뜀: 가상세찌/.test(await page.textContent('#notice')));
+    check(t('엑셀: 읽은 열 이름 안내'),/"휴대폰" 열에서/.test(await page.textContent('#notice')));
+    // 보호자 번호 열만 있거나 번호 열이 여럿이면 추측하지 않는다
+    await page.setInputFiles('#tail-file',{name:'보호자.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer:xlsx([['이름','어머니 휴대폰'],['가상하나','000-0000-7777']])});
+    await page.waitForFunction(()=>/학생 본인 전화번호 열/.test(document.getElementById('notice').textContent));
+    check(t('엑셀: 보호자 번호만 있으면 거부'),(await page.inputValue('#tail-text'))===fromXlsx);
+    await page.setInputFiles('#tail-file',{name:'여러열.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer:xlsx([['이름','휴대폰','연락처2'],['가상하나','000-0000-7777','000-0000-6666']])});
+    await page.waitForFunction(()=>/전화번호 열이 여러 개/.test(document.getElementById('notice').textContent));
+    check(t('엑셀: 번호 열이 여럿이면 거부'),(await page.inputValue('#tail-text'))===fromXlsx);
     // 머리글 없는 CSV(BOM)
     await page.setInputFiles('#tail-file',{name:'명단.csv',mimeType:'text/csv',buffer:Buffer.from('\uFEFF가상하나,"000-0000-0002"\r\n가상두리,000-0000-0003\r\n')});
     await page.waitForFunction(()=>document.getElementById('tail-text').value.includes('0002'));

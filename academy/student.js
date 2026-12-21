@@ -3,9 +3,9 @@ const query=new URLSearchParams(location.search), room=query.get('room')||'', st
 const fixed=window.Academy&&query.get('v')==='2';
 const hashed=new URLSearchParams(location.hash.slice(1));
 let scanned=fixed&&hashed.get('code'), nonce=fixed&&/^[0-9a-f]{16}$/.test(hashed.get('n')||'')?hashed.get('n'):'';
-// 이 폰 기억하기: 분원별로 반 고정 링크와 개인 입실번호를 이 기기에만 저장한다(입구 태블릿 QR만 스캔하면 입실).
+// 이 폰 기억하기: 분원별로 반 고정 링크와 입실 확인값을 이 기기에만 저장한다(입구 태블릿 QR을 스캔하고 이름 버튼 한 번으로 입실).
 const deviceKey='academy-device:'+(query.get('branch')||'');
-const remembered=(()=>{try{const v=JSON.parse(localStorage.getItem(deviceKey)||'null');return v&&/^[0-9a-f]{40}$/.test(v.room)&&v.pin?v:null;}catch{return null;}})();
+const rememberedNow=()=>{try{const v=JSON.parse(localStorage.getItem(deviceKey)||'null');return v&&/^[0-9a-f]{40}$/.test(v.room)&&v.pin?v:null;}catch{return null;}};
 // 입구 태블릿 QR에는 반 정보가 없다. 이름·뒷자리(또는 기억된 값)로 입실하면 입실 기록이 반을 알려 주고, 그 반 화면으로 옮긴다.
 const kioskEntry=fixed&&!room&&query.get('kiosk')==='1'&&!!nonce;
 // QR 시간이 지나 다시 스캔하면(카메라 앱은 새 탭을 연다) 방금 입력한 값을 3분 동안 이어 써서 바로 입실한다.
@@ -23,39 +23,56 @@ function intro(label,title){return '<p class="over">'+esc(label)+'</p><h1>'+esc(
 const credential=(name,tail)=>'n:'+name.normalize('NFC').replace(/\s+/g,'').toLowerCase()+':'+tail;
 let byPin=!window.Academy;  // 로컬 server.py는 기존 입실번호 방식
 // 기억하기: 다른 학생으로 기억된 폰이면 바꾸기 전에 묻는다(친구 폰을 빌려 입실한 경우).
-function rememberDevice(link,ident,keep){
+// label: 입실 기록의 이름(입실번호로 기억한 폰도 '○○ 학생으로 입실' 버튼에 이름이 보이게).
+const shown=v=>v?.label||v?.name||'';
+function rememberDevice(link,ident,keep,label){
   let cur=null;try{cur=JSON.parse(localStorage.getItem(deviceKey)||'null');}catch{}
   const same=cur&&cur.pin===ident.pin;
   if(!keep){if(same)localStorage.removeItem(deviceKey);return;}
-  if(cur&&!same&&!confirm('이 폰은 '+(cur.name||'다른 학생')+' 학생으로 기억되어 있습니다. '+(ident.name||'지금 입실한 학생')+' 학생으로 바꿀까요?\n친구 폰을 빌렸다면 [취소]를 누르세요.'))return;
-  localStorage.setItem(deviceKey,JSON.stringify({room:link,...ident}));
+  if(cur&&!same&&!confirm('이 폰은 '+(shown(cur)||'다른 학생')+' 학생으로 기억되어 있습니다. '+(label||ident.name||'지금 입실한 학생')+' 학생으로 바꿀까요?\n친구 폰을 빌렸다면 [취소]를 누르세요.'))return;
+  localStorage.setItem(deviceKey,JSON.stringify({room:link,...ident,...(label?{label}:{})}));
 }
 function deviceNote(){
   if(!fixed)return;
   let v=null;try{v=JSON.parse(localStorage.getItem(deviceKey)||'null');}catch{}
   if(!v||v.room!==room)return;
-  $('content').insertAdjacentHTML('beforeend','<p class="device-note">이 폰은 <b>'+esc(v.name||'입실번호')+'</b>(으)로 기억되어 있어 입구 태블릿 QR만 스캔하면 입실됩니다. <button type="button" class="link-button" id="forget">내가 아니면 기억 지우기</button></p>');
+  $('content').insertAdjacentHTML('beforeend','<p class="device-note">이 폰은 <b>'+esc(shown(v)||'입실번호')+'</b>(으)로 기억되어 있어 입구 태블릿 QR을 스캔하고 버튼 한 번으로 입실합니다. <button type="button" class="link-button" id="forget">내가 아니면 기억 지우기</button></p>');
   $('forget').onclick=()=>{localStorage.removeItem(deviceKey);$('forget').parentElement.textContent='이 폰의 기억을 지웠습니다. 다음에는 이름과 전화번호 뒷자리를 입력하세요.';};
 }
+let other=false;  // '다른 학생이에요': 기억된 값 대신 빈 입력 칸
 function login(){
-  const draft=kioskEntry?readDraft():null,saved=kioskEntry?(draft||remembered):remembered?.room===room?remembered:null;
+  const remembered=rememberedNow(),draft=kioskEntry?readDraft():null;
+  const mem=other?null:kioskEntry?remembered:remembered?.room===room?remembered:null,saved=draft||mem;
   if(saved&&!saved.pin.startsWith('n:'))byPin=true;
+  // 기억된 폰은 이름이 적힌 버튼을 한 번 눌러 입실한다(친구 폰을 빌려 쓴 경우 엉뚱한 학생으로 바로 입실되지 않게).
+  const quick=!!(mem&&!draft&&fixed&&nonce&&/^[0-9]{6}$/.test(scanned||''));
   const who=byPin?'<label>개인 입실번호<input id="pin" autocomplete="off" maxlength="12" required></label>':
     '<label>이름<input id="name" autocomplete="name" maxlength="50" required></label><label>전화번호 뒷 4자리<input id="tail" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]{4}" required></label>';
   const ask=byPin?'개인 입실번호':'이름과 전화번호 뒷 4자리';
   $('content').innerHTML=intro('출석 확인','오늘 수업 입실')+'<p class="lead">'+ask+'를 입력하세요.</p><form class="studentcard" id="login">'+who+
-    (fixed?'<label class="remember"><input type="checkbox" id="remember" checked> 이 폰 기억하기 <small>다음부터 입구 태블릿 QR만 스캔</small></label>':'')+
+    (fixed?'<label class="remember"><input type="checkbox" id="remember" checked> 이 폰 기억하기 <small>내 폰일 때만 · 다음부터 QR 스캔 후 버튼 한 번</small></label>':'')+
     '<button type="submit" class="primary">입실하고 출석 기록</button><button type="button" class="link-button" id="switch-mode">'+(byPin?'이름과 전화번호 뒷자리로 입실':'선생님께 받은 입실번호로 입실')+'</button></form>';
   $('switch-mode').onclick=()=>{byPin=!byPin;const code=$('attendance-code')?.value;scanned=code||scanned;login();};
   if(saved){if(byPin){if(!saved.pin.startsWith('n:'))$('pin').value=saved.pin;}else if(saved.name){$('name').value=saved.name;$('tail').value=saved.tail||'';}}
   if(saved&&saved===draft&&$('remember'))$('remember').checked=!!draft.keep;
+  // 다른 학생이 이미 기억된 폰을 빌려 쓰는 경우: 기본으로 기억하지 않는다(주인 폰의 기억을 덮어쓰지 않음).
+  if(other&&remembered&&$('remember'))$('remember').checked=false;
   if(fixed){
     const valid=/^[0-9]{6}$/.test(scanned);
     $('content').querySelector('.lead').textContent=valid?'교실 QR을 읽었습니다. '+ask+'를 입력하세요.':ask+'와 교실 화면의 인증번호를 입력하세요.';
     $('login').querySelector('button[type=submit]').insertAdjacentHTML('beforebegin','<label>오늘의 출석 인증번호<input id="attendance-code" inputmode="numeric" autocomplete="off" maxlength="6" pattern="[0-9]{6}" placeholder="인증번호 6자리" required></label>');
     if(valid)$('attendance-code').value=scanned;
-    if(nonce)$('content').querySelector('.lead').textContent='입구 태블릿 QR을 읽었습니다.'+(saved?' 입실 중입니다…':' '+ask+'를 입력하세요.');
+    if(nonce)$('content').querySelector('.lead').textContent='입구 태블릿 QR을 읽었습니다.'+(draft?' 입실 중입니다…':quick?'':' '+ask+'를 입력하세요.');
     scanned=null;
+  }
+  if(quick){
+    const form=$('login');
+    form.classList.add('quick');
+    form.querySelectorAll('label').forEach(l=>{l.hidden=true;});
+    form.querySelector('button[type=submit]').textContent=(shown(mem)||'기억된 학생')+' 학생으로 입실';
+    $('switch-mode').textContent='다른 학생이에요';
+    $('switch-mode').onclick=()=>{other=true;byPin=false;scanned=$('attendance-code').value||scanned;notice();login();};
+    $('content').querySelector('.lead').textContent='입구 태블릿 QR을 읽었습니다. 이 폰에 기억된 학생이 맞으면 아래 버튼을 누르세요.';
   }
   $('login').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{
     const name=byPin?'':$('name').value.trim(),tail=byPin?'':$('tail').value.trim();
@@ -66,7 +83,7 @@ function login(){
     catch(err){if(!/QR 유효 시간/.test(err.message))localStorage.removeItem(draftKey);throw err;}
     localStorage.removeItem(draftKey);
     const link=/^[0-9a-f]{40}$/.test(res.state.room||'')?res.state.room:room;
-    if(fixed)rememberDevice(link,ident,keep);
+    if(fixed)rememberDevice(link,ident,keep,res.state.name);
     nonce='';
     if(link!==room){  // 태블릿 QR로 입실: 내 반 화면으로 옮긴다
       sessionStorage.setItem('class:'+link,res.token);
@@ -75,8 +92,8 @@ function login(){
     }
     token=res.token;sessionStorage.setItem(storeKey,token);notice();render(res.state);
   }catch(e){notice(e.message);}finally{busy=false;}};
-  // 기억된 폰이 태블릿 QR로 들어오면 바로 입실한다.
-  if(!autoTried&&fixed&&nonce&&saved&&$('attendance-code').value){autoTried=true;$('login').requestSubmit();}
+  // QR 시간이 지나 다시 스캔한 경우: 방금 입력한 값으로 바로 입실한다(기억된 폰은 위 버튼으로).
+  if(!autoTried&&fixed&&nonce&&draft&&$('attendance-code').value){autoTried=true;$('login').requestSubmit();}
 }
 // 채점 직후 오답 확인. 구형 정답표 수업은 통과 전까지 정답 뜻이 비어 온다.
 function reviewCard(items){

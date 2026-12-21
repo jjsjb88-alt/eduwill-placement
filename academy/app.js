@@ -33,8 +33,18 @@ async function boot(){session=await api('session');if(!session.staff){bootForm()
    tab=studentStage=2;await openStudent(target);return;
  }
  showHome();
- if(window.autoOpenAttendance)autoOpenAttendance(session).then(r=>{const t=autoOpenSummary(r);if(t)msg(t);}).catch(e=>msg('오늘 출석 자동 열기를 하지 못했습니다. '+e.message));
+ autoOpen();
 }
+// 입구 태블릿 분원: 업무 홈을 열 때, 켜 둔 화면으로 돌아올 때, 밤새 켜 둔 화면의 날짜가 바뀔 때 오늘 출석을 연다(같은 날은 한 번만).
+let autoOpening=null,autoNote='';
+function autoOpen(){
+ if(!window.autoOpenAttendance||!session?.staff||autoOpening)return;
+ const say=t=>{if(t&&t!==autoNote)msg(t);autoNote=t||autoNote;};  // 같은 실패를 5분마다 반복해 띄우지 않는다
+ autoOpening=autoOpenAttendance(session).then(r=>say(autoOpenSummary(r)))
+  .catch(e=>say('오늘 출석 자동 열기를 하지 못했습니다. '+e.message)).finally(()=>{autoOpening=null;});
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoOpen();});
+setInterval(()=>{if(!document.hidden)autoOpen();},5*60*1000);
 async function reloadList(){people=await api('students');renderList();
  if(!$('home').hidden){showRosterLinks();quickMatches();}}
 function renderList(){

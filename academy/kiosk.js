@@ -32,17 +32,33 @@
     if(!day.code){
       last='';
       $('kiosk').innerHTML='<div class="kiosk-wait"><p class="over">'+esc(branch)+' · '+esc(date)+'</p><h1>오늘 출석이 아직 열리지 않았습니다</h1>'+
-        '<p>직원이 학사운영실 업무 홈에 로그인하면 오늘 수업 출석이 자동으로 열리고, 이 화면에 QR이 나타납니다.</p></div>';
+        '<p>교직원 PC에서 학사운영실 업무 홈이 열려 있으면(로그인하거나 켜 둔 화면의 날짜가 바뀌면) 오늘 수업 출석이 자동으로 열리고, 이 화면에 QR이 나타납니다.</p></div>';
     }else if(day.nonce!==last){
       last=day.nonce;shownAt=Date.now();
       $('kiosk').innerHTML='<div class="kiosk-board"><div><p class="over">'+esc(branch)+' · '+esc(date)+'</p><h1>휴대폰 카메라로<br>QR을 스캔하세요</h1>'+
-        '<ol><li>처음 한 번만 <b>이름과 전화번호 뒷 4자리</b>를 입력하고 <b>이 폰 기억하기</b>를 켜 두세요.</li><li>다음부터는 이 QR만 스캔하면 바로 출석됩니다.</li><li>QR은 30초마다 바뀝니다. 사진으로 찍은 QR은 곧 쓸 수 없습니다.</li></ol></div>'+
+        '<ol><li>처음 한 번만 <b>이름과 전화번호 뒷 4자리</b>를 입력하고 <b>이 폰 기억하기</b>를 켜 두세요.</li><li>다음부터는 이 QR을 스캔하고 <b>내 이름 버튼</b>만 누르면 출석됩니다.</li><li>QR은 30초마다 바뀝니다. 사진으로 찍은 QR은 곧 쓸 수 없습니다.</li></ol></div>'+
         '<div class="kiosk-qr"><img id="qr" alt="오늘 출석 QR"><progress id="left" max="100" value="100" aria-label="QR 교체까지 남은 시간"></progress><small id="clock"></small></div></div>';
       $('qr').src=Academy.qr(entryUrl(day));
     }
-    document.querySelector('.kiosk-foot')?.remove();
-    document.body.insertAdjacentHTML('beforeend',foot);
-    $('logout').onclick=async()=>{if(confirm('이 태블릿에서 로그아웃할까요?')){quit();await Academy.api('logout',{});loginView();}};
+    // 바닥줄은 한 번만 만든다(30초마다 다시 그리면 로그아웃 암호를 입력하던 칸이 사라짐).
+    const bar=document.querySelector('.kiosk-foot');
+    if(bar)bar.querySelector('span').textContent=branch+' 입구 태블릿 · '+date;
+    else{document.body.insertAdjacentHTML('beforeend',foot);$('logout').onclick=askLogout;}
+  }
+  // 로그아웃은 태블릿 계정 암호를 다시 입력해야 한다(지나가던 학생이 눌러 QR이 사라지는 일을 막는다).
+  function askLogout(){
+    if($('logout-form'))return;
+    document.querySelector('.kiosk-foot').insertAdjacentHTML('beforeend','<form id="logout-form" class="logout-form"><label>태블릿 암호<input id="logout-password" type="password" required autocomplete="current-password"></label>'+
+      '<button class="primary">로그아웃</button><button type="button" id="logout-cancel">취소</button></form>');
+    const close=()=>$('logout-form')?.remove();
+    $('logout-cancel').onclick=close;
+    const timer=setTimeout(close,30000);
+    $('logout-password').focus();
+    $('logout-form').onsubmit=async e=>{
+      e.preventDefault();
+      try{await Academy.api('kiosk-logout',{password:$('logout-password').value});clearTimeout(timer);quit();loginView('로그아웃했습니다.');}
+      catch(err){note(err.message);$('logout-password').value='';}
+    };
   }
   function progress(){
     const left=$('left');if(!left)return;
