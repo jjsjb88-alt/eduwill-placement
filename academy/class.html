@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261219-kiosk2"><link rel="stylesheet" href="./class.css?v=20261219-kiosk2"><link rel="stylesheet" href="./review.css?v=20261219-kiosk2"></head>
+<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261221-sheet1"><link rel="stylesheet" href="./class.css?v=20261221-sheet1"><link rel="stylesheet" href="./review.css?v=20261221-sheet1"></head>
 <body><header><div class="brand"><strong>에듀윌</strong><span>편입</span></div><a href="./"><svg class="ico" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg> 업무 홈</a></header>
 <main class="classpage"><div class="class-top page-head"><h1>반 출석부</h1>
 <div class="grid"><label>분원<select id="branch"></select></label><label>수강반<select id="classroom"></select></label><label>수업일<input type="date" id="date"></label></div></div>
@@ -36,6 +36,7 @@
 <details id="tail-setting" hidden>
   <summary>학생 입실 확인 <span id="tail-count"></span></summary>
   <small>학생은 <b>이름 + 전화번호 뒷 4자리</b>로 입실합니다. 한 줄에 한 명씩 이름과 뒷자리(또는 전화번호 전체)를 붙여 넣으세요. 뒷 4자리만 저장됩니다. 등록하지 않은 학생은 개인 입실번호(입실번호 '확인')로 입실합니다. 오늘 이미 연 수업은 다음 출석 열기부터 적용됩니다.</small>
+  <label class="tail-file">엑셀·CSV 파일에서 불러오기 <small>첫 시트의 이름·휴대폰 열을 읽어 아래 칸에 채웁니다. 파일은 이 PC 밖으로 보내지 않습니다.</small><input type="file" id="tail-file" accept=".xlsx,.csv,.txt"></label>
   <textarea id="tail-text" rows="5" placeholder="가상하나 0000&#10;가상두리 000-0000-0000"></textarea>
   <button type="button" id="save-tails">붙여 넣은 명단 저장</button>
 </details>
@@ -69,4 +70,4 @@
     <div class="display-bottom"><span id="display-total"></span><form method="dialog"><button>교실 화면 닫기</button></form></div>
   </div>
 </dialog>
-</main><script src="./academy.js?v=20261219-kiosk2"></script><script src="./common.js?v=20261219-kiosk2"></script><script src="./progress-store.js?v=20261219-kiosk2"></script><script src="./review-plan.js?v=20261219-kiosk2"></script><script src="./review-view.js?v=20261219-kiosk2"></script><script src="./attendance-auto.js?v=20261219-kiosk2"></script><script src="./class.js?v=20261219-kiosk2"></script></body></html>
+</main><script src="./academy.js?v=20261221-sheet1"></script><script src="./common.js?v=20261221-sheet1"></script><script src="./progress-store.js?v=20261221-sheet1"></script><script src="./review-plan.js?v=20261221-sheet1"></script><script src="./review-view.js?v=20261221-sheet1"></script><script src="./attendance-auto.js?v=20261221-sheet1"></script><script src="./sheet-reader.js?v=20261221-sheet1"></script><script src="./class.js?v=20261221-sheet1"></script></body></html>

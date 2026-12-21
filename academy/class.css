@@ -116,3 +116,5 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
 #tail-setting textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px}
 #tail-setting button{margin-top:8px}
 .no-tail{color:#9a5b00}
+#tail-setting .tail-file{display:grid;gap:4px;margin:6px 0 10px;font-weight:600;color:var(--ink)}
+#tail-setting .tail-file small{margin:0;font-weight:400}

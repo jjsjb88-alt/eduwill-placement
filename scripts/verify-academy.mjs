@@ -8,6 +8,7 @@ import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {join,extname,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {deflateRawSync} from 'node:zlib';
 
 const require=createRequire(import.meta.url);
 let chromium;
@@ -33,6 +34,29 @@ const server=createServer(async(req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const base='http://127.0.0.1:'+server.address().port+'/academy/';
 
+// 합성 엑셀(.xlsx) 생성: 공유 문자열·숫자 셀·deflate 압축을 섞어 실제 엑셀 저장 형식을 흉내 낸다.
+function xlsx(rows){
+  const esc=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const strings=[],sid=v=>{let i=strings.indexOf(v);if(i<0){strings.push(v);i=strings.length-1;}return i;};
+  const colName=i=>String.fromCharCode(65+i);
+  const sheet='<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+
+    rows.map((r,ri)=>'<row r="'+(ri+1)+'">'+r.map((v,ci)=>v===''?'':typeof v==='number'?'<c r="'+colName(ci)+(ri+1)+'"><v>'+v+'</v></c>':'<c r="'+colName(ci)+(ri+1)+'" t="s"><v>'+sid(v)+'</v></c>').join('')+'</row>').join('')+'</sheetData></worksheet>';
+  const files={'[Content_Types].xml':'<Types/>',
+    'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="명단" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml':sheet,
+    'xl/sharedStrings.xml':'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+strings.map(v=>'<si><t>'+esc(v)+'</t></si>').join('')+'</sst>'};
+  const locals=[],centrals=[];let offset=0;
+  for(const [name,text] of Object.entries(files)){
+    const raw=Buffer.from(text),data=deflateRawSync(raw),n=Buffer.from(name);
+    const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(8,8);local.writeUInt32LE(data.length,18);local.writeUInt32LE(raw.length,22);local.writeUInt16LE(n.length,26);
+    const central=Buffer.alloc(46);central.writeUInt32LE(0x02014b50,0);central.writeUInt16LE(8,10);central.writeUInt32LE(data.length,20);central.writeUInt32LE(raw.length,24);central.writeUInt16LE(n.length,28);central.writeUInt32LE(offset,42);
+    locals.push(local,n,data);centrals.push(central,n);offset+=30+n.length+data.length;
+  }
+  const cd=Buffer.concat(centrals),end=Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(Object.keys(files).length,8);end.writeUInt16LE(Object.keys(files).length,10);end.writeUInt32LE(cd.length,12);end.writeUInt32LE(offset,16);
+  return Buffer.concat([...locals,cd,end]);
+}
 const results=[];
 const check=(name,ok,detail='')=>{results.push({name,ok:!!ok,detail});};
 const browser=await chromium.launch();
@@ -227,6 +251,20 @@ try{
     await page.waitForSelector('#tail-setting:not([hidden])');
     check(t('뒷자리 등록 현황'),(await page.textContent('#tail-count')).includes('1 / 3명')&&(await page.locator('.no-tail').count())===2);
     await page.click('#tail-setting summary');
+    // 엑셀 파일로 불러오기: 제목 줄 아래 머리글, 보호자 번호 열은 건너뜀, 숫자 셀(앞자리 0 빠짐)도 끝 4자리
+    await page.setInputFiles('#tail-file',{name:'명단.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer:xlsx([['오전반 명단'],['학생번호','이름','보호자 연락처','휴대폰'],['S0001','가상하나','000-0000-9999','000-0000-0000'],['S0002','가상 두리','000-0000-9998',1000000001],['S0003','가상세찌','','']])});
+    await page.waitForFunction(()=>document.getElementById('tail-text').value);
+    const fromXlsx=await page.inputValue('#tail-text');
+    check(t('엑셀 파일 불러오기'),fromXlsx==='가상하나 0000\n가상 두리 0001',JSON.stringify(fromXlsx));
+    check(t('엑셀 번호 없는 학생 안내'),/2명을 읽었습니다/.test(await page.textContent('#notice'))&&/건너뜀: 가상세찌/.test(await page.textContent('#notice')));
+    // 머리글 없는 CSV(BOM)
+    await page.setInputFiles('#tail-file',{name:'명단.csv',mimeType:'text/csv',buffer:Buffer.from('\uFEFF가상하나,"000-0000-0002"\r\n가상두리,000-0000-0003\r\n')});
+    await page.waitForFunction(()=>document.getElementById('tail-text').value.includes('0002'));
+    check(t('CSV 파일 불러오기(머리글 없음)'),(await page.inputValue('#tail-text'))==='가상하나 0002\n가상두리 0003');
+    await page.setInputFiles('#tail-file',{name:'old.xls',mimeType:'application/vnd.ms-excel',buffer:Buffer.from('x')});
+    await page.waitForFunction(()=>/xlsx/.test(document.getElementById('notice').textContent));
+    check(t('구형 xls 안내'),/다른 이름으로 저장/.test(await page.textContent('#notice')));
     await page.fill('#tail-text','가상두리 000-0000-0001\n없는이름 0002\n가상세찌');
     await page.click('#save-tails');
     await page.waitForFunction(()=>/입실 확인/.test(document.getElementById('notice').textContent));

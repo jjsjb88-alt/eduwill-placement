@@ -187,6 +187,16 @@ async function board(){
   }
   drawReview(data,serial).catch(()=>{});
 }
+$('tail-file').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  try{
+    const {lines,skipped}=tailLines(await readSheet(file));
+    if(!lines.length)throw Error('파일에서 이름과 전화번호를 찾지 못했습니다.');
+    $('tail-text').value=lines.join('\n');
+    notice('파일에서 '+lines.length+'명을 읽었습니다(뒷 4자리만 표시). 확인 후 "붙여 넣은 명단 저장"을 누르세요.'+(skipped.length?' 번호가 없어 건너뜀: '+skipped.slice(0,10).join(', ')+(skipped.length>10?' 외 '+(skipped.length-10)+'명':''):''));
+  }catch(err){notice(err.message);}
+};
 $('save-tails').onclick=async()=>{
   const text=$('tail-text').value.trim();
   if(!text)return notice('이름과 전화번호 뒷자리를 붙여 넣으세요.');
