@@ -296,9 +296,56 @@ async function kioskSetting(){
     $('kiosk-enabled').checked=!!c.enabled;
     $('kiosk-enabled').disabled=staffBranch!==branch||!!c.unavailable;
     $('kiosk-unavailable').hidden=!c.unavailable;
+    $('kiosk-actions').hidden=!(c.enabled&&staffBranch===branch);
     $('share-note').textContent=c.enabled?'입구 태블릿 사용 중: 학생은 태블릿 QR을 스캔해 입실합니다. 이 링크는 태블릿을 끈 날을 위한 예비용입니다.':'첫 수업 전에 한 번만 공유하세요. 매 수업의 QR과 인증번호는 자동으로 바뀝니다.';
     $('kiosk-setting').hidden=false;
   }catch{$('kiosk-setting').hidden=true;}
+}
+// 입구 태블릿 연결: 2분 동안 한 번 쓰는 연결 QR을 띄운다(태블릿 계정 없음). renew는 지금 연결된 태블릿을 모두 끊는다.
+let pairTimer=null;
+function pairUrl(branch,token){
+  const url=new URL('kiosk.html',location.href);
+  url.hash=new URLSearchParams({b:branch,p:token}).toString();
+  return url.href;
+}
+function clearPair(text=''){
+  clearInterval(pairTimer);
+  $('pair-qr').removeAttribute('src');
+  delete $('pair-dialog').dataset.url;
+  $('pair-time').textContent=text;
+}
+async function showPair(renew=false){
+  const branch=$('branch').value;
+  clearPair('연결 QR을 만드는 중…');
+  if(!$('pair-dialog').open)$('pair-dialog').showModal();
+  try{
+    const r=await api('/api/kiosk-pair',{branch,renew});
+    const url=pairUrl(branch,r.token),until=Date.now()+(r.ms||120000);
+    $('pair-qr').src=Academy.qr(url);
+    $('pair-dialog').dataset.url=url;
+    const left=()=>{
+      const rest=Math.ceil(Math.max(0,until-Date.now())/1000);
+      if(!rest){clearPair('시간이 지났습니다. [새 QR]을 누르세요.');return;}
+      $('pair-time').textContent=Math.floor(rest/60)+':'+String(rest%60).padStart(2,'0')+' 남음';
+    };
+    left();pairTimer=setInterval(left,1000);
+    if(renew)notice('지금까지 연결된 입구 태블릿을 모두 끊었습니다. 새 QR로 태블릿을 다시 연결하세요.');
+  }catch(err){clearPair(err.message);}
+}
+if(window.Academy){
+  $('kiosk-pair').onclick=()=>showPair(false);
+  $('pair-again').onclick=()=>showPair(false);
+  $('pair-renew').onclick=()=>{
+    if(confirm('지금 연결된 입구 태블릿을 모두 끊고 새로 연결할까요?\n끊긴 태블릿은 새 연결 QR을 스캔해야 다시 출석 QR을 띄웁니다.'))showPair(true);
+  };
+  // 입구에 PC·노트북 화면을 둘 때: 이 기기에서 입구 화면을 열고(연결 QR 한 번 사용), 다음 태블릿을 위해 새 QR을 띄운다.
+  $('pair-here').onclick=()=>{
+    const url=$('pair-dialog').dataset.url;
+    if(!url)return;
+    window.open(url,'_blank','noopener');
+    showPair(false);
+  };
+  $('pair-dialog').addEventListener('close',()=>clearPair());
 }
 $('kiosk-enabled').onchange=async e=>{
   const branch=$('branch').value,enabled=e.target.checked;
@@ -308,7 +355,7 @@ $('kiosk-enabled').onchange=async e=>{
     if(enabled){
       notice('입구 태블릿을 켰습니다. 오늘 출석을 여는 중입니다…');
       const r=await autoOpenAttendance({staff:{branch}},{force:true});
-      notice([autoOpenSummary(r)||'오늘 새로 열 반이 없습니다.',
+      notice([autoOpenSummary(r)||'오늘 새로 열 반이 없습니다.','[입구 태블릿 연결]을 눌러 태블릿 카메라로 연결 QR을 스캔하세요',
         r?.manual.length?'이미 반별로 연 반('+r.manual.join(', ')+')은 오늘은 기존 반 QR로 입실하고, 다음 출석 열기부터 태블릿 QR을 씁니다.':''].filter(Boolean).join(' · '));
       viewing='';await board();
     }else notice('입구 태블릿을 껐습니다. 이미 연 오늘 수업은 계속 태블릿 QR이 필요합니다(교실 화면을 열면 같은 QR이 표시됩니다). 반별 인증번호로 바꾸려면 그 반을 수업 마감한 뒤 출석 열기를 다시 누르세요.');

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261221-fix2"><link rel="stylesheet" href="./class.css?v=20261221-fix2"><link rel="stylesheet" href="./review.css?v=20261221-fix2"></head>
+<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261221-pair1"><link rel="stylesheet" href="./class.css?v=20261221-pair1"><link rel="stylesheet" href="./review.css?v=20261221-pair1"></head>
 <body><header><div class="brand"><strong>에듀윌</strong><span>편입</span></div><a href="./"><svg class="ico" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg> 업무 홈</a></header>
 <main class="classpage"><div class="class-top page-head"><h1>반 출석부</h1>
 <div class="grid"><label>분원<select id="branch"></select></label><label>수강반<select id="classroom"></select></label><label>수업일<input type="date" id="date"></label></div></div>
@@ -31,7 +31,7 @@
   <label class="kiosk-switch"><input type="checkbox" id="kiosk-enabled"> <strong>입구 태블릿 사용 · 매일 자동 출석 열기</strong></label>
   <small>켜면 이 분원 교직원이 업무 홈에 로그인할 때 오늘 모든 반의 출석이 자동으로 열리고, 학생은 입구 태블릿의 QR(30초마다 교체)로 출석합니다. 소속 분원 계정만 바꿀 수 있습니다.</small>
   <small id="kiosk-unavailable" hidden>운영 규칙(입구 태블릿 블록)이 배포된 뒤 켤 수 있습니다.</small>
-  <a href="./kiosk.html" target="_blank" rel="noopener">입구 태블릿 화면 열기 ↗</a>
+  <div id="kiosk-actions" hidden><button type="button" id="kiosk-pair">입구 태블릿 연결</button><small>태블릿 카메라로 연결 QR을 한 번 스캔하면 끝납니다. 태블릿 계정·로그인은 필요 없습니다.</small></div>
 </div>
 <details id="tail-setting" hidden>
   <summary>학생 입실 확인 <span id="tail-count"></span></summary>
@@ -57,6 +57,14 @@
 <div class="rv-actions"><button type="button" id="copy-messages">반 전체 전달 문구 복사</button><button type="button" id="review-print-class">반 학생별 복습지 인쇄</button><button type="button" id="copy-retest">재시험·미응시 명단 복사</button></div>
 </section></div>
 <dialog id="code"><p id="person"></p><strong id="pin"></strong><p id="pin-tail"></p><p>이 학생에게 개인적으로 전달해 주세요.</p><form method="dialog"><button>닫기</button></form></dialog>
+<dialog id="pair-dialog" aria-labelledby="pair-heading">
+  <h2 id="pair-heading">입구 태블릿 연결</h2>
+  <p>입구 태블릿의 <b>카메라</b>로 이 QR을 스캔하세요. 로그인 없이 연결되고 태블릿에 저장됩니다.</p>
+  <img id="pair-qr" alt="입구 태블릿 연결 QR"><p class="pair-time" id="pair-time"></p>
+  <small>이 QR은 2분 동안 한 번만 쓸 수 있습니다. 학생에게 보이지 않게 띄우세요. 태블릿이 여러 대면 [새 QR]로 한 대씩 연결합니다.</small>
+  <div class="pair-buttons"><button type="button" id="pair-again">새 QR</button><button type="button" id="pair-here">이 기기를 입구 화면으로 쓰기</button><form method="dialog"><button>닫기</button></form></div>
+  <details><summary>태블릿을 잃어버렸거나 바꿀 때</summary><p>지금 연결된 태블릿을 모두 끊고 새 QR을 만듭니다. 오늘 이미 연 출석과 학생이 스캔한 QR은 그대로 쓸 수 있습니다.</p><button type="button" id="pair-renew">기존 태블릿 모두 끊고 새 QR</button></details>
+</dialog>
 <dialog id="class-display" aria-labelledby="display-heading">
   <div class="display-area">
     <div class="display-top"><span>편입 학습실　/　출석</span><span id="display-day"></span></div>
@@ -70,4 +78,4 @@
     <div class="display-bottom"><span id="display-total"></span><form method="dialog"><button>교실 화면 닫기</button></form></div>
   </div>
 </dialog>
-</main><script src="./academy.js?v=20261221-fix2"></script><script src="./common.js?v=20261221-fix2"></script><script src="./progress-store.js?v=20261221-fix2"></script><script src="./review-plan.js?v=20261221-fix2"></script><script src="./review-view.js?v=20261221-fix2"></script><script src="./attendance-auto.js?v=20261221-fix2"></script><script src="./sheet-reader.js?v=20261221-fix2"></script><script src="./class.js?v=20261221-fix2"></script></body></html>
+</main><script src="./academy.js?v=20261221-pair1"></script><script src="./common.js?v=20261221-pair1"></script><script src="./progress-store.js?v=20261221-pair1"></script><script src="./review-plan.js?v=20261221-pair1"></script><script src="./review-view.js?v=20261221-pair1"></script><script src="./attendance-auto.js?v=20261221-pair1"></script><script src="./sheet-reader.js?v=20261221-pair1"></script><script src="./class.js?v=20261221-pair1"></script></body></html>

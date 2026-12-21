@@ -1,24 +1,27 @@
 'use strict';
-// 입구 태블릿: 태블릿 전용 계정으로 로그인해 두면 그날 출석 QR을 30초마다 바꿔 보여 준다.
+// 입구 태블릿: 로그인하지 않는다. 교직원 화면(반 출석부 → 입구 태블릿 연결)의 QR을 이 태블릿 카메라로 스캔하면 연결되고,
+// 연결값을 이 기기에만 저장해 그날 출석 QR을 30초마다 바꿔 보여 준다.
 (()=>{
   const $=id=>document.getElementById(id);
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const note=(t='')=>{$('notice').textContent=t;};
-  let stop=null,timer=null,tick=null,lock=null,branch='',shownAt=0,last='';
+  const store='academy-kiosk';
+  let stop=null,timer=null,tick=null,lock=null,retry=null,branch='',tablet='',shownAt=0,last='';
   const every=()=>window.Academy?.kiosk?.every||30000;
+  const saved=()=>{try{const v=JSON.parse(localStorage.getItem(store)||'null');return v&&v.branch&&/^[0-9a-f]{32}$/.test(v.tablet||'')?v:null;}catch{return null;}};
+  const today=()=>new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'}).format(new Date());
 
-  function loginView(message=''){
-    $('kiosk').innerHTML='<form class="kiosk-login" id="login"><div class="brand"><strong>에듀윌</strong><span>편입</span></div>'+
-      '<h1>입구 출석 태블릿</h1><p class="note">분원의 <b>입구 태블릿 전용 계정</b>으로 한 번 로그인하면 계속 유지됩니다. 교직원 계정은 쓸 수 없습니다.</p>'+
-      '<label>태블릿 아이디<input name="login" required autocomplete="username"></label>'+
-      '<label>암호<input name="password" type="password" required autocomplete="current-password"></label>'+
-      '<button class="primary">로그인</button></form>';
+  function pairView(message=''){
+    quit();
+    $('kiosk').innerHTML='<div class="kiosk-wait kiosk-pair"><div class="brand"><strong>에듀윌</strong><span>편입</span></div><h1>입구 출석 태블릿 연결</h1>'+
+      '<ol><li>교직원 PC에서 학사운영실 <b>반 출석부</b>를 엽니다.</li><li><b>입구 태블릿 연결</b>을 누릅니다.</li><li>화면에 나온 QR을 <b>이 태블릿의 카메라</b>로 스캔합니다.</li></ol>'+
+      '<p>로그인은 필요 없습니다. 한 번 연결하면 이 태블릿에 저장되어 다시 켜도 그대로입니다.</p></div>';
     note(message);
-    $('login').onsubmit=async e=>{
-      e.preventDefault();
-      const f=Object.fromEntries(new FormData(e.target));
-      try{await Academy.api('login',f);await start();}catch(err){note(err.message);}
-    };
+  }
+  // 연결이 바뀌면(교직원이 새로 연결) 이 태블릿의 저장값은 더 쓸 수 없다.
+  function disconnected(){
+    localStorage.removeItem(store);
+    pairView('연결이 끊겼습니다. 교직원이 다른 태블릿을 새로 연결했거나 연결을 바꿨습니다. 교직원 PC의 반 출석부에서 다시 연결하세요.');
   }
   function entryUrl(day){
     const url=new URL('student.html',location.href);
@@ -27,8 +30,8 @@
     return url.href;
   }
   function render(day){
-    const date=new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'}).format(new Date());
-    const foot='<div class="kiosk-foot"><span>'+esc(branch)+' 입구 태블릿 · '+esc(date)+'</span><button type="button" id="logout">태블릿 로그아웃</button></div>';
+    if(day.missing){disconnected();return;}
+    const date=today();
     if(!day.code){
       last='';
       $('kiosk').innerHTML='<div class="kiosk-wait"><p class="over">'+esc(branch)+' · '+esc(date)+'</p><h1>오늘 출석이 아직 열리지 않았습니다</h1>'+
@@ -40,25 +43,9 @@
         '<div class="kiosk-qr"><img id="qr" alt="오늘 출석 QR"><progress id="left" max="100" value="100" aria-label="QR 교체까지 남은 시간"></progress><small id="clock"></small></div></div>';
       $('qr').src=Academy.qr(entryUrl(day));
     }
-    // 바닥줄은 한 번만 만든다(30초마다 다시 그리면 로그아웃 암호를 입력하던 칸이 사라짐).
-    const bar=document.querySelector('.kiosk-foot');
-    if(bar)bar.querySelector('span').textContent=branch+' 입구 태블릿 · '+date;
-    else{document.body.insertAdjacentHTML('beforeend',foot);$('logout').onclick=askLogout;}
-  }
-  // 로그아웃은 태블릿 계정 암호를 다시 입력해야 한다(지나가던 학생이 눌러 QR이 사라지는 일을 막는다).
-  function askLogout(){
-    if($('logout-form'))return;
-    document.querySelector('.kiosk-foot').insertAdjacentHTML('beforeend','<form id="logout-form" class="logout-form"><label>태블릿 암호<input id="logout-password" type="password" required autocomplete="current-password"></label>'+
-      '<button class="primary">로그아웃</button><button type="button" id="logout-cancel">취소</button></form>');
-    const close=()=>$('logout-form')?.remove();
-    $('logout-cancel').onclick=close;
-    const timer=setTimeout(close,30000);
-    $('logout-password').focus();
-    $('logout-form').onsubmit=async e=>{
-      e.preventDefault();
-      try{await Academy.api('kiosk-logout',{password:$('logout-password').value});clearTimeout(timer);quit();loginView('로그아웃했습니다.');}
-      catch(err){note(err.message);$('logout-password').value='';}
-    };
+    const text=branch+' 입구 태블릿 · '+date,bar=document.querySelector('.kiosk-foot');
+    if(bar)bar.textContent=text;
+    else document.body.insertAdjacentHTML('beforeend','<div class="kiosk-foot">'+esc(text)+'</div>');
   }
   function progress(){
     const left=$('left');if(!left)return;
@@ -69,19 +56,46 @@
   async function keepAwake(){
     try{if(navigator.wakeLock&&!document.hidden)lock=await navigator.wakeLock.request('screen');}catch{}
   }
-  function rotate(){Academy.kiosk.rotate(branch).then(()=>note()).catch(err=>note('QR을 바꾸지 못했습니다. 인터넷 연결을 확인하세요. '+err.message));}
-  function quit(){stop?.();clearInterval(timer);clearInterval(tick);stop=null;lock?.release?.().catch(()=>{});document.querySelector('.kiosk-foot')?.remove();}
-  async function start(){
+  function failed(err){
+    if(err?.code==='permission-denied'){disconnected();return true;}
+    return false;
+  }
+  function rotate(){
+    if(!tablet)return;
+    Academy.kiosk.rotate(branch,tablet).then(()=>note()).catch(err=>{if(!failed(err))note('QR을 바꾸지 못했습니다. 인터넷 연결을 확인하세요. '+err.message);});
+  }
+  function quit(){stop?.();clearInterval(timer);clearInterval(tick);clearTimeout(retry);stop=null;tablet='';lock?.release?.().catch(()=>{});document.querySelector('.kiosk-foot')?.remove();}
+  function start(pairing){
     quit();
-    const s=await Academy.api('session');
-    if(!s.kiosk){loginView();return;}
-    branch=s.kiosk.branch;note();
-    stop=Academy.kiosk.watch(branch,render,err=>note('QR 정보를 받지 못했습니다. 인터넷 연결이나 태블릿 계정 권한을 확인하세요. '+(err.code||err.message)));
+    branch=pairing.branch;tablet=pairing.tablet;last='';note();
+    stop=Academy.kiosk.watch(branch,render,err=>{
+      if(failed(err))return;
+      note('QR 정보를 받지 못했습니다. 인터넷 연결을 확인하세요. 잠시 후 다시 시도합니다. '+(err.code||err.message));
+      const again=saved();retry=setTimeout(()=>{if(again)start(again);},30000);
+    },tablet);
     rotate();
     timer=setInterval(rotate,every());
     tick=setInterval(progress,500);
     keepAwake();
   }
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&branch){keepAwake();rotate();}});
-  start().catch(err=>loginView(err.message));
+  // 교직원 화면의 연결 QR: kiosk.html#b=분원&p=토큰(2분 동안 한 번). 받은 연결값을 저장하고 주소창에서 토큰을 지운다.
+  async function pair(b,p){
+    history.replaceState(null,'',location.pathname+location.search);
+    pairView('연결하는 중입니다…');
+    try{
+      const value={branch:b,tablet:await Academy.kiosk.claim(b,p)};
+      localStorage.setItem(store,JSON.stringify(value));
+      start(value);
+      note('이 태블릿을 '+b+' 입구 태블릿으로 연결했습니다.');
+    }catch(err){
+      const kept=saved();
+      if(kept){start(kept);note(err.message+' 기존 연결('+kept.branch+')로 계속 표시합니다.');}
+      else pairView(err.message);
+    }
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tablet){keepAwake();rotate();}});
+  const hash=new URLSearchParams(location.hash.slice(1));
+  if(hash.get('p'))pair(hash.get('b')||'',hash.get('p'));
+  else if(saved())start(saved());
+  else pairView();
 })();

@@ -15,17 +15,16 @@
     count:mode==='exam'?2:30,arrived:today+'T09:00:00',submitted:mode==='exam'?null:today+'T09:20:00',
     scores:mode==='exam'?[]:[70],cutoff:80,pending:false,attempt:mode==='exam'?exam:null,
     review:mode==='exam'?[]:mode==='legacy'?[{word:'abate',chosen:'늘다',answer:null}]:[{word:'abate',chosen:'늘다',answer:'줄다'},{word:'<i>vivid</i>',chosen:null,answer:'선명한'}]});
-  // 입구 태블릿 검사용 기록: localStorage 'stub:kiosk'(사용 여부)·'stub:calls'(출석 열기 호출), sessionStorage 'stub:role'.
+  // 입구 태블릿 검사용 기록: localStorage 'stub:kiosk'(사용 여부)·'stub:calls'(출석 열기·연결 QR 호출)·'stub:gone'(연결 끊김 흉내), sessionStorage 'stub:role'.
   const log=(route,body)=>localStorage.setItem('stub:calls',JSON.stringify([...JSON.parse(localStorage.getItem('stub:calls')||'[]'),{route,body}]));
   const day={date:today,code:'135790',nonce:'0123456789abcdef'};
   async function api(path,body){
     const [route,query]=path.replace(/^\/api\//,'').split('?');
     switch(route){
-      case 'session':return sessionStorage.getItem('stub:role')==='kiosk'?{staff:null,kiosk:{login:'tablet',branch:'시연'}}:
-        sessionStorage.getItem('stub:role')==='none'?{staff:null}:{staff:{login:'stub',branch:'시연'},branches:['시연'],dailyBranches:[]};
-      case 'login':sessionStorage.setItem('stub:role',body.login==='tablet'?'kiosk':'staff');return {};
+      case 'session':return sessionStorage.getItem('stub:role')==='none'?{staff:null}:{staff:{login:'stub',branch:'시연'},branches:['시연'],dailyBranches:[]};
+      case 'login':sessionStorage.setItem('stub:role','staff');return {};
       case 'logout':sessionStorage.setItem('stub:role','none');return {};
-      case 'kiosk-logout':if(body.password!=='stub-pass')throw Error('암호가 다릅니다.');sessionStorage.setItem('stub:role','none');return {};
+      case 'kiosk-pair':log(route,body);return {token:'ab'.repeat(16),ms:120000};  // 가상 연결 토큰
       case 'kiosk-config':
         if(body){localStorage.setItem('stub:kiosk',body.enabled?'1':'0');log(route,body);return {enabled:body.enabled};}
         if(localStorage.getItem('stub:kiosk')==='denied')return {enabled:false,unavailable:true};  // 운영 규칙 배포 전
@@ -51,5 +50,10 @@
     throw Error('stub: '+route);
   }
   const fakeQr='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" shape-rendering="crispEdges"><rect width="8" height="8" fill="#fff"/><path d="M0 0h3v3H0zM5 0h3v3H5zM0 5h3v3H0zM4 4h1v1H4zM6 5h1v2H6z"/></svg>');
-  window.Academy={api,qr:()=>fakeQr,kiosk:{every:30000,watch:(branch,render)=>{render(day);return ()=>{};},rotate:async()=>{window.__rotated=(window.__rotated||0)+1;}},generator:()=>'#',diary:{roster:async()=>[],watch:()=>()=>{},share:async()=>''}};
+  // 태블릿 연결: 토큰 'e'×32는 시간이 지난 연결 QR, 나머지는 가상 연결값을 준다. 'stub:gone'이면 연결이 끊긴 것처럼 거부한다.
+  const kiosk={every:30000,pairMs:120000,
+    claim:async(branch,token)=>{if(token==='e'.repeat(32))throw Error('연결 QR 시간이 지났거나 이미 사용한 QR입니다. 교직원 화면에서 새 연결 QR을 띄워 다시 스캔하세요.');window.__claimed={branch,token};return 'cd'.repeat(16);},
+    watch:(branch,render,fail,tablet)=>{const gone=localStorage.getItem('stub:gone')==='1';setTimeout(()=>gone?fail?.(Object.assign(Error('denied'),{code:'permission-denied'})):render(day));window.__watched={branch,tablet};return ()=>{};},
+    rotate:async(branch,tablet)=>{window.__rotated=(window.__rotated||0)+1;window.__rotatedWith=tablet;}};
+  window.Academy={api,qr:()=>fakeQr,kiosk,generator:()=>'#',diary:{roster:async()=>[],watch:()=>()=>{},share:async()=>''}};
 })();

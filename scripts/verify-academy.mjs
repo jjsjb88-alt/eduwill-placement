@@ -167,6 +167,24 @@ try{
     let made=await calls();
     check(t('스위치 켜면 오늘 출석 열기'),made.some(c=>c.route==='kiosk-config'&&c.body.enabled===true)&&made.some(c=>c.route==='class/open'&&c.body.classroom==='오전반'&&c.body.cutoff===80),JSON.stringify(made));
     await shot('반출석부-태블릿');
+    // 입구 태블릿 연결: 켜면 연결 버튼이 보이고, 누르면 2분 동안 한 번 쓰는 연결 QR(태블릿 계정·로그인 없음)
+    await page.waitForSelector('#kiosk-actions:not([hidden])');
+    await page.click('#kiosk-pair');
+    await page.waitForSelector('#pair-qr[src]');
+    made=await calls();
+    check(t('입구 태블릿 연결 QR 표시(남은 시간)'),made.some(c=>c.route==='kiosk-pair'&&c.body.branch==='시연'&&c.body.renew===false)&&/^[12]:\d\d 남음$/.test(await page.textContent('#pair-time')),await page.textContent('#pair-time'));
+    check(t('연결 QR 주소: 태블릿 화면 + 분원·토큰만'),await page.evaluate(()=>{const u=new URL(document.getElementById('pair-dialog').dataset.url),h=new URLSearchParams(u.hash.slice(1));
+      return u.pathname.endsWith('/kiosk.html')&&!u.search&&h.get('b')==='시연'&&h.get('p')==='ab'.repeat(16)&&[...h.keys()].length===2;}));
+    check(t('연결 QR 창 가로 넘침 없음'),await overflow()<=0);
+    await shot('반출석부-태블릿연결');
+    page.once('dialog',d=>d.accept());
+    await page.click('#pair-dialog summary');
+    await page.click('#pair-renew');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]').some(c=>c.route==='kiosk-pair'&&c.body.renew===true));
+    check(t('분실·교체: 확인 후 기존 태블릿 끊고 새 연결 QR'),await page.isVisible('#pair-qr[src]'));
+    await page.click('#pair-dialog .pair-buttons form button');
+    const cleared=await page.waitForFunction(()=>!document.getElementById('pair-dialog').open&&!document.getElementById('pair-qr').hasAttribute('src'),null,{timeout:3000}).then(()=>true,()=>false);
+    check(t('연결 QR 창을 닫으면 QR 지움'),cleared,await page.evaluate(()=>JSON.stringify({open:document.getElementById('pair-dialog').open,src:document.getElementById('pair-qr').getAttribute('src')?.slice(0,20)})));
 
     // 업무 홈 로그인 시 자동 열기
     await page.evaluate(()=>{localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');});
@@ -192,31 +210,38 @@ try{
     await page.waitForTimeout(300);
     check(t('태블릿 꺼진 분원은 자동 열기 안 함'),!(await calls()).length);
 
-    // 입구 태블릿 화면
-    await page.evaluate(()=>sessionStorage.setItem('stub:role','none'));
+    // 입구 태블릿 화면: 연결 전에는 연결 방법 안내(로그인 칸 없음)
+    await page.evaluate(()=>{localStorage.removeItem('academy-kiosk');window.__rotated=0;});
     await page.goto(base+'kiosk.html');
-    await page.waitForSelector('#login');
-    await page.fill('input[name=login]','tablet');
-    await page.fill('input[name=password]','stub-pass');
-    await page.click('#login button');
+    await page.waitForSelector('.kiosk-pair');
+    check(t('태블릿 연결 전: 연결 방법 안내·로그인 칸 없음'),/입구 태블릿 연결/.test(await page.textContent('#kiosk'))&&!(await page.$('#kiosk input')));
+    check(t('태블릿 연결 안내 가로 넘침 없음'),await overflow()<=0);
+    await shot('입구태블릿-연결안내');
+    // 시간이 지난(또는 이미 쓴) 연결 QR
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'kiosk.html#b=시연&p='+'e'.repeat(32));
+    await page.waitForFunction(()=>/시간이 지났거나/.test(document.getElementById('notice').textContent));
+    check(t('지난 연결 QR: 새 QR 안내·연결 안 됨'),await page.isVisible('.kiosk-pair')&&!(await page.evaluate(()=>localStorage.getItem('academy-kiosk'))));
+    // 교직원 화면의 연결 QR을 태블릿 카메라로 스캔
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'kiosk.html#b=시연&p='+'ab'.repeat(16));
     await page.waitForSelector('.kiosk-qr');
-    check(t('태블릿 QR 표시'),/QR을 스캔하세요/.test(await page.textContent('#kiosk'))&&/시연 입구 태블릿/.test(await page.textContent('.kiosk-foot')));
-    check(t('태블릿 접속 시 QR 교체 요청'),await page.evaluate(()=>window.__rotated>=1));
+    check(t('연결 QR 스캔 → 바로 출석 QR 표시'),/QR을 스캔하세요/.test(await page.textContent('#kiosk'))&&/시연 입구 태블릿/.test(await page.textContent('.kiosk-foot')));
+    check(t('연결값은 이 기기에만 저장·주소창의 토큰은 지움'),await page.evaluate(()=>{const v=JSON.parse(localStorage.getItem('academy-kiosk')||'{}');
+      return v.branch==='시연'&&v.tablet==='cd'.repeat(16)&&!location.hash&&window.__claimed?.token==='ab'.repeat(16);}));
+    check(t('태블릿 접속 시 연결값으로 QR 교체 요청'),await page.evaluate(()=>window.__rotated>=1&&window.__rotatedWith==='cd'.repeat(16)&&window.__watched?.tablet==='cd'.repeat(16)));
     check(t('태블릿 화면 가로 넘침 없음'),await overflow()<=0);
+    check(t('태블릿 화면에 로그아웃·버튼 없음(지나가던 학생이 끌 수 없음)'),!(await page.$('.kiosk-foot button'))&&!(await page.$('#logout')));
     await shot('입구태블릿');
-    // 태블릿 로그아웃은 태블릿 암호를 다시 입력해야 한다(지나가던 학생이 눌러도 QR 유지)
-    await page.click('#logout');
-    await page.waitForSelector('#logout-form');
-    await page.fill('#logout-password','wrong-pass');
-    await page.click('#logout-form button.primary');
-    await page.waitForFunction(()=>/암호가 다릅니다/.test(document.getElementById('notice').textContent));
-    check(t('태블릿 로그아웃: 틀린 암호면 QR 유지'),await page.isVisible('.kiosk-qr')&&(await page.inputValue('#logout-password'))==='');
-    check(t('태블릿 로그아웃 칸 가로 넘침 없음'),await overflow()<=0);
-    await shot('입구태블릿-로그아웃');
-    await page.fill('#logout-password','stub-pass');
-    await page.click('#logout-form button.primary');
-    await page.waitForSelector('#login');
-    check(t('태블릿 로그아웃: 암호 확인 후 로그인 화면'),!(await page.isVisible('.kiosk-qr')));
+    await page.reload();
+    await page.waitForSelector('.kiosk-qr');
+    check(t('다시 켜도 연결 유지'),/QR을 스캔하세요/.test(await page.textContent('#kiosk')));
+    // 교직원이 새로 연결해(분실·교체) 이 태블릿의 연결값이 거부되면 끊김 안내
+    await page.evaluate(()=>localStorage.setItem('stub:gone','1'));
+    await page.reload();
+    await page.waitForSelector('.kiosk-pair');
+    check(t('연결이 바뀐 태블릿: 끊김 안내·저장값 삭제'),/연결이 끊겼습니다/.test(await page.textContent('#notice'))&&!(await page.evaluate(()=>localStorage.getItem('academy-kiosk'))));
+    await page.evaluate(()=>localStorage.removeItem('stub:gone'));
 
     // 학생: 기억된 반이 없는 폰이 태블릿 QR을 스캔
     const roomId='a'.repeat(40),hash='#code=135790&n=0123456789abcdef';
