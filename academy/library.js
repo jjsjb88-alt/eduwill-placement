@@ -74,6 +74,7 @@ function showStudents(){switchPage(false);}
 function chooseStudent(stage){
   studentStage=stage;
   if(s){tab=stage;render();}
+  else if(stage===1&&window.RosterView){RosterView.show();showStudents();return;}
   else{
     $('profile').innerHTML='<h1>'+stages[stage]+'</h1>';
     $('tabs').innerHTML='';
@@ -145,6 +146,7 @@ async function showHome(){
   $('results').textContent='자료를 불러오고 있습니다.';
   try{library=await api('materials');}catch(err){msg(err.message);}
   if($('home').hidden)return;
+  window.SeasonView?.card();
   populateShelf();
   await searchLibrary();
 }

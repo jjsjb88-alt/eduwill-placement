@@ -43,5 +43,17 @@ window.autoOpenAttendance=async function(session,{force=false}={}){
   if(!result.failed.length)localStorage.setItem(doneKey,date);
   return result;
 };
+// 어제까지 마감하지 않고 지나간 수업을 정리한다: 시험이 있었거나 절반 이상 입실한 수업은 입실하지 않은 학생을 결석으로 남기고 닫는다.
+// 같은 PC에서 하루 한 번. 결석을 남긴 반을 알려 주고, 할 일이 없으면 빈 문자열.
+window.sweepAttendance=async function(session){
+  if(!window.Academy||!session?.staff||session.staff.branch==='본부')return '';
+  const branch=session.staff.branch,date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()),key='attendance-sweep:'+branch;
+  if(localStorage.getItem(key)===date)return '';
+  const done=await Academy.api('class/sweep',{branch});
+  localStorage.setItem(key,date);
+  if(!done.length)return '';
+  const n=done.reduce((sum,x)=>sum+x.names.length,0),short=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8));
+  return '지난 수업에 입실하지 않은 '+n+'명을 결석으로 기록했습니다: '+done.slice(0,4).map(x=>short(x.date)+' '+x.classroom+' '+x.names.length+'명').join(', ')+(done.length>4?' 외':'')+'. 사유는 반 출석부에서 고를 수 있습니다.';
+};
 window.autoOpenSummary=r=>!r?'':[r.opened.length?'오늘 출석 자동 열기: '+r.opened.join(', '):'',
   r.failed.length?'열지 못한 반: '+r.failed.join(' / '):''].filter(Boolean).join(' · ');

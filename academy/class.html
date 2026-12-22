@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261221-pair2"><link rel="stylesheet" href="./class.css?v=20261221-pair2"><link rel="stylesheet" href="./review.css?v=20261221-pair2"></head>
+<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261222-roster1"><link rel="stylesheet" href="./class.css?v=20261222-roster1"><link rel="stylesheet" href="./review.css?v=20261222-roster1"><link rel="stylesheet" href="./roster.css?v=20261222-roster1"></head>
 <body><header><div class="brand"><strong>에듀윌</strong><span>편입</span></div><a href="./"><svg class="ico" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg> 업무 홈</a></header>
 <main class="classpage"><div class="class-top page-head"><h1>반 출석부</h1>
 <div class="grid"><label>분원<select id="branch"></select></label><label>수강반<select id="classroom"></select></label><label>수업일<input type="date" id="date"></label></div></div>
@@ -10,12 +10,14 @@
 <div id="totals" role="group" aria-label="상태별로 학생 보기">
   <button data-filter="수강생" aria-pressed="true">수강생</button>
   <button data-filter="출석" aria-pressed="false">출석</button>
+  <button data-filter="미입실" aria-pressed="false">미입실</button>
   <button data-filter="미응시" aria-pressed="false">미응시</button>
   <button data-filter="재시험" aria-pressed="false">재시험</button>
   <button data-filter="통과" aria-pressed="false">통과</button>
 </div>
 <div class="scroll"><table><thead><tr><th>학생 · 학생번호</th><th>출결</th><th>어휘 시험</th><th>응시 점수</th><th>입실번호</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="note" id="none" hidden>조건에 맞는 학생이 없습니다.</p>
+<p id="absent-rest" hidden><span></span> <button type="button">모두 결석으로 기록</button></p>
 </section>
 <section id="daily-panel">
 <h2><svg class="ico" aria-hidden="true"><use href="./icons.svg#book-open-text"/></svg>어휘 데일리</h2><p id="ranges"></p><p id="paper-state"></p>
@@ -35,7 +37,7 @@
 </div>
 <details id="tail-setting" hidden>
   <summary>학생 입실 확인 <span id="tail-count"></span></summary>
-  <small>학생은 <b>이름 + 전화번호 뒷 4자리</b>로 입실합니다. 한 줄에 한 명씩 이름과 뒷자리(또는 전화번호 전체)를 붙여 넣으세요. 뒷 4자리만 저장됩니다. 등록하지 않은 학생은 개인 입실번호(입실번호 '확인')로 입실합니다. 오늘 이미 연 수업은 다음 출석 열기부터 적용됩니다.</small>
+  <small>학생은 <b>이름 + 전화번호 뒷 4자리</b>로 입실합니다. 한 줄에 한 명씩 이름과 뒷자리(또는 전화번호 전체)를 붙여 넣으세요. 뒷 4자리만 저장됩니다. 등록하지 않은 학생은 개인 입실번호(입실번호 '확인')로 입실합니다. 오늘 이미 연 수업에도 바로 적용됩니다(이미 입실한 학생은 그대로).</small>
   <label class="tail-file">엑셀·CSV 파일에서 불러오기 <small>첫 시트의 이름·휴대폰 열을 읽어 아래 칸에 채웁니다. 파일은 이 PC 밖으로 보내지 않습니다.</small><input type="file" id="tail-file" accept=".xlsx,.csv,.txt"></label>
   <textarea id="tail-text" rows="5" placeholder="가상하나 0000&#10;가상두리 000-0000-0000"></textarea>
   <button type="button" id="save-tails">붙여 넣은 명단 저장</button>
@@ -55,6 +57,13 @@
 <h2><svg class="ico" aria-hidden="true"><use href="./icons.svg#list-checks"/></svg>오답 복습 플래너</h2>
 <div id="review-summary"><p class="note">반 데일리 오답을 불러오면 표시됩니다.</p></div>
 <div class="rv-actions"><button type="button" id="copy-messages">반 전체 전달 문구 복사</button><button type="button" id="review-print-class">반 학생별 복습지 인쇄</button><button type="button" id="copy-retest">재시험·미응시 명단 복사</button></div>
+</section>
+<section id="month-panel" hidden>
+<div class="row-top"><h2><svg class="ico" aria-hidden="true"><use href="./icons.svg#calendar-days"/></svg>월간 출석표</h2>
+<div class="month-tools"><label>달<input type="month" id="month"></label><label>순서<select id="month-sort"><option value="name">이름순</option><option value="rate">출석률 낮은 순</option></select></label>
+<button type="button" id="month-print">인쇄</button><button type="button" id="month-save">엑셀로 저장</button></div></div>
+<div id="month-sheet"></div>
+<p class="note">O 출석 · 지 지각 · 보 보강 · X 결석 · 통 통보 결석 · 병 병결 · 공 공결 · 개 개인사정 · 입 입시 · 기 기타. 출석률은 병결·공결·개인사정·입시·기타를 빼고 계산합니다.</p>
 </section></div>
 <dialog id="code"><p id="person"></p><strong id="pin"></strong><p id="pin-tail"></p><p>이 학생에게 개인적으로 전달해 주세요.</p><form method="dialog"><button>닫기</button></form></dialog>
 <dialog id="pair-dialog" aria-labelledby="pair-heading">
@@ -78,4 +87,4 @@
     <div class="display-bottom"><span id="display-total"></span><form method="dialog"><button>교실 화면 닫기</button></form></div>
   </div>
 </dialog>
-</main><script src="./academy.js?v=20261221-pair2"></script><script src="./common.js?v=20261221-pair2"></script><script src="./progress-store.js?v=20261221-pair2"></script><script src="./review-plan.js?v=20261221-pair2"></script><script src="./review-view.js?v=20261221-pair2"></script><script src="./attendance-auto.js?v=20261221-pair2"></script><script src="./sheet-reader.js?v=20261221-pair2"></script><script src="./class.js?v=20261221-pair2"></script></body></html>
+</main><script src="./academy.js?v=20261222-roster1"></script><script src="./common.js?v=20261222-roster1"></script><script src="./progress-store.js?v=20261222-roster1"></script><script src="./review-plan.js?v=20261222-roster1"></script><script src="./review-view.js?v=20261222-roster1"></script><script src="./attendance.js?v=20261222-roster1"></script><script src="./attendance-auto.js?v=20261222-roster1"></script><script src="./sheet-reader.js?v=20261222-roster1"></script><script src="./class.js?v=20261222-roster1"></script></body></html>

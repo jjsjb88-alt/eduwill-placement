@@ -1,0 +1,74 @@
+'use strict';
+// 명단(엑셀·붙여넣기·배치상담 명단)과 학생 명부를 대조해 줄마다 할 일을 정한다. 순수 함수만 둔다(브라우저·Node 공용).
+// 이름만으로는 같은 학생이라고 보지 않는다. 이름+뒷자리가 같거나, 같은 반에 이름이 같고 뒷자리가 비어 있는 학생이 한 명일 때만 잇고,
+// 나머지는 직원이 고르게 한다(ask).
+(function(root){
+  const norm=s=>String(s||'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
+  const clean=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ');
+  const tailOf=v=>{const d=String(v??'').replace(/\D/g,'');return d.length>=4?d.slice(-4):'';};
+  const describe=p=>[p.name,p.tail?'끝 '+p.tail:'뒷자리 없음',p.status==='등록'?p.classroom:p.status].filter(Boolean).join(' · ');
+  // 이미 있는 학생에게 할 일
+  function against(item,p){
+    item.id=p.id;
+    const tail=item.tail&&item.tail!==p.tail,joined=item.placement&&!p.placement;
+    if(p.placement)item.placement='';
+    const extra=[tail?(p.tail?'뒷자리 '+p.tail+' → '+item.tail:'뒷자리 등록'):'',joined?'배치상담 연결':''].filter(Boolean);
+    if(p.status!=='등록'){item.kind=p.status==='상담'?'enroll':'back';item.note=[p.status+' → 등록',...extra].join(' · ');}
+    else if(norm(p.classroom)!==norm(item.classroom)){item.kind='move';item.note=[p.classroom+' → '+item.classroom,...extra].join(' · ');}
+    else{item.kind=extra.length?'update':'same';item.note=extra.join(' · ');}
+  }
+  function plan(rows,people,directory=[]){
+    const items=[],used=new Map(),linked=new Set(people.map(p=>p.placement).filter(Boolean));
+    rows.forEach((r,i)=>{
+      const item={row:i+1,name:clean(r.name),tail:tailOf(r.tail),classroom:clean(r.classroom),placement:r.placement||'',id:'',kind:'new',note:'',options:[]};
+      items.push(item);
+      const skip=note=>{item.kind='skip';item.note=note;};
+      if(!item.name)return skip('이름 없음');
+      if(!item.classroom)return skip('반 없음');
+      const key=norm(item.name),dup=used.get(key+'|'+item.tail);
+      if(dup)return skip(norm(dup.classroom)===norm(item.classroom)?'명단에 두 번 있음':
+        item.tail?'한 학생은 한 반만 등록됩니다('+dup.row+'번째 줄 '+dup.classroom+')':'이름이 같은 줄이 또 있음 · 뒷자리를 넣어 구별하세요');
+      used.set(key+'|'+item.tail,item);
+      if(!item.placement&&item.tail){
+        const found=directory.filter(m=>norm(m.name)===key&&m.tail===item.tail);
+        if(found.length===1&&!linked.has(found[0].id))item.placement=found[0].id;
+      }
+      const mates=people.filter(p=>norm(p.name)===key);
+      const sure=[people.find(p=>r.placement&&p.placement===r.placement),...mates.filter(p=>item.tail&&p.tail===item.tail)].filter(Boolean);
+      const unsure=mates.filter(p=>!item.tail||!p.tail);
+      const near=unsure.filter(p=>p.status==='등록'&&norm(p.classroom)===norm(item.classroom));
+      // 같은 반에 뒷자리가 같고 이름만 다른 학생: 어느 한쪽 이름이 오타일 수 있다.
+      const typo=!sure.length&&item.tail?people.filter(p=>norm(p.name)!==key&&p.tail===item.tail&&p.status==='등록'&&norm(p.classroom)===norm(item.classroom)):[];
+      item.options=[...mates,...typo].map(p=>({id:p.id,label:describe(p)}));
+      const match=new Set(sure).size===1?sure[0]:!sure.length&&near.length===1&&mates.length===1?near[0]:null;
+      if(match){against(item,match);item.options=[];}
+      else if(sure.length||unsure.length){item.kind='ask';item.note='이름이 같은 학생이 있습니다. 같은 학생인지 골라 주세요.';}
+      else if(typo.length){item.kind='ask';item.note='같은 반에 뒷자리가 같은 학생이 있습니다. 이름을 잘못 적은 같은 학생인지 골라 주세요.';}
+      else if(mates.length)item.note='이름이 같은 다른 학생 있음';
+    });
+    // 두 줄이 같은 기존 학생을 가리키면 뒤의 줄은 직원이 고르게 한다.
+    const taken=new Set();
+    for(const item of items){
+      if(!item.id)continue;
+      if(taken.has(item.id)){const p=people.find(x=>x.id===item.id);Object.assign(item,{id:'',kind:'ask',note:'위의 다른 줄이 이미 이 학생입니다.',options:[{id:p.id,label:describe(p)}]});}
+      else taken.add(item.id);
+    }
+    const rooms=new Set(items.filter(x=>x.kind!=='skip').map(x=>norm(x.classroom))),named=new Set(items.map(x=>norm(x.name)));
+    // 명단에 나온 반의 재원생 중 명단에 이름이 없는 학생: 그만둔 학생인지 직원이 확인한다.
+    const missing=people.filter(p=>p.status==='등록'&&rooms.has(norm(p.classroom))&&!taken.has(p.id)&&!named.has(norm(p.name)));
+    return {items,missing};
+  }
+  // 직원이 고른 값: '' 아직, 'new' 새 학생, 'skip' 건너뛰기, 그 밖은 기존 학생 번호
+  function choose(item,pick,people){
+    if(!pick||pick==='skip')return pick?{...item,kind:'skip',note:'건너뛰기'}:item;
+    const next={...item};
+    if(pick==='new')return Object.assign(next,{kind:'new',id:'',fresh:true,note:'새 학생으로 등록'});
+    against(next,people.find(p=>p.id===pick));
+    return next;
+  }
+  const DOING=['new','enroll','back','move','update'];
+  const toSave=items=>items.filter(x=>DOING.includes(x.kind)).map(({row,id,name,tail,classroom,placement,fresh})=>({row,...(id?{id}:{}),name,tail,classroom,...(placement?{placement}:{}),...(fresh?{fresh:true}:{})}));
+  const api={norm,tailOf,plan,choose,toSave,describe,DOING};
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  else root.RosterPlan=api;
+})(this);

@@ -24,7 +24,8 @@ function applicationsView(){
       esc(r.memo),permitted()?'<button data-filing="'+i+'">수정</button>':'조회'
     ];
   });
-  return '<section><div class="shelf-title"><h2>원서 접수·결과</h2>'+
+  if(window.SeasonView)setTimeout(()=>SeasonView.fill());  // 배치상담의 지원 확정과 일정을 채운다
+  return '<section>'+(window.SeasonView?SeasonView.student():'')+'<div class="shelf-title"><h2>원서 접수·결과</h2>'+
     (permitted()&&s.status==='등록'?btn('원서 추가','add-filing','primary'):'')+'</div>'+
     portalLinks()+'<p class="note">학생이 접수처에서 결제·제출을 마치면 접수 완료로 기록하세요.</p>'+
     '<p>상담 추천 '+count('상담 추천')+'건　지원 확정 '+count('지원 확정')+'건　접수 완료(결과 포함) '+received+'건　합격 '+count('합격')+'건</p>'+
@@ -37,7 +38,7 @@ function editApplication(unit, report){
   let target;
   if(unit){
     const {school,campus,department,track,field}=unit;
-    Object.assign(filingDraft,{school,campus,department,track,field,year:unit.year||2027,report:report||old?.report});
+    Object.assign(filingDraft,{school,campus,department,track,field,year:unit.year||2027,report:report||old?.report,...(unit.dates?{from:'placement'}:{})});
     target='<h3>'+esc(school+' '+campus+' '+department)+'</h3><p>'+esc(track+' '+field+' '+unit.band)+'</p>';
   }else{
     target='<div class="grid">'+input('학년도','year','number','2027','required min="2000" max="2100"')+
@@ -50,8 +51,8 @@ function editApplication(unit, report){
   openDialog('<h2>'+esc(s.name)+' 원서 관리</h2>'+portalLinks()+'<form id="application">'+target+
     '<div class="grid">'+select('지원 상태','state',states,old?.state||'지원 확정')+
     input('접수번호 또는 수험번호','receipt','text',old?.receipt)+
-    input('원서 마감일','deadline','date',old?.deadline)+input('서류 마감일','documents','date',old?.documents)+
-    input('시험일','exam','date',old?.exam)+'</div>'+
+    input('원서 마감일','deadline','date',old?.deadline||unit?.deadline)+input('서류 마감일','documents','date',old?.documents||unit?.documents)+
+    input('시험일','exam','date',old?.exam||unit?.exam)+'</div>'+
     input('해당 대학 접수 링크','portal','url',old?.portal,'placeholder="https://…"')+
     '<label>메모<textarea name="memo" maxlength="1000" placeholder="마감 시각, 고사장, 예비번호 등">'+esc(old?.memo)+'</textarea></label>'+
     '<button class="primary">지원 기록 저장</button></form>');

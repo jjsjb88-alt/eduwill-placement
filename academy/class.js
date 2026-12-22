@@ -106,13 +106,14 @@ if(window.Academy){
   };
 }
 const attended=p=>['출석','지각','보강'].includes(p.attendance);
+const inState=(p,state)=>state==='출석'?attended(p):state==='미입실'?!attended(p):p.state===state;
 let roster=[];
 function filterRoster(){
   const filter=$('totals').querySelector('[aria-pressed=true]').dataset.filter;
   const term=$('filterName').value.trim().toLowerCase();
   let visible=0;
   for(const [i,p] of roster.entries()){
-    const match=filter==='수강생'||(filter==='출석'?attended(p):p.state===filter);
+    const match=filter==='수강생'||inState(p,filter);
     const show=match&&(p.name+' '+p.id).toLowerCase().includes(term);
     $('rows').rows[i].hidden=!show;
     if(show)visible++;
@@ -128,7 +129,11 @@ $('totals').onclick=e=>{
   if(b)selectFilter(b.getAttribute('aria-pressed')==='true'?'수강생':b.dataset.filter);
 };
 $('filterName').oninput=filterRoster;
-async function board(){
+// 학생이 입실할 때마다 표가 바뀌므로, 출결 칸을 고르는 동안에는 기다렸다가 칸을 벗어나면 그린다.
+let waiting=false;
+const choosing=()=>!!document.activeElement?.matches?.('#rows select');
+$('rows').addEventListener('focusout',()=>setTimeout(()=>{if(waiting&&!choosing())board().catch(e=>notice(e.message));}));
+async function board(force=false){
   const data=key(), scope=query(data), serial=++sequence;
   const changed=scope!==viewing;
   if(changed){
@@ -149,6 +154,8 @@ async function board(){
   if($('notice').textContent.startsWith('학생·상담에서'))notice();
   const r=await api('/api/class/board?'+scope);
   if(serial!==sequence||scope!==query(key()))return;
+  waiting=!force&&!changed&&choosing();
+  if(waiting)return;
   $('work').hidden=false;
   if(window.Academy&&changed)refreshProgress();
   const current=r.today===data.date;
@@ -176,14 +183,18 @@ async function board(){
   roster=r.people;
   for(const b of $('totals').children){
     const state=b.dataset.filter;
-    const count=state==='수강생'?roster.length:roster.filter(p=>state==='출석'?attended(p):p.state===state).length;
+    const count=state==='수강생'?roster.length:roster.filter(p=>inState(p,state)).length;
     b.innerHTML=state+' <strong>'+count+'<small>명</small></strong>';
   }
   $('rows').innerHTML=r.people.map(p=>'<tr><td><a href="./?student='+encodeURIComponent(p.id)+'"><b>'+esc(p.name)+'</b></a><br><small>'+esc(p.id)+'</small>'+(window.Academy?entryNote(p):'')+'</td><td>'+
-    esc(p.attendance||'미확인')+'</td><td data-status="'+esc(p.state)+'"><span>'+esc(p.state)+'</span></td><td>'+ (p.scores.map((v,i)=>(i+1)+'차 <b>'+esc(v)+'점</b>').join(' · ')||'—')+
+    (window.Academy?attendCell(p,data.date):esc(p.attendance||'미확인'))+'</td><td data-status="'+esc(p.state)+'"><span>'+esc(p.state)+'</span></td><td>'+ (p.scores.map((v,i)=>(i+1)+'차 <b>'+esc(v)+'점</b>').join(' · ')||'—')+
     '</td><td>'+(current&&p.state!=='소속 변경'?'<button data-id="'+esc(p.id)+'" data-name="'+esc(p.name)+'">확인</button>':'—')+'</td></tr>').join('');
   filterRoster();
   if(window.Academy){
+    // 수업이 끝났는데 출결이 없는 학생: 한 명이라도 출결이 있는 날(수업이 있던 날)만 묻는다.
+    const blank=roster.filter(p=>!p.attendance&&p.since<=data.date),over=data.date<r.today||current&&r.started&&!r.opened;
+    $('absent-rest').hidden=!(over&&blank.length&&blank.length<roster.length);
+    $('absent-rest').querySelector('span').textContent='출결이 없는 학생 '+blank.length+'명';
     $('tail-setting').hidden=false;
     $('tail-count').textContent='이름·뒷자리 입실 '+roster.filter(p=>p.entry==='name').length+' / '+roster.length+'명';
   }
@@ -209,7 +220,8 @@ $('save-tails').onclick=async()=>{
     $('tail-text').value='';
     notice(['입실 확인 '+r.saved+'명 저장',r.missing.length?'반에 없는 이름: '+r.missing.join(', '):'',
       r.ambiguous.length?'동명이인(학생 상세에서 개별 입력): '+r.ambiguous.join(', '):'',r.invalid.length?'뒷자리 없음: '+r.invalid.join(', '):'',
-      r.dup?.length?'이름·뒷자리가 같아 입실번호로 입실: '+r.dup.join(', '):''].filter(Boolean).join(' · '));
+      r.dup?.length?'이름·뒷자리가 같아 입실번호로 입실: '+r.dup.join(', '):'',
+      r.today?.changed.length?'오늘 수업에도 바로 적용 '+r.today.changed.length+'명':'',r.today?.failed.length?'오늘 수업에는 적용하지 못함: '+r.today.failed.join(' / '):''].filter(Boolean).join(' · '));
     viewing='';await board();
   }catch(e){notice(e.message);}finally{$('save-tails').disabled=false;}
 };
@@ -219,12 +231,69 @@ function entryNote(p){
   const text=p.dup?'이름·뒷자리 중복 · 입실번호':p.tail?'오늘은 입실번호 · 다음 출석부터 이름':'뒷자리 미등록';
   return ' <small class="no-tail">'+text+'</small>';
 }
+// 출결 칸: 고르면 바로 저장한다. 입실 시각과 자동으로 남긴 결석을 함께 보여 준다.
+function attendCell(p,date){
+  const now=p.attendance?p.attendance+(p.reason?':'+p.reason:''):'';
+  const item=(v,t)=>'<option value="'+esc(v)+'" '+(v===now?'selected':'')+'>'+esc(t)+'</option>',future=date>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+  return '<select class="attend" data-attend="'+esc(p.id)+'" data-state="'+esc(p.attendance||'')+'" aria-label="'+esc(p.name)+' 출결">'+item('','미확인')+(future?'':['출석','지각','보강'].map(v=>item(v,v)).join(''))+
+    '<optgroup label="결석">'+item('결석','결석')+Attendance.REASONS.map(v=>item('결석:'+v,v==='통보'?'통보 결석':v)).join('')+'</optgroup></select>'+
+    (p.arrived?'<small>'+esc(p.arrived.slice(11,16))+'</small>':p.auto?'<small>자동</small>':'');
+}
+$('rows').addEventListener('change',async e=>{
+  const at=e.target.closest('[data-attend]');if(!at)return;
+  const {date,classroom}=key(),[state,reason]=at.value.split(':');
+  at.disabled=true;
+  try{await api('/api/student',{student:at.dataset.attend,action:'attendance',date,lesson:classroom,state,...(reason?{reason}:{})});notice();}
+  catch(err){notice(err.message);}
+  await board(true).catch(err=>notice(err.message));
+});
+$('absent-rest').querySelector('button').onclick=async e=>{
+  const names=roster.filter(p=>!p.attendance&&p.since<=key().date).map(p=>p.name);
+  if(!confirm(names.slice(0,8).join(', ')+(names.length>8?' 외 '+(names.length-8)+'명':'')+' 학생을 결석으로 기록할까요?\n한 명씩 출결 칸에서 사유를 고를 수 있습니다.'))return;
+  e.target.disabled=true;
+  try{const r=await api('/api/class/absent',key());notice(r.absent.length+'명을 결석으로 기록했습니다.');await board();}
+  catch(err){notice(err.message);}finally{e.target.disabled=false;}
+};
+// 월간 출석표: 이미 받아 둔 학생 기록으로만 만든다(추가 조회 없음).
+let everyone=[];
+function monthSheet(){
+  const {branch,classroom}=key(),ym=$('month').value,sheet=Attendance.month(everyone,{branch,classroom,ym});
+  if($('month-sort').value==='rate')sheet.rows.sort((a,b)=>a.left-b.left||(a.stats.rate??101)-(b.stats.rate??101)||a.name.localeCompare(b.name,'ko'));
+  return sheet;
+}
+function monthTable(sheet){
+  const day=d=>'<th scope="col">'+Number(d.slice(8))+'<small>'+'일월화수목금토'[new Date(d+'T00:00:00Z').getUTCDay()]+'</small></th>',s=r=>r.stats;
+  return '<table class="month"><thead><tr><th scope="col">학생</th>'+sheet.days.map(day).join('')+['출석','지각','결석','사유','출석률'].map(t=>'<th scope="col">'+t+'</th>').join('')+'</tr></thead><tbody>'+
+    sheet.rows.map(r=>'<tr><th scope="row">'+esc(r.name)+(r.left?' <small>지금은 다른 반·퇴원</small>':'')+'</th>'+sheet.days.map(d=>{const a=r.cells[d];return '<td data-kind="'+Attendance.kind(a)+'" title="'+esc([d,Attendance.text(a)||'기록 없음',a?.arrived?.slice(11,16)].filter(Boolean).join(' '))+'">'+(Attendance.short(a)||'·')+'</td>';}).join('')+
+      '<td>'+(s(r).present+s(r).makeup)+'</td><td>'+s(r).late+'</td><td>'+s(r).absent+'</td><td>'+s(r).excused+'</td><td><b>'+(s(r).rate==null?'—':s(r).rate+'%')+'</b></td></tr>').join('')+'</tbody></table>';
+}
+function drawMonth(){
+  if(!window.Academy||!$('month').value)return;
+  const sheet=monthSheet();
+  $('month-panel').hidden=!sheet.rows.length;
+  $('month-sheet').innerHTML=sheet.days.length?'<div class="scroll">'+monthTable(sheet)+'</div>':'<p class="note">이 달에는 출결 기록이 없습니다.</p>';
+  $('month-print').disabled=$('month-save').disabled=!sheet.days.length;
+}
+$('month').onchange=$('month-sort').onchange=drawMonth;
+const monthTitle=()=>{const {branch,classroom}=key(),[y,m]=$('month').value.split('-');return branch+' '+classroom+' '+y+'년 '+Number(m)+'월 출석표';};
+$('month-print').onclick=()=>{
+  document.getElementById('month-paper')?.remove();
+  const box=document.createElement('div');box.id='month-paper';box.innerHTML='<h1>'+esc(monthTitle())+'</h1>'+monthTable(monthSheet());
+  document.body.append(box);document.body.classList.add('printing-month');
+  const done=()=>{document.body.classList.remove('printing-month');box.remove();window.removeEventListener('afterprint',done);};
+  window.addEventListener('afterprint',done);window.print();
+};
+$('month-save').onclick=()=>{
+  const a=document.createElement('a'),url=URL.createObjectURL(new Blob([Attendance.csv(monthSheet())],{type:'text/csv'}));
+  a.href=url;a.download=monthTitle().replace(/[\\/:*?"<>|]/g,' ')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 let reviewPeople=[];
 async function drawReview(data,serial){
   if(!window.ReviewView)return;
   if(!window.Academy){$('review-summary').innerHTML='<p class="note">학생별 오답 기록은 학사운영실 계정에서 확인할 수 있습니다.</p>';$('review-print-class').hidden=$('copy-messages').hidden=true;return;}
   const all=await api('/api/students');
   if(serial!==sequence)return;
+  everyone=all;drawMonth();
   reviewPeople=all.filter(p=>p.branch===data.branch&&p.classroom===data.classroom&&p.status==='등록');
   $('review-summary').innerHTML=ReviewView.classSection(reviewPeople);
   $('review-print-class').hidden=$('copy-messages').hidden=!reviewPeople.length;
@@ -257,7 +326,9 @@ async function change(action,extra={}){
     if(query(selected)!==query(key()))return;
     if(action==='pin')return result;
     await board();
-    notice({open:'출석을 열었습니다.',close:'수업을 마감했습니다.',plan:'선택한 반의 월별 범위를 연결했습니다.',publish:'어휘 데일리를 열었습니다.'}[action]);
+    const gone=action==='close'&&result?.absent?.length?' 입실하지 않은 '+result.absent.slice(0,5).join(', ')+(result.absent.length>5?' 외 '+(result.absent.length-5)+'명':'')+' 학생을 결석으로 기록했습니다. 사유는 출결 칸에서 고르세요.':
+      action==='close'&&result?.waiting?' 입실하지 않은 '+result.waiting+'명은 기록하지 않았습니다. 수업이 있었다면 [모두 결석으로 기록]을 누르세요.':'';
+    notice({open:'출석을 열었습니다.',close:'수업을 마감했습니다.'+gone,plan:'선택한 반의 월별 범위를 연결했습니다.',publish:'어휘 데일리를 열었습니다.'}[action]);
   }catch(e){projectOnOpen='';notice(e.message);}finally{busy=false;}
 }
 $('rows').onclick=async e=>{
@@ -370,13 +441,14 @@ async function start(){
   if(window.Academy){
     const exit=document.createElement('button');
     exit.textContent=session.staff.branch+' · 로그아웃';
-    exit.onclick=async()=>{await api('/api/logout',{});location.replace('./');};
+    exit.onclick=async()=>{for(const k of Object.keys(localStorage))if(k.startsWith('season:'))localStorage.removeItem(k);await api('/api/logout',{});location.replace('./');};
     document.querySelector('header').append(exit);
   }
   staffBranch=session.staff.branch;
   $('branch').innerHTML=branches.map(option).join('');
   if(branches.includes(params.get('branch')))$('branch').value=params.get('branch');
   $('date').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date());
+  $('month').value=$('date').value.slice(0,7);
   await roomsList(params.get('classroom'));
   kioskSetting();
   if(params.has('plan')&&sessionStorage.getItem('ops.plan')){

@@ -77,43 +77,71 @@ window.readSheet=(()=>{
   };
 })();
 
-// 표에서 이름·전화번호 열을 찾아 '이름 뒷4자리' 줄로 만든다. 머리글(이름/성명, 휴대폰/전화/연락처/뒷자리)이 있으면 그 열을 쓰고,
+// 표에서 이름·전화번호 열을 찾는다. 머리글(이름/성명, 휴대폰/전화/연락처/뒷자리)이 있으면 그 열을 쓰고,
 // 없으면 이름처럼 보이는 열과 숫자 4자리 이상인 열을 고른다. 보호자·부모 번호 열은 건너뛰고,
 // 학생 번호 열을 확실히 고를 수 없으면(전화번호 열이 여럿) 추측하지 않고 머리글을 고쳐 달라고 안내한다.
-window.tailLines=rows=>{
+(()=>{
   const isName=v=>/^[가-힣]{2,6}$/.test(v.replace(/\s/g,''))||/^[A-Za-z][A-Za-z .'-]{1,40}$/.test(v);
   const digits=v=>String(v).replace(/\D/g,'');
   const phoneHead=v=>/휴대|핸드폰|전화|연락처|뒷\s*자리|뒷\s*4|phone|mobile/i.test(v);
   const family=v=>/부모|보호자|어머니|아버지|엄마|아빠|모친|부친|가족|가정|자택|집\s*전화|긴급|비상|parent|guardian|mother|father|[(（\s]?[부모][)）]|^\s*[부모]\s*(연락처|휴대|핸드폰|전화)/i.test(v);
   const own=v=>/학생|본인|student/i.test(v);
+  const classHead=v=>/^(현재\s*|수강\s*|소속\s*)?(반|클래스|class)\s*(명|이름|name)?$/i.test(v.trim());
   const ask='학생 번호 열의 첫 줄을 "학생 휴대폰"처럼 바꾸거나 다른 번호 열을 지운 뒤 다시 선택하세요.';
-  let head=-1,nameCol=-1,phoneCol=-1,column='',titled=false;
-  for(let r=0;r<Math.min(rows.length,10)&&head<0;r++){
-    const n=rows[r].findIndex(v=>/^(학생\s*)?(이름|성명)$|학생명/.test(v));
-    if(n<0)continue;
-    titled=true;
-    const found=rows[r].map((v,c)=>[v,c]).filter(([v,c])=>c!==n&&phoneHead(v)&&!family(v));
-    if(!found.length)continue;
-    const mine=found.filter(([v])=>own(v)),pick=mine.length===1?mine:found.length===1?found:null;
-    if(!pick)throw Error('전화번호 열이 여러 개입니다('+found.map(([v])=>v).join(', ')+'). '+ask);
-    head=r;nameCol=n;phoneCol=pick[0][1];column='"'+pick[0][0]+'" 열';
+  // needPhone: 전화번호 열이 꼭 있어야 하는지(명단 등록은 없어도 된다)
+  function columns(rows,needPhone){
+    let head=-1,nameCol=-1,phoneCol=-1,column='',titled=-1;
+    for(let r=0;r<Math.min(rows.length,10)&&head<0;r++){
+      const n=rows[r].findIndex(v=>/^(학생\s*)?(이름|성명)$|학생명/.test(v));
+      if(n<0)continue;
+      if(titled<0)titled=r;
+      const found=rows[r].map((v,c)=>[v,c]).filter(([v,c])=>c!==n&&phoneHead(v)&&!family(v));
+      if(!found.length)continue;
+      const mine=found.filter(([v])=>own(v)),pick=mine.length===1?mine:found.length===1?found:null;
+      if(!pick)throw Error('전화번호 열이 여러 개입니다('+found.map(([v])=>v).join(', ')+'). '+ask);
+      head=r;nameCol=n;phoneCol=pick[0][1];column='"'+pick[0][0]+'" 열';
+    }
+    if(head<0&&titled>=0){
+      if(needPhone)throw Error('학생 본인 전화번호 열을 찾지 못했습니다(보호자·부모 번호 열은 쓰지 않습니다). 첫 줄에 "학생 휴대폰" 머리글을 넣어 주세요.');
+      head=titled;nameCol=rows[head].findIndex(v=>/^(학생\s*)?(이름|성명)$|학생명/.test(v));
+    }
+    if(head<0){
+      const width=Math.max(0,...rows.map(r=>r.length)),score=f=>Array.from({length:width},(_,c)=>rows.filter(r=>f(r[c]||'')).length);
+      const names=score(isName),phones=score(v=>digits(v).length>=4&&digits(v).length<=13&&!isName(v));
+      for(let c=0;c<width;c++)if(rows.slice(0,10).some(r=>family(r[c]||'')))phones[c]=-1;  // 보호자 번호로 보이는 열은 제외
+      nameCol=names.indexOf(Math.max(...names));
+      phones[nameCol]=-1;const best=Math.max(...phones);phoneCol=phones.indexOf(best);
+      if(!names[nameCol]||needPhone&&best<=0)throw Error(needPhone?'이름 열과 전화번호 열을 찾지 못했습니다. 첫 줄에 "이름", "학생 휴대폰" 머리글을 넣어 주세요.':'이름 열을 찾지 못했습니다. 첫 줄에 "이름", "학생 휴대폰", "반" 머리글을 넣어 주세요.');
+      if(best>0&&phones.filter(n=>n>=best/2).length>1)throw Error('머리글이 없고 번호처럼 보이는 열이 여러 개라 학생 번호를 고를 수 없습니다. 첫 줄에 "이름", "학생 휴대폰" 머리글을 넣어 주세요.');
+      if(best>0)column=(phoneCol+1)+'번째 열(머리글 없음)';else phoneCol=-1;
+    }
+    return {head,nameCol,phoneCol,column};
   }
-  if(head<0&&titled)throw Error('학생 본인 전화번호 열을 찾지 못했습니다(보호자·부모 번호 열은 쓰지 않습니다). 첫 줄에 "학생 휴대폰" 머리글을 넣어 주세요.');
-  if(head<0){
-    const width=Math.max(0,...rows.map(r=>r.length)),score=f=>Array.from({length:width},(_,c)=>rows.filter(r=>f(r[c]||'')).length);
-    const names=score(isName),phones=score(v=>digits(v).length>=4&&digits(v).length<=13&&!isName(v));
-    for(let c=0;c<width;c++)if(rows.slice(0,10).some(r=>family(r[c]||'')))phones[c]=-1;  // 보호자 번호로 보이는 열은 제외
-    nameCol=names.indexOf(Math.max(...names));
-    phones[nameCol]=-1;const best=Math.max(...phones);phoneCol=phones.indexOf(best);
-    if(!names[nameCol]||best<=0)throw Error('이름 열과 전화번호 열을 찾지 못했습니다. 첫 줄에 "이름", "학생 휴대폰" 머리글을 넣어 주세요.');
-    if(phones.filter(n=>n>=best/2).length>1)throw Error('머리글이 없고 번호처럼 보이는 열이 여러 개라 학생 번호를 고를 수 없습니다. 첫 줄에 "이름", "학생 휴대폰" 머리글을 넣어 주세요.');
-    column=(phoneCol+1)+'번째 열(머리글 없음)';
-  }
-  const lines=[],skipped=[];
-  for(const r of rows.slice(head+1)){
-    const name=(r[nameCol]||'').trim(),d=digits(r[phoneCol]||'');
-    if(!name&&!d)continue;
-    if(name&&d.length>=4)lines.push(name+' '+d.slice(-4));else skipped.push(name||'(이름 없음)');
-  }
-  return {lines,skipped,column};
-};
+  // 입실 확인용: '이름 뒷4자리' 줄
+  window.tailLines=rows=>{
+    const {head,nameCol,phoneCol,column}=columns(rows,true),lines=[],skipped=[];
+    for(const r of rows.slice(head+1)){
+      const name=(r[nameCol]||'').trim(),d=digits(r[phoneCol]||'');
+      if(!name&&!d)continue;
+      if(name&&d.length>=4)lines.push(name+' '+d.slice(-4));else skipped.push(name||'(이름 없음)');
+    }
+    return {lines,skipped,column};
+  };
+  // 명단 등록용: [{name,tail,classroom}]. 반 열이 없으면 classroom은 비워 두고 화면에서 고른 반을 쓴다.
+  window.rosterRows=rows=>{
+    const {head,nameCol,phoneCol,column}=columns(rows,false),classCol=head>=0?rows[head].findIndex((v,c)=>c!==nameCol&&classHead(v||'')):-1,list=[];
+    for(const r of rows.slice(head+1)){
+      const name=(r[nameCol]||'').trim(),d=phoneCol<0?'':digits(r[phoneCol]||''),classroom=classCol<0?'':(r[classCol]||'').trim();
+      if(!name)continue;
+      list.push({name,tail:d.length>=4?d.slice(-4):'',classroom});
+    }
+    return {list,column,classColumn:classCol<0?'':rows[head][classCol]};
+  };
+  // 붙여넣기: 한 줄에 '이름 전화번호 반'(탭·쉼표·공백). 엑셀에서 복사한 표도 그대로 읽는다. 숫자가 4자리 이상인 칸이 번호, 그 뒤가 반이다.
+  window.rosterText=text=>text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(line=>{
+    const cells=(/[\t,]/.test(line)?line.split(/[\t,]/):line.split(/\s+/)).map(v=>v.trim()).filter(Boolean);
+    const at=cells.findIndex((v,i)=>i&&/^[0-9+() .-]+$/.test(v)&&digits(v).length>=4);
+    if(at>0)return {name:cells.slice(0,at).join(' '),tail:digits(cells[at]).slice(-4),classroom:cells.slice(at+1).join(' ')};
+    return /[\t,]/.test(line)?{name:cells[0]||'',tail:'',classroom:cells.slice(1).join(' ')}:{name:line,tail:'',classroom:''};
+  });
+})();

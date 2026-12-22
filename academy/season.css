@@ -1,0 +1,37 @@
+/* 우리 분원 학생 입시 일정 · 업무 홈 카드 · 학생 원서 자동 채움 */
+#diaryMode{margin:20px 0 4px}
+.season-bar{display:flex;align-items:end;gap:10px 14px;flex-wrap:wrap;margin:16px 0 4px}
+.season-bar label{margin:0}
+.season-reload{margin-left:8px;padding:3px 9px;font-size:13px}
+#season-days section{border:0;border-top:2px solid var(--ink);border-radius:0;padding:14px 0 6px;margin:18px 0 0}
+#season-days h2{margin:0 0 6px;font-variant-numeric:tabular-nums}
+#season-days h2 small{margin-left:6px;font-weight:500}
+#season-days td{vertical-align:top}
+#season-days td:first-child{width:170px}
+#season-days td:nth-child(2){width:36%}
+#season-days td small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.season-kind{display:inline-block;padding:2px 8px;border-radius:4px;background:#eff1f4;font-size:13px;font-weight:600}
+.season-kind[data-kind=마감]{background:#ffe8dd;color:#a54121}
+.season-kind[data-kind=시험]{background:var(--light);color:var(--green)}
+.season-kind[data-kind=발표]{background:#e1f4e9;color:#187356}
+.season-people strong{margin-right:4px;font-variant-numeric:tabular-nums}
+:is(.season-people,.season-none) button{margin:2px 4px 2px 0;padding:3px 9px;font-size:13px;font-weight:500;border-radius:999px}
+.season-people button[data-level="3"]{border-color:#e3b8a6;background:#fff1ea;color:#a54121;font-weight:650}
+.season-people em{font-style:normal;font-size:12px}
+.season-none{margin-top:24px}
+#seasonCard{margin-top:26px}
+#seasonCard ul{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+#seasonCard li{display:grid;grid-template-columns:62px auto minmax(0,1fr);gap:2px 8px;align-items:center;padding:9px 4px;border-bottom:1px solid var(--line);font-size:14px}
+#seasonCard li b{font-weight:600}
+#seasonCard li small{grid-column:2/-1;font-size:13px}
+#seasonCard time,#confirmed time{font-variant-numeric:tabular-nums;color:#434c58}
+#confirmed:not(:empty){margin-bottom:26px}
+#confirmed h3{display:flex;align-items:center;gap:10px}
+.mini-link{border:0;background:none;padding:2px 4px;color:var(--muted);font-size:13px;font-weight:450;text-decoration:underline;text-underline-offset:3px}
+.season-link{padding:14px 16px;background:#fff8de;border:1px solid #f0d584;border-radius:6px}
+.season-link p{margin:0 0 8px}
+.season-link button{margin-right:8px}
+@media(max-width:740px){
+  #season-days tr{display:block;padding:8px 0;border-bottom:1px solid var(--line)}
+  #season-days td,#season-days td:first-child,#season-days td:nth-child(2){display:block;width:auto;border:0;padding:3px 0}
+}
