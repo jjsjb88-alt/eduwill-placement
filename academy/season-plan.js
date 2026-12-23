@@ -40,11 +40,16 @@
       items:items.filter(e=>kindsOf(e.tags).length).map(e=>({date:e.date,labels:labels(e.tags),times:[...new Set(e.tests.filter(t=>t.range).map(t=>root.DiaryExams.span(t.range)))]}))};
   }
   const parse=choice=>{const [school,campus,department,field,track]=choice.split('|');return {school,campus,department,field,track};};
+  // 이미 기록한 원서인지: 합격자 취합(academic/outcomes.js)과 같이 '대학교/대', '여자대/여대', 띄어쓰기 차이는 같은 것으로 본다.
+  // 캠퍼스와 계열은 양쪽에 모두 적혔을 때만 비교한다(취합으로 넣은 원서에는 비어 있을 수 있다).
+  const flat=x=>String(x??'').normalize('NFC').replace(/\s/g,''),schoolKey=x=>flat(x).replace(/대학교$/,'대').replace(/여자대$/,'여대');
+  const sameUnit=(a,u)=>a.year===u.year&&a.track===u.track&&schoolKey(a.school)===schoolKey(u.school)&&flat(a.department)===flat(u.department)&&
+    ['campus','field'].every(k=>!a[k]||!u[k]||flat(a[k])===flat(u[k]));
   // 메신저로 보낼 수 있는 글
   function text(title,days){
     return [title,...days.flatMap(d=>['',short(d.date),...d.items.map(i=>'· '+i.name+' '+i.labels.join('·')+' — '+i.people.map(p=>p.name+(p.level===3?'(시간 겹침)':'')).join(', '))])].join('\n');
   }
-  const api={KINDS:KINDS.map(([k])=>k),board,unitDates,parse,text,short,addDays,labels};
+  const api={KINDS:KINDS.map(([k])=>k),board,unitDates,parse,sameUnit,text,short,addDays,labels};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.SeasonPlan=api;
 })(typeof globalThis==='object'?globalThis:this);

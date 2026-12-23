@@ -66,6 +66,15 @@
       case 'class/absent':{log(route,body);const names=people.filter(p=>!p.attendance.some(a=>a.date===body.date&&a.state)).map(p=>{p.attendance=[...p.attendance.filter(a=>a.date!==body.date),{date:body.date,lesson:'오전반',branch:'시연',state:'결석'}];return p.name;});return {absent:names,waiting:0};}
       case 'diary':return calendar();
       case 'application':{log(route,body);const p=find(body.student),old=p.applications.find(a=>a.school===body.school&&a.department===body.department);if(old)Object.assign(old,body);else p.applications.unshift({...body,year:Number(body.year),revision:1,band:'배치상담'});return;}
+      // 합격자 취합: 이름이 같은 학생마다 원서 후보를 돌려준다. 같은 모집단위 원서가 있으면 기존 원서로 본다.
+      case 'outcome-preview':log(route,body);return body.text.split(/\r?\n/).filter(l=>l.trim()).map(l=>{const [name,department,result,track='일반']=l.split('\t'),found=people.filter(p=>p.name===name);
+        return {name,department,result,ambiguous:found.length>1,issue:found.length?'':'학생 미등록 · 분원 확인',choices:found.map(p=>{const old=p.applications.find(a=>a.school===body.school&&a.department===department);
+          return {student:p.id,name:p.name,branch:p.branch,classroom:p.classroom,year:body.year,school:body.school,campus:'',department,track,field:'',revision:old?.revision||0,...(old?{state:old.state,firstResult:old.firstResult}:{})};})};});
+      case 'outcome-save':{log(route,body);let saved=0;
+        for(const x of body.items){const p=find(x.student);let a=p.applications.find(a=>a.school===x.school&&a.department===x.department);
+          if(!a){a={year:x.year,school:x.school,campus:'',department:x.department,track:x.track,field:'',state:'접수 완료',band:'직접 등록',revision:0};p.applications.unshift(a);}
+          if(body.stage==='1차')a.firstResult=x.result;else a.state=x.result;a.revision++;saved++;}
+        return {saved};}
       case 'roster-directory':if(localStorage.getItem('stub:directory')==='down')throw Error('지원 명단이 아직 준비되지 않았습니다.');return directory;
       case 'roster-save':{log(route,body);const r={added:0,moved:0,updated:0,same:0,gone:[]},names=[];
         for(const x of body.rows){if(x.name==='가상이관'){r.gone.push(x.name);continue;}  // 다른 분원으로 이관한 학생이 옛 명단에 남은 경우

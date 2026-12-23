@@ -97,11 +97,11 @@ window.SeasonView=(()=>{
       const [{entries},picks]=await Promise.all([window.diaryEvents(),Academy.diary.choices([s.placement])]);
       if(s?.id!==id||!box.isConnected)return;
       units=picks[s.placement].map(c=>({...P.parse(c),year:Number(currentYear),band:'',dates:P.unitDates(c,entries)}));
-      const now=day(),of=u=>s.applications.find(a=>a.year===u.year&&['school','campus','department','track','field'].every(k=>a[k]===u[k]));
+      const now=day(),of=u=>s.applications.find(a=>P.sameUnit(a,u));
       box.innerHTML='<h3>배치상담 지원 확정 '+units.length+'건 <button type="button" class="mini-link" data-season="unlink">연결 해제</button></h3>'+(units.length?table(['학교·모집단위','남은 일정','진행 상태',''],units.map((u,i)=>{
         const a=of(u),next=u.dates.items.filter(x=>x.date>=now).slice(0,4);
         return [esc(u.school+' '+u.campus)+'<br><strong>'+esc(u.department)+'</strong><br><small>'+esc(u.track+' '+u.field)+'</small>',next.map(x=>'<time>'+P.short(x.date)+'</time> '+esc(x.labels.join('·')+(x.times.length?' '+x.times.join('/'):''))).join('<br>')||'<small>'+(u.dates.items.length?'남은 일정 없음':'일정표에 없음')+'</small>',
-          a?'<strong>'+esc(a.state)+'</strong>':'기록 전',permitted()&&s.status==='등록'?'<button type="button" data-unit-record="'+i+'">'+(a?'수정':'기록')+'</button>':''];
+          a?(a.firstResult?'1차 '+esc(a.firstResult)+'<br>':'')+'<strong>'+esc(a.state)+'</strong>':'기록 전',permitted()&&s.status==='등록'?'<button type="button" data-unit-record="'+i+'">'+(a?'수정':'기록')+'</button>':''];
       })):'<p class="note">아직 지원 확정한 대학이 없습니다. 배치상담에서 [지원 확정]을 누르면 여기에 나타납니다.</p>');
     }catch(e){if(box.isConnected)box.innerHTML='<p class="note">배치상담의 지원 확정을 불러오지 못했습니다. '+esc(e.message||'')+'</p>';}
   }
@@ -124,7 +124,11 @@ window.SeasonView=(()=>{
     if(d.seasonKind!==undefined){kind=d.seasonKind;draw();}
     else if(d.seasonPerson)go(d.seasonPerson);
     else if(d.seasonLink)await relink(d.seasonLink);
-    else if(d.unitRecord!==undefined){const u=units[+d.unitRecord];editApplication({...u,...u.dates,items:undefined});}
+    else if(d.unitRecord!==undefined){
+      // 표기가 조금 다른 기존 원서가 있으면 그 원서를 고친다(같은 원서가 두 건이 되지 않게).
+      const u=units[+d.unitRecord],a=s.applications.find(x=>P.sameUnit(x,u)),same=a?Object.fromEntries(['school','campus','department','track','field','year'].map(k=>[k,a[k]])):{};
+      editApplication({...u,...u.dates,...same,items:undefined});
+    }
     else if(d.season==='all')window.openSeason();
     else if(d.season==='unlink'){if(confirm('이 학생과 배치상담 기록의 연결을 끊을까요? 배치상담 기록은 지워지지 않습니다.'))await relink('');}
     else if(d.season==='reload')await open(data?.branch||area().dataset.branch||choices()[0],true);

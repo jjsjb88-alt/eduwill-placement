@@ -592,6 +592,24 @@ async function run(width,height,tag){
     await page.selectOption('#application [name=state]','지원 확정');await page.click('#application button.primary');await said('지원 기록을 저장했습니다');
     await page.waitForFunction(()=>/수정/.test(document.querySelector('#confirmed table')?.textContent||''));check(t('원서: 기록한 상태가 지원 확정 표에 이어짐'),(await last('application')).from==='placement');
     await shot('원서-자동채움');
+
+    // ── 합격자 취합: 붙여넣은 결과를 학생·원서와 대조해 저장하고 단계별로 센다
+    await page.click('#goOutcomes');await page.waitForSelector('#outcomes');
+    check(t('합격자 취합: 기록한 원서가 보임'),/가상갑대/.test(await page.textContent('#outRows')));
+    await page.click('#outOpen');await page.fill('#outSchool','가상을대학교');await page.fill('#outPaste','가상하나\t가상영문\t합격\n가상두리\t가상영문\t불합격\n가상없음\t가상영문\t합격');
+    await page.click('#outPreview');await page.waitForSelector('#outSave');
+    check(t('합격자 취합: 새 원서는 직원이 고를 때까지 보류'),await page.isDisabled('#outSave')&&/학생 미등록/.test(await page.textContent('#outReview')));
+    for(const i of [0,1])await page.locator('#outReview select').nth(i).selectOption('0');
+    await page.click('#outSave');await page.waitForFunction(()=>/1차 결과 2건 저장/.test(document.getElementById('outMessage').textContent));
+    check(t('합격자 취합: 저장하지 않은 행만 남음'),(await page.inputValue('#outPaste')).trim()==='가상없음\t가상영문\t합격');
+    const totals=await page.textContent('#outStats');check(t('합격자 취합: 1차 합격·불합격을 따로 셈'),/1차 합격1명 · 1건/.test(totals)&&/1차 불합격1명 · 1건/.test(totals)&&/최종 합격0명 · 0건/.test(totals),totals);
+    check(t('합격자 취합 창 가로 넘침 없음'),await page.evaluate(()=>{const d=document.getElementById('dialog');return d.scrollWidth-d.clientWidth;})<=0&&await overflow()<=0);
+    await shot('합격자취합');await page.click('#dialog .cross');
+    // 취합에 '가상을대학교'로 넣은 원서와 배치상담의 '가상을대'를 같은 원서로 본다
+    await page.waitForFunction(()=>/1차 합격/.test(document.querySelector('#confirmed table')?.textContent||''));
+    check(t('원서: 취합으로 넣은 결과가 지원 확정 표에 이어짐'),/수정/.test(await page.locator('#confirmed tbody tr').nth(1).textContent()));
+    await page.click('[data-unit-record="1"]');check(t('원서: 같은 원서를 두 건으로 만들지 않고 고침'),/가상을대학교/.test(await page.textContent('#dialogbody h3'))&&(await page.inputValue('#application [name=firstResult]'))==='합격');
+    await page.click('#dialog .cross');
     }
 
     check(t('스크립트 오류 없음'),!errors.length,errors.join(' | '));
