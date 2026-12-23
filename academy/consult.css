@@ -30,6 +30,7 @@
 #consultCard time{font-size:13px;color:#434c58;font-variant-numeric:tabular-nums}
 #consultCard time.todo{color:#a54121}
 #consultCard li b{font-weight:600}
+#consultCard summary{padding:9px 4px;font-size:14px;cursor:pointer}
 #consultCard li small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
 /* 휴대폰의 상담 목록은 진행 상태·연락일·희망 대학까지만 보인다(나머지는 학생을 누르면 나온다) */
 @media(max-width:740px){.roster[data-group="상담"] :is(th,td):nth-last-child(-n+2){display:none}.consult-row>button{margin-left:0;width:100%}.next label{flex:1}.next span{width:100%;padding:0}}

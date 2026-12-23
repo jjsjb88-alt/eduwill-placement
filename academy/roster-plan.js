@@ -14,8 +14,8 @@
     item.id=p.id;
     const tail=item.tail&&item.tail!==p.tail,joined=item.placement&&!p.placement;
     if(p.placement)item.placement='';
-    const more=item.info?C.changes(p,item.info,true).map(([k])=>C.LABEL[k]):[];  // 비어 있는 상담 정보만 채운다
-    const extra=[tail?(p.tail?'뒷자리 '+p.tail+' → '+item.tail:'뒷자리 등록'):'',joined?'배치상담 연결':'',more.length?more.join('·')+' 추가':''].filter(Boolean);
+    item.adds=item.info?C.changes(p,item.info,true):[];  // 비어 있는 상담 정보만 채운다
+    const extra=[tail?(p.tail?'뒷자리 '+p.tail+' → '+item.tail:'뒷자리 등록'):'',joined?'배치상담 연결':'',item.adds.length?'상담 정보 추가':''].filter(Boolean);
     if(p.status!=='등록'){item.kind=p.status==='상담'?'enroll':'back';item.note=[p.status+' → 등록',...extra].join(' · ');}
     else if(norm(p.classroom)!==norm(item.classroom)){item.kind='move';item.note=[p.classroom+' → '+item.classroom,...extra].join(' · ');}
     else{item.kind=extra.length?'update':'same';item.note=extra.join(' · ');}
@@ -27,6 +27,7 @@
       items.push(item);
       const got=r.info?C.read(r.info):null;
       if(got&&Object.keys(got.info).length)item.info=got.info;
+      if(got?.bad.length)item.bad=got.bad;  // 읽지 못한 칸은 비워 두고 저장하되 줄마다 알려 준다
       const skip=note=>{item.kind='skip';item.note=note;};
       if(!item.name)return skip('이름 없음');
       if(!item.classroom)return skip('반 없음');
@@ -65,7 +66,7 @@
     const taken=new Set();
     for(const item of items){
       if(!item.id)continue;
-      if(taken.has(item.id)){const p=people.find(x=>x.id===item.id);Object.assign(item,{id:'',kind:'ask',note:'위의 다른 줄이 이미 이 학생입니다.',options:[{id:p.id,label:describe(p)}]});}
+      if(taken.has(item.id)){const p=people.find(x=>x.id===item.id);delete item.adds;Object.assign(item,{id:'',kind:'ask',note:'위의 다른 줄이 이미 이 학생입니다.',options:[{id:p.id,label:describe(p)}]});}
       else taken.add(item.id);
     }
     // 뒷자리가 다른 같은 이름의 학생이 모두 명단의 다른 줄에 따로 있으면 다른 사람이 분명하므로 묻지 않는다. 저장할 때 그 학생 번호(apart)를 함께 보낸다.
@@ -73,8 +74,6 @@
       if(item.kind==='ask'&&item.apart?.every(id=>taken.has(id)))Object.assign(item,{kind:'new',note:'이름이 같은 다른 학생 있음'});
       else delete item.apart;
     }
-    // 읽지 못한 상담 정보 칸은 줄마다 알려 준다(그 칸만 비워 두고 저장한다).
-    rows.forEach((r,i)=>{const bad=r.info&&items[i].kind!=='skip'?C.read(r.info).bad:[];if(bad.length)items[i].note=[items[i].note,'읽지 못한 칸: '+bad.join('·')].filter(Boolean).join(' · ');});
     const rooms=new Set(items.filter(x=>x.kind!=='skip').map(x=>norm(x.classroom))),named=new Set(items.map(x=>norm(x.name)));
     // 명단에 나온 반의 재원생 중 명단에 이름이 없는 학생: 그만둔 학생인지 직원이 확인한다.
     const missing=people.filter(p=>p.status==='등록'&&rooms.has(norm(p.classroom))&&!taken.has(p.id)&&!named.has(norm(p.name)));

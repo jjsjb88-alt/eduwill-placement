@@ -2,7 +2,8 @@
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const link=(url,label)=>/^https?:\/\//i.test(url||'')?'<a class="link" target="_blank" rel="noopener" href="'+esc(url)+'">'+esc(label)+'</a>':'';
-const options=(items,selected)=>items.map(v=>'<option '+(v===selected?'selected':'')+'>'+esc(v)+'</option>').join('');
+// value를 따로 적는다. 글자만 적으면 앞뒤 공백과 겹친 공백이 사라져 값이 원래 이름(엑셀 시트 등)과 달라진다.
+const options=(items,selected)=>items.map(v=>'<option value="'+esc(v)+'" '+(v===selected?'selected':'')+'>'+esc(v)+'</option>').join('');
 const input=(label,key,type='text',value='',extra='')=>'<label>'+label+'<input name="'+key+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
 const select=(label,key,items,selected)=>'<label>'+label+'<select name="'+key+'">'+options(items,selected)+'</select></label>';
 const btn=(text,act,css='')=>'<button type="button" data-act="'+act+'" class="'+css+'">'+text+'</button>';

@@ -70,7 +70,7 @@ test('시트가 여러 장이면 재원생 현황을 먼저 고른다',()=>{
 test('상담 정보: 비어 있는 칸만 채우고, 읽지 못한 칸은 알려 준다',()=>{
   const people=[p('S1','가상하나','0001','A반','등록',{base:{school:'가상대학교'}}),p('S2','가상둘','0002','A반','등록',{base:{school:'가상대학교',started:'2026-03'}})],info={school:'다른대학교',started:'26.3~27.1'};
   const {items}=plan([{name:'가상하나',tail:'0001',classroom:'A반',info},{name:'가상둘',tail:'0002',classroom:'A반',info},{name:'가상셋',tail:'0003',classroom:'A반',info:{toeic:'육백',started:'2026-05'}}],people);
-  assert.deepEqual(items.map(x=>[x.kind,x.note]),[['update','수강 시작월 추가'],['same',''],['new','읽지 못한 칸: 토익']]);
+  assert.deepEqual(items.map(x=>[x.kind,x.note,x.adds,x.bad]),[['update','상담 정보 추가',[['started','2026-03']],undefined],['same','',[],undefined],['new','',undefined,['토익']]],'채울 칸과 값, 읽지 못한 칸을 따로 알려 준다');
   assert.deepEqual(toSave(items).map(x=>x.info),[{school:'다른대학교',started:'2026-03'},{started:'2026-05'}]);
 });
 test('명단 안의 중복과 빈 줄은 건너뛴다',()=>{

@@ -1,7 +1,7 @@
 // 엑셀·붙여넣기 명단 읽기(academy/sheet-reader.js). 합성 명단만 사용한다.
 const {test}=require('node:test'),assert=require('node:assert/strict'),{readFileSync}=require('node:fs'),vm=require('node:vm'),{join}=require('node:path');
 const window={};vm.runInNewContext(readFileSync(join(__dirname,'../academy/sheet-reader.js'),'utf8'),{window,TextDecoder,Response,Blob,Error});
-const plain=v=>JSON.parse(JSON.stringify(v)),rows=v=>plain(window.rosterRows(v)),text=v=>plain(window.rosterText(v)),tails=v=>plain(window.tailLines(v));
+const plain=v=>JSON.parse(JSON.stringify(v)),rows=v=>plain(window.rosterRows(v)),text=v=>plain(window.rosterText(v)).list,others=v=>plain(window.rosterText(v)).others,tails=v=>plain(window.tailLines(v));
 
 test('명부 파일: 이름·학생 휴대폰·반 열을 찾고 끝 4자리만 쓴다 · 보호자 번호는 쓰지 않는다',()=>{
   assert.deepEqual(rows([['번호','이름','반','학생 휴대폰','보호자 연락처'],['1','가상하나','A반','000-0000-0001','000-0000-9999'],['2','가상둘','B반','',''],['','','','','']]).list,
@@ -10,11 +10,24 @@ test('명부 파일: 이름·학생 휴대폰·반 열을 찾고 끝 4자리만 
   assert.deepEqual(rows([['12월 재원생'],['성명','수강반'],['가상하나','A반']]).list,[{name:'가상하나',tail:'',classroom:'A반'}],'제목 줄이 있어도 읽는다');
   assert.deepEqual(rows([['가상하나','00000000001'],['가상둘','00000000002']]).list.map(x=>x.tail),['0001','0002'],'머리글 없음');
 });
-test('붙여넣기: 머리글 위에 제목·합계 줄이 있어도 표로 읽는다 · 위에 전화번호 줄이 있으면 한 줄씩 읽어 빠뜨리지 않는다',()=>{
+test('붙여넣기: 머리글 위에 제목·합계 줄이 있어도 표로 읽는다 · 위에 학생이 있으면 함께 읽고, 읽지 않은 줄은 알려 준다',()=>{
   const title='2026 재원생현황\t\t\n총원\t2\t기준일\t2026-12-01\n번호\t성명\t연락처\t부모님 연락처\t반\t전적대학교\t학과\n1\t가상하나\t000-0000-0001\t000-0000-0999\tA반\t가상대학교\t경영학과';
   assert.deepEqual(text(title),[{name:'가상하나',tail:'0001',classroom:'A반',info:{school:'가상대학교',major:'경영학과'}}]);
   const list=text('가상앞\t010-0000-0007\tB반\n이름\t휴대폰\t반\n가상뒤\t010-0000-0008\tB반');
-  assert.deepEqual(list.map(r=>[r.name,r.tail]),[['가상앞','0007'],['가상뒤','0008']]);
+  assert.deepEqual(list.map(r=>[r.name,r.tail]),[['가상앞','0007'],['가상뒤','0008']]);assert.deepEqual(others(title),['2026 재원생현황','총원 2 기준일 2026-12-01']);
+  const both=[{name:'가상앞',tail:'0007',classroom:'B반'},{name:'가상뒤',tail:'0008',classroom:'B반'}],bare=both.map(r=>({...r,tail:''}));
+  assert.deepEqual(text('가상앞\t0007\tB반\n이름\t뒷자리\t반\n가상뒤\t0008\tB반'),both,'뒷자리만 적은 줄');
+  assert.deepEqual(text('가상앞\tB반\n이름\t반\n가상뒤\tB반'),bare,'반만 적은 줄');
+  assert.deepEqual(text('가상앞,0007,B반\n이름\t뒷자리\t반\n가상뒤\t0008\tB반'),both,'쉼표로 적은 줄');
+  assert.deepEqual(text('가상앞\t000-0000-9999\t000-0000-0007\tB반\n이름\t보호자 연락처\t학생 휴대폰\t반\n가상뒤\t000-0000-9998\t000-0000-0008\tB반'),both,'머리글 위의 줄에서도 보호자 번호를 쓰지 않는다');
+});
+test('명단: 제목·담임·합계 줄은 학생으로 읽지 않고 알려 준다 · 표를 이어 붙여 다시 나온 머리글은 건너뛴다',()=>{
+  const one={name:'가상하나',tail:'0001',classroom:'A반'},sheet='A반 재원생현황\t\t\n담임\t가상강사\tA반\n총원\t1200\t\n성명\t연락처\t반\n가상하나\t000-0000-0001\tA반\n합계\t32명\t';
+  assert.deepEqual(text(sheet),[one]);assert.deepEqual(others(sheet),['A반 재원생현황','담임 가상강사 A반','총원 1200','합계 32명']);
+  const file=plain(window.rosterRows([['번호','이름','휴대폰','반'],['1','가상하나','000-0000-0001','A반'],['합계','1','','']]));assert.deepEqual([file.list,file.others],[[one],['합계 1']]);
+  assert.deepEqual(text('이름\t휴대폰\t반\n가상하나\t000-0000-0001\tA반\n이름\t휴대폰\t반\n가상두리\t000-0000-0002\tB반').map(r=>r.name),['가상하나','가상두리']);
+  assert.deepEqual(text('이름\t휴대폰\t반\n정원\t000-0000-0001\tA반'),[{...one,name:'정원'}],'합계 줄과 이름이 같은 학생');
+  assert.deepEqual(others('가상하나 000-0000-0001 A반'),[]);
 });
 test('재원생 현황: 전적대학교·학과·수강기간을 함께 읽는다 · 희망 학과나 최근 점수와 섞지 않는다',()=>{
   const list=rows([['2026 재원생현황'],[],['번호','성명','반','연락처','전적대학교','학과','수강기간','희망 학과','시작 토익','최근 토익'],['1','가상하나','A반','000-0000-0001','가상대학교','경영학과','26.3~27.1','가상영문','620','800'],['2','가상둘','A반','000-0000-0002','','','','','','']]).list;

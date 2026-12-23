@@ -1,5 +1,5 @@
 'use strict';
-// 엑셀(.xlsx)·CSV 한 시트(따로 고르지 않으면 첫 시트)를 표(문자열 2차원 배열)로 읽는다. 브라우저 안에서만 처리하고 어디에도 보내지 않는다.
+// 엑셀(.xlsx)·CSV 한 시트(따로 고르지 않으면 숨기지 않은 첫 시트)를 표(문자열 2차원 배열)로 읽는다. 브라우저 안에서만 처리하고 어디에도 보내지 않는다.
 // .xlsx는 zip 안의 XML이므로 DecompressionStream으로 풀어 고른 시트와 공유 문자열만 읽는다.
 window.readSheet=(()=>{
   const u16=(b,o)=>b[o]|b[o+1]<<8, u32=(b,o)=>(b[o]|b[o+1]<<8|b[o+2]<<16|b[o+3]<<24)>>>0;
@@ -38,7 +38,7 @@ window.readSheet=(()=>{
     return {b,map,sheets};
   }
   async function xlsx(file,name){
-    const {b,map,sheets}=await book(file),pick=name?sheets.find(s=>s.name===name):sheets[0];
+    const {b,map,sheets}=await book(file),pick=name?sheets.find(s=>s.name===name):sheets.find(s=>!s.hidden)||sheets[0];
     if(name&&!pick)throw Error('고른 시트를 찾지 못했습니다. 파일을 다시 선택하세요.');
     const sheet=await read(b,map,pick?.target||'xl/worksheets/sheet1.xml');
     if(!sheet)throw Error('엑셀 시트를 찾지 못했습니다.');
@@ -153,16 +153,24 @@ window.readSheet=(()=>{
     }
     return {lines,skipped,column};
   };
+  // 학생이 아닌 줄(합계, 기준일, 담임 등)의 이름 칸이나 첫 낱말
+  const total=v=>/^(전체|합계|소계|계|인원|정원|재원생?|기준일?|작성일?|담당자?|담임|강사|교사|분원|학원|날짜|일자|구분|비고)(?=$|[\s\d:])|^총\s*(원|인원|계)/.test(v);
+  const line=cells=>cells.map(v=>(v||'').trim()).filter(Boolean).join(' ');
   // 명단 등록용: [{name,tail,classroom}]. 반 열이 없으면 classroom은 비워 두고 화면에서 고른 반을 쓴다.
+  // 머리글 위에도 학생이 있을 수 있으므로(표를 이어 붙인 경우) 이름과 번호나 반이 있는 줄은 같은 열로 읽는다.
+  // others: 학생으로 읽지 않은 줄(제목, 합계). 빠뜨린 학생이 없는지 화면에서 보여 준다.
   window.rosterRows=rows=>{
-    const {head,nameCol,phoneCol,column}=columns(rows,false),classCol=head>=0?rows[head].findIndex((v,c)=>c!==nameCol&&classHead(v||'')):-1,list=[],more=head>=0?infoColumns(rows[head],[nameCol,phoneCol,classCol]):{};
-    for(const r of rows.slice(head+1)){
+    const {head,nameCol,phoneCol,column}=columns(rows,false),classCol=head>=0?rows[head].findIndex((v,c)=>c!==nameCol&&classHead(v||'')):-1,list=[],others=[],more=head>=0?infoColumns(rows[head],[nameCol,phoneCol,classCol]):{};
+    rows.forEach((r,i)=>{
       const name=(r[nameCol]||'').trim(),classroom=classCol<0?'':(r[classCol]||'').trim();
-      const tail=phoneCol<0?'':tailIn(r[phoneCol],head<0?'':rows[head][phoneCol]);
+      if(i===head||nameHead(name))return;  // 머리글(표를 이어 붙이면 여러 번 나온다)
+      const tail=phoneCol<0?'':tailIn(r[phoneCol],head<0?'':rows[head][phoneCol]),all=line(r),apart=total(name)||total(all);
+      // '정원' 같은 이름의 학생이 있을 수 있으므로 머리글 아래에서는 번호가 없을 때만 합계 줄로 본다.
+      if(i<head?!isName(name)||apart||!tail&&!classroom:!tail&&apart){if(all)others.push(all);return;}
       const info=Object.fromEntries(Object.entries(more).map(([k,c])=>[k,(r[c]||'').trim()]).filter(([,v])=>v));
       if(name||tail||classroom)list.push({name,tail,classroom,...(Object.keys(info).length?{info}:{})});  // 이름이 빈 줄도 저장 전 확인에서 '이름 없음'으로 보여 준다
-    }
-    return {list,column,classColumn:classCol<0?'':rows[head][classCol]};
+    });
+    return {list,others,column,classColumn:classCol<0?'':rows[head][classCol]};
   };
   // 붙여넣기: 한 줄에 '이름 전화번호 반'(탭·쉼표·공백). 번호 앞이 이름, 뒤가 반이다. 맨 앞의 순번은 뺀다.
   // 엑셀 표를 머리글까지 복사했으면 파일과 같은 방식으로 열을 찾는다(보호자 번호 열을 쓰지 않도록).
@@ -176,26 +184,33 @@ window.readSheet=(()=>{
     // '1111 0003 A반': 번호를 띄어 쓴 것인지 뒷자리와 반인지 알 수 없다.
     return {at,end,tail:all.slice(-4),odd:!tidy&&all.length===4&&/^\s+\d{4}(?!\d)/.test(line.slice(end))};
   }
+  const TAIL=/(^|[\s,])(?!20\d\d(?!\d))\d{4}(?=[\s,(]|$)/;                                                  // 따로 적힌 뒷자리(연도는 아님)
+  // {list, others}. 머리글이 있으면 파일처럼 열로 읽는다. 머리글 위에 칸 수가 다르게 적힌 줄은 번호가 있을 때만 한 줄씩 읽는다.
   window.rosterText=text=>{
-    const lines=text.split(/\r?\n/).filter(l=>l.trim()),table=lines.map(l=>l.split('\t').map(v=>v.trim()));
-    // 머리글 위에 제목·합계 줄이 있어도 된다. 그 위에 전화번호가 적힌 줄이 있으면 학생을 빠뜨리지 않게 한 줄씩 읽는다.
-    const at=table.slice(0,10).findIndex(r=>r.length>1&&r.some(nameHead));
-    if(at>=0&&!lines.slice(0,at).some(l=>PHONE.test(half(l))||EIGHT.test(half(l))))return window.rosterRows(table).list;
-    return lines.map(raw=>{
-      const tidy=/[\t,]/.test(raw),line=raw.includes('\t')?raw:raw.replace(/,/g,'\t'),cut=s=>s.split(tidy?/\t/:/\s+/).map(v=>v.trim()).filter(Boolean);
-      const cells=cut(line),even=half(line),n=numberIn(even,tidy),order=v=>/^\d{1,3}[.)]?$/.test(v||'');
-      if(!n){
-        if(cells.some(nameHead))return null;  // 머리글 줄
-        if(cells.length>1&&order(cells[0]))cells.shift();
-        // 번호 없이 띄어 쓴 줄은 '…반'으로 끝날 때만 첫 칸을 이름, 나머지를 반으로 나눈다.
-        return tidy||cells.length>1&&/반$/.test(cells.at(-1))?{name:cells[0]||'',tail:'',classroom:cells.slice(1).join(' ')}:{name:cells.join(' '),tail:'',classroom:''};
-      }
-      const before=cut(line.slice(0,n.at)),note=/^\s*\(([^)]*)\)/.exec(even.slice(n.end)),after=cut(line.slice(n.end+(note?note[0].length:0))),marks=[note?.[1]||''];
-      if(order(before[0]))before.shift();
-      if(before.length>1&&LABEL.test(before.at(-1)))marks.push(before.pop());
-      if(LABEL.test(after[0]||''))marks.push(after.shift());
-      const name=before.length?before.join(' '):after.shift()||'',theirs=marks.some(v=>v&&family('('+v+')'));  // 보호자 번호로 표시한 번호는 쓰지 않는다
-      return {name,tail:theirs||n.odd?'':n.tail,classroom:n.odd?after.join(' ').replace(/\p{Nd}/gu,'*'):after.join(' '),...(n.odd?{odd:true}:{}),...(theirs?{theirs:true}:{})};
-    }).filter(Boolean);
+    const lines=text.split(/\r?\n/).filter(l=>l.trim()),table=lines.map(l=>l.split('\t').map(v=>v.trim())),at=table.slice(0,10).findIndex(r=>r.length>1&&r.some(nameHead));
+    if(at<0)return {list:lines.map(student).filter(Boolean),others:[]};
+    const first=[],titles=[],{list,others}=window.rosterRows(table.filter((r,i)=>{
+      if(i>=at||r.length===table[at].length)return true;
+      const one=[PHONE,EIGHT,TAIL].some(x=>x.test(half(lines[i])))&&student(lines[i]);
+      if(one&&isName(one.name)&&!total(one.name))first.push(one);else titles.push(line(r));
+      return false;
+    }));
+    return {list:[...first,...list],others:[...titles,...others]};
   };
+  function student(raw){
+    const tidy=/[\t,]/.test(raw),line=raw.includes('\t')?raw:raw.replace(/,/g,'\t'),cut=s=>s.split(tidy?/\t/:/\s+/).map(v=>v.trim()).filter(Boolean);
+    const cells=cut(line),even=half(line),n=numberIn(even,tidy),order=v=>/^\d{1,3}[.)]?$/.test(v||'');
+    if(!n){
+      if(cells.some(nameHead))return null;  // 머리글 줄
+      if(cells.length>1&&order(cells[0]))cells.shift();
+      // 번호 없이 띄어 쓴 줄은 '…반'으로 끝날 때만 첫 칸을 이름, 나머지를 반으로 나눈다.
+      return tidy||cells.length>1&&/반$/.test(cells.at(-1))?{name:cells[0]||'',tail:'',classroom:cells.slice(1).join(' ')}:{name:cells.join(' '),tail:'',classroom:''};
+    }
+    const before=cut(line.slice(0,n.at)),note=/^\s*\(([^)]*)\)/.exec(even.slice(n.end)),after=cut(line.slice(n.end+(note?note[0].length:0))),marks=[note?.[1]||''];
+    if(order(before[0]))before.shift();
+    if(before.length>1&&LABEL.test(before.at(-1)))marks.push(before.pop());
+    if(LABEL.test(after[0]||''))marks.push(after.shift());
+    const name=before.length?before.join(' '):after.shift()||'',theirs=marks.some(v=>v&&family('('+v+')'));  // 보호자 번호로 표시한 번호는 쓰지 않는다
+    return {name,tail:theirs||n.odd?'':n.tail,classroom:n.odd?after.join(' ').replace(/\p{Nd}/gu,'*'):after.join(' '),...(n.odd?{odd:true}:{}),...(theirs?{theirs:true}:{})};
+  }
 })();

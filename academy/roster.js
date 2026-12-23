@@ -34,7 +34,12 @@ window.RosterView=(()=>{
   let waiting=false;
   const typing=()=>!!document.activeElement?.closest?.('.roster')&&document.activeElement.matches('input:not([type=checkbox]),select');
   function refresh(){waiting=typing();if(!waiting)draw();}
-  document.addEventListener('focusout',()=>setTimeout(()=>{if(waiting&&!typing()){waiting=false;draw();}}));
+  // 칸을 벗어나며 누른 단추가 다시 그리기에 밀려나지 않게, 누름이 끝난 뒤에 그린다.
+  document.addEventListener('focusout',()=>setTimeout(async()=>{
+    if(!waiting||typing())return;
+    await Academy.calm();
+    if(waiting&&!typing()){waiting=false;draw();}
+  }));
   function draw(){
     if(!box()||s)return;
     const b=branch(),all=scope(),list=visible(),seats=rooms(b);
@@ -66,11 +71,13 @@ window.RosterView=(()=>{
     const bar=box('-pick'),n=picked.size,shown=visible(),every=$('roster-all');
     if(every){const on=shown.filter(p=>picked.has(p.id)).length;every.checked=!!on&&on===shown.length;every.indeterminate=!!on&&on<shown.length;}
     bar.hidden=!n;
-    if(!n){bar.innerHTML='';return;}
-    const typed=$('roster-to')?.value||'',talk=[...picked].every(id=>people.find(p=>p.id===id)?.status==='상담'),hidden=n-shown.filter(p=>picked.has(p.id)).length;
-    bar.innerHTML='<strong>'+n+'명 선택</strong>'+(hidden?'<small>다른 목록에서 고른 '+hidden+'명 포함</small>':'')+
-      (talk?'<label>진행 상태<select id="roster-state">'+options(C.STATES)+'</select></label>'+act('상태 바꾸기','lead'):'')+
-      '<label>'+(talk?'등록할 반':'옮길 반')+'<input id="roster-to" list="roster-rooms" maxlength="60" autocomplete="off" value="'+esc(typed)+'"></label>'+act(talk?'등록':'반 이동','move','primary')+(talk?'':act('휴원','leave','','data-state="휴원"')+act('퇴원','leave','','data-state="퇴원"'))+act('선택 해제','clear','plain');
+    if(!n){paint(bar,'');return;}
+    // 적던 반과 고른 진행 상태는 그대로 둔다. 진행 상태는 미리 골라 두지 않는다(고른 줄 모르고 바꾸지 않게).
+    const kept=['roster-to','roster-state'].map(id=>[id,$(id)?.value]),talk=[...picked].every(id=>people.find(p=>p.id===id)?.status==='상담'),hidden=n-shown.filter(p=>picked.has(p.id)).length;
+    paint(bar,'<strong>'+n+'명 선택</strong>'+(hidden?'<small>다른 목록에서 고른 '+hidden+'명 포함</small>':'')+
+      (talk?'<label>진행 상태<select id="roster-state"><option value="">고르세요</option>'+options(C.STATES)+'</select></label>'+act('상태 바꾸기','lead'):'')+
+      '<label>'+(talk?'등록할 반':'옮길 반')+'<input id="roster-to" list="roster-rooms" maxlength="60" autocomplete="off"></label>'+act(talk?'등록':'반 이동','move','primary')+(talk?'':act('휴원','leave','','data-state="휴원"')+act('퇴원','leave','','data-state="퇴원"'))+act('선택 해제','clear','plain'));
+    for(const [id,value] of kept)if(value&&$(id))$(id).value=value;
   }
   // 대화상자가 열려 있으면 아래쪽 알림이 가려지므로 그 안에 적는다.
   const note='<p class="note" id="import-note" role="status"></p>';
@@ -133,28 +140,35 @@ window.RosterView=(()=>{
         return '<label data-name="'+esc(P.norm(m.name))+'"><input type="checkbox" value="'+esc(m.id)+'"><b>'+esc(m.name)+'</b><small>'+esc([m.tail?'끝 '+m.tail:'끝자리 없음',same?'명부에 있음('+(same.classroom||same.status)+')':''].filter(Boolean).join(' · '))+'</small></label>';}).join('')+'</div>'+
       note+act('저장 전에 확인하기','check-directory','primary'):'<p class="note">배치상담 명단의 학생이 모두 명부에 연결되어 있습니다.</p>';
   }
-  async function preview(rows){
+  // others: 학생으로 읽지 않은 줄(머리글 위의 제목, 합계)
+  async function preview({list:rows,others=[]}){
     const b=branch(),fallback=$('import-room').value.trim(),list=rows.map(r=>({...r,classroom:r.classroom||fallback}));
     if(!list.length)return tell('읽은 학생이 없습니다. 파일이나 붙여넣은 내용을 확인하세요.');
     if(!fallback&&list.some(r=>!r.classroom)){tell('반이 없는 학생이 '+list.filter(r=>!r.classroom).length+'명 있습니다. 등록할 반을 적어 주세요.');$('import-room').focus();return;}
     const names=await loadDirectory(b).catch(()=>[]);  // 배치상담 명단을 못 읽어도 등록은 할 수 있다
     draft={branch:b,request:crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random(),...P.plan(list,people.filter(p=>p.branch===b),names)};
-    draft.origin=[...draft.items];
+    draft.origin=[...draft.items];draft.others=others;
     drawPreview();
   }
   const LABEL={new:'새 학생',enroll:'상담 → 등록',back:'다시 등록',move:'반 이동',update:'정보 추가',same:'그대로',ask:'확인 필요',skip:'건너뜀'};
+  // 함께 읽은 상담 정보: 이미 있는 학생은 채울 칸만, 새 학생은 읽은 것 모두. 읽지 못한 칸도 알린다.
+  const readInfo=x=>{
+    const got=(x.adds||Object.entries(x.info||{})).map(([k,v])=>esc(C.LABEL[k]+' '+v)).join(' · ');
+    return x.kind==='skip'?'':(got?'<small class="roster-read">'+got+'</small>':'')+(x.bad?'<small class="roster-read todo">읽지 못한 칸: '+esc(x.bad.join(', '))+'</small>':'');
+  };
   function drawPreview(){
-    const also=Object.keys(C.LABEL).filter(k=>draft.items.some(x=>x.info?.[k]!==undefined)).map(k=>C.LABEL[k]);
+    const others=draft.others;
     const n=k=>draft.items.filter(x=>x.kind===k).length,ready=P.toSave(draft.items).length,ask=n('ask');
     const order=['ask','new','enroll','back','move','update','skip','same'];
     const list=[...draft.items].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)||a.row-b.row);
     dialog('<h2>저장 전 확인 <small>'+esc(draft.branch)+'</small></h2><p class="roster-sum">'+order.filter(n).map(k=>'<span data-kind="'+k+'">'+LABEL[k]+' <b>'+n(k)+'</b></span>').join('')+'</p>'+
-      (also.length?'<p class="note">엑셀에서 함께 읽은 상담 정보: '+esc(also.join(', '))+'. 이미 적혀 있는 칸은 바꾸지 않습니다.</p>':'')+
+      (others.length?'<p class="note" id="import-others">학생으로 읽지 않은 줄 '+others.length+'개: '+esc(others.slice(0,3).map(v=>v.length>40?v.slice(0,40)+'…':v).join(' / '))+(others.length>3?' 등':'')+'</p>':'')+
+      (draft.items.some(x=>x.info)?'<p class="note">엑셀에서 함께 읽은 상담 정보도 저장합니다. 이미 적혀 있는 칸은 바꾸지 않습니다.</p>':'')+
       '<div class="scroll roster-preview"><table><thead><tr><th>학생</th><th>반</th><th>할 일</th></tr></thead><tbody>'+list.map(x=>{
         const first=draft.origin[x.row-1],pick=first.options.length?'<select data-choose="'+x.row+'" aria-label="'+esc(x.name)+' 처리 방법">'+
           (first.kind==='ask'?'<option value="">고르세요</option>':'')+[...first.options.map(o=>[o.id,'같은 학생: '+o.label]),['new','새 학생으로 등록'],['skip','건너뛰기']].map(([v,t])=>
           '<option value="'+esc(v)+'" '+((x.kind==='skip'?'skip':x.id||(x.kind==='new'?'new':''))===v?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>':'';
-        return '<tr data-kind="'+x.kind+'"><td><b>'+esc(x.name||'(이름 없음)')+'</b><small>'+(x.tail?'끝 '+esc(x.tail):'뒷자리 없음')+'</small></td><td>'+esc(x.classroom||'—')+'</td><td><span class="roster-kind">'+LABEL[x.kind]+'</span> <small>'+esc(x.note)+'</small>'+pick+'</td></tr>';}).join('')+'</tbody></table></div>'+
+        return '<tr data-kind="'+x.kind+'"><td><b>'+esc(x.name||'(이름 없음)')+'</b><small>'+(x.tail?'끝 '+esc(x.tail):'뒷자리 없음')+'</small></td><td>'+esc(x.classroom||'—')+'</td><td><span class="roster-kind">'+LABEL[x.kind]+'</span> <small>'+esc(x.note)+'</small>'+readInfo(x)+pick+'</td></tr>';}).join('')+'</tbody></table></div>'+
       (draft.missing.length?'<details class="roster-missing"><summary>이 명단에 없는 재원생 '+draft.missing.length+'명</summary><p>'+draft.missing.map(p=>esc(p.name+'('+p.classroom+')')).join(', ')+'</p>'+act('명부에서 이 학생들 고르기','missing')+'<p class="note">그만둔 학생이면 명부에서 퇴원 처리하세요.</p></details>':'')+
       note+'<div class="roster-go">'+act(ready+'명 저장','save','primary',ready?'':'disabled')+(ask?'<small>확인 필요 '+ask+'명은 저장하지 않습니다.</small>':'')+act('다시 고르기','back','plain')+'</div>');
   }
@@ -179,7 +193,7 @@ window.RosterView=(()=>{
     if(text)return rosterText(text);
     if(!file)throw Error('엑셀 파일을 고르거나 명단을 붙여 넣으세요.');
     await sheets;
-    return rosterRows(await readSheet(file,$('import-sheet')?.value)).list;
+    return rosterRows(await readSheet(file,$('import-sheet')?.value));
   };
 
   document.addEventListener('click',async e=>{
@@ -194,7 +208,7 @@ window.RosterView=(()=>{
       else if(go==='check-directory'){
         const ids=new Set([...$('roster-source').querySelectorAll('input:checked')].map(x=>x.value));
         if(!ids.size)return tell('등록할 학생을 고르세요.');
-        await preview(directory.list.filter(m=>ids.has(m.id)).map(m=>({name:m.name,tail:m.tail,classroom:'',placement:m.id})));
+        await preview({list:directory.list.filter(m=>ids.has(m.id)).map(m=>({name:m.name,tail:m.tail,classroom:'',placement:m.id}))});
       }
       else if(go==='save')await saveDraft();
       else if(go==='missing'){picked=new Set(draft.missing.map(p=>p.id));open('재원');$('dialog').close();draw();}
@@ -207,6 +221,7 @@ window.RosterView=(()=>{
       }
       else if(go==='lead'){
         const ids=[...picked],state=$('roster-state').value,b1=branch();
+        if(!state){msg('바꿀 진행 상태를 고르세요.');$('roster-state').focus();return;}
         await run(()=>api('roster-lead',{branch:b1,ids,state}),r=>{picked.clear();draw();msg(r.count?r.count+'명의 진행 상태를 바꿨습니다: '+state:'이미 '+state+' 상태입니다.');});
       }
       else if(go==='regrade-go'||go==='regrade-del')await sendGrade(go==='regrade-del');
