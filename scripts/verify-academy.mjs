@@ -542,8 +542,10 @@ async function run(width,height,tag){
     // 신규상담 접수: 같은 이름 안내, 다음 연락일, 아는 항목
     await page.click('#new');await page.fill('#intake [name=name]','가상 여름');await page.waitForSelector('#same-name button');
     check(t('접수: 이름이 같은 학생을 먼저 보여 줌'),/가상여름/.test(await page.textContent('#same-name')));
-    await page.fill('#intake [name=note]','옮길 내용');await page.fill('#intake [name=other]','노베이스');await page.click('#same-name button');await page.waitForSelector('#consult');
-    check(t('접수: 같은 학생을 열면 적던 내용이 옮겨짐'),(await page.inputValue('#consult [name=note]'))==='옮길 내용'&&(await page.inputValue('#consult [name=other]'))==='노베이스'&&(await page.inputValue('#consult [name=next]'))==='');
+    await page.fill('#intake [name=note]','옮길 내용');await page.fill('#intake [name=target]','가상대 경영');await page.fill('#intake [name=other]','노베이스');await page.click('#same-name button');await page.waitForSelector('#consult');
+    check(t('접수: 같은 학생을 열면 적던 내용이 옮겨짐'),(await page.inputValue('#consult [name=note]'))==='옮길 내용\n희망 가상대 경영'&&(await page.inputValue('#consult [name=other]'))==='노베이스'&&(await page.inputValue('#consult [name=next]'))==='');
+    await page.click('#new');await page.fill('#intake [name=name]','가상봄');await page.fill('#intake [name=toeic]','700');await page.fill('#intake [name=other]','노베이스');await page.click('#same-name button');await page.waitForFunction(()=>document.querySelector('#consult [name=other]')?.value==='노베이스');
+    check(t('접수: 이미 적혀 있는 점수는 덮어쓰지 않고 알림'),(await page.inputValue('#consult [name=toeic]'))==='650'&&/그대로 두었습니다: 토익$/.test(await page.textContent('#feedback')),await page.textContent('#feedback'));
     await page.click('#new');await page.fill('#intake [name=name]','가상새싹');check(t('접수: 다른 이름이면 안내가 사라짐'),!(await page.locator('#same-name button').count()));
     await page.fill('#intake [name=tail]','0404');await page.click('#intake [data-next="1"]');await page.fill('#intake [name=school]','가상대학교');await page.selectOption('#intake [name=path]','학점은행제');await page.selectOption('#intake [name=english]','2');
     check(t('접수 화면 가로 넘침 없음'),await overflow()<=0);await shot('상담접수');
@@ -577,7 +579,14 @@ async function run(width,height,tag){
     await page.click('#profile [data-roster=import]');
     await page.setInputFiles('#import-file',{name:'한장.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:xlsx([['이름','휴대폰','반'],['가상하나','000-0000-0001','오전반']])});
     await page.click('[data-roster=check]');await page.waitForSelector('.roster-preview');check(t('불러오기: 시트가 한 장이면 묻지 않음'),/그대로 1/.test(await page.textContent('.roster-sum')));
-    await page.click('#dialog .cross');await page.evaluate(()=>localStorage.removeItem('stub:leads'));
+    await page.click('#dialog .cross');
+
+    // 업무 홈이 부르던 경쟁률 조회가 늦게 실패해도, 그사이 다른 화면에서 저장한 알림을 덮지 않는다
+    await page.evaluate(()=>localStorage.setItem('stub:rates-fail','900'));await page.goto(base);await page.waitForSelector('#consultCard li');
+    await page.click('#consultCard [data-talk=L1]');await page.waitForSelector('#consult');await page.fill('#consult [name=note]','가상 확인');await page.click('#consult .primary');await said('상담 기록을 저장했습니다');await page.waitForTimeout(1100);
+    check(t('업무 홈의 늦은 조회 실패가 저장 알림을 덮지 않음'),/상담 기록을 저장했습니다/.test(await page.textContent('#feedback')),await page.textContent('#feedback'));
+    await page.click('#goHome');await said('경쟁률 자료를 불러오지 못했습니다');check(t('업무 홈에서는 조회 실패를 알림'),true);
+    await page.evaluate(()=>{localStorage.removeItem('stub:rates-fail');localStorage.removeItem('stub:leads');});
 
     // ── 학생 상세: 이름 고치기·성적 고치기
     await page.goto(base+'?student=S0001');await page.waitForSelector('[data-regrade]');

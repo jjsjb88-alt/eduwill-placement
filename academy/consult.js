@@ -83,12 +83,20 @@ window.ConsultView=(()=>{
     const f=e.target.closest('#intake');if(f&&['name','branch'].includes(e.target.name))sameName(f);
     if(e.target.closest('#consult .next'))e.target.dataset.touched='1';
   });
-  // 접수하다가 같은 학생을 찾으면 적던 내용을 그 학생의 상담 화면으로 옮긴다(저장은 확인하고 누른다). 이미 적혀 있는 칸은 그대로 둔다.
+  // 접수하다가 같은 학생을 찾으면 적던 내용을 그 학생의 상담 화면으로 옮긴다(저장은 확인하고 누른다). 이미 적혀 있는 칸은 그대로 두고 알린다.
   async function carry(id){
-    const typed=[...$('intake').elements].filter(el=>el.name&&el.value).map(el=>[el.name,el.value]);
+    const typed=Object.fromEntries([...$('intake').elements].filter(el=>el.name&&el.value).map(el=>[el.name,el.value.trim()]));
     tab=studentStage=0;await openStudent(id);
     const form=$('consult');if(!form)return;
-    for(const [k,v] of typed){const el=!['name','branch','track','target','tail'].includes(k)&&form.elements.namedItem(k);if(el&&!el.value){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));}}
+    if(typed.target&&typed.target!==s.target)typed.note=[typed.note,'희망 '+typed.target].filter(Boolean).join('\n');  // 상담 화면에는 희망 대학 칸이 없다
+    const kept=[];let moved=0;
+    for(const [k,v] of Object.entries(typed)){
+      const el=!['name','branch','track','target','tail'].includes(k)&&form.elements.namedItem(k);
+      if(!el||el.value===v)continue;
+      if(el.value)kept.push(el.dataset.label||C.LABEL[k]||'다음 연락일');
+      else{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));moved++;}
+    }
+    if(moved||kept.length)msg((moved?'적던 내용을 옮겼습니다. 확인하고 저장하세요.':'')+(kept.length?' 이미 적혀 있는 칸은 그대로 두었습니다: '+kept.join(', '):''));
   }
   document.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;

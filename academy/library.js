@@ -227,13 +227,15 @@ async function searchLibrary(){
   visible=20;expanded=false;admissions=[];
   drawLibrary();
   const years=admissionYears.filter(year=>!period||year===period);
+  // 업무 홈에서 부르던 자료가 늦게 실패해도, 그사이 옮겨 간 화면의 저장 알림을 덮지 않는다.
+  const tell=err=>{if(seq===searchSeq&&!$('home').hidden)msg(err.message);};
   if(!q&&(!period||period===currentYear)&&category==='전체'){
     if(!$('universities').childElementCount)$('examples').hidden=true;
     try{
       const {schools,totals}=await api('admissions?'+new URLSearchParams({q,year:currentYear,track,directory:1}));
       if(seq!==searchSeq)return;
       showDirectory(schools,totals,track);
-    }catch(err){if(seq===searchSeq)msg(err.message);}
+    }catch(err){tell(err);}
     return;
   }
   if(!['입시정보','전체'].includes(category))return;
@@ -243,14 +245,14 @@ async function searchLibrary(){
     const results=await Promise.allSettled(years.map(year=>api('admissions?'+new URLSearchParams({q,track,year}))));
     if(seq!==searchSeq)return;
     for(const result of results){
-      if(result.status==='rejected'){msg(result.reason.message);continue;}
+      if(result.status==='rejected'){tell(result.reason);continue;}
       const {rows,year}=result.value;
       const units=year===currentYear&&q===directorySchool&&q?rows.filter(r=>r.school===q):rows;
       admissions.push(...units.map(row=>admissionRow(row,year,track)));
     }
     admissionTrack=track;
     drawLibrary();
-  }catch(err){if(seq===searchSeq)msg(err.message);}
+  }catch(err){tell(err);}
 }
 function addMaterial(){
   openDialog('<h2>공통 자료 등록</h2><p class="note">'+(session.demo?'시연용 자료실':'전 분원 교직원 공유')+'</p>'+

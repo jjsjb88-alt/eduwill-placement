@@ -28,7 +28,7 @@ test('엑셀 칸 읽기: 수강기간의 첫 달, 날짜 서식, 수능 등급, 
 });
 test('오늘 연락할 학생: 늦은 것부터, 미등록은 제외 · 연락일이 없는 진행 중 학생',()=>{
   const people=[p('1','가상하나',{lead:{state:'상담 중',next:'2026-12-23'}}),p('2','가상둘',{lead:{state:'등록 예정',next:'2026-12-20'}}),p('3','가상셋',{lead:{state:'상담 중',next:'2026-12-24'}}),
-    p('4','가상넷'),p('5','가상다섯',{lead:{state:'미등록'}}),p('6','가상여섯',{lead:{state:'보류'}}),p('8','가상여덟',{created:'2026-09-01T09:00:00'}),p('7','가상일곱',{status:'등록',lead:{next:'2026-12-22'}})];
+    p('4','가상넷'),p('5','가상다섯',{lead:{state:'미등록',next:'2026-12-01'}}),p('6','가상여섯',{lead:{state:'보류'}}),p('8','가상여덟',{created:'2026-09-01T09:00:00'}),p('7','가상일곱',{status:'등록',lead:{next:'2026-12-22'}})];
   assert.deepEqual(C.due(people,T).map(x=>x.id),['2','7','1']);assert.deepEqual(C.undated(people,T).map(x=>x.id),['4'],'두 달 넘은 접수는 세지 않는다');
   assert.equal(C.stateOf(people[3]),'상담 중','예전 기록은 상담 중으로 본다');assert.equal(C.stateOf(people[7]),'');
   assert.deepEqual(people.filter(C.open).map(x=>x.id),['1','2','3','4','6','8']);

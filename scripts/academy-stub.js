@@ -119,7 +119,8 @@
         return {};
       }
       case 'materials':return {groups:['입시정보','수업자료'],tools:[],rows:[]};
-      case 'admissions':{const ask=new URLSearchParams(query);
+      case 'admissions':{const ask=new URLSearchParams(query),late=localStorage.getItem('stub:rates-fail');
+        if(late){await new Promise(r=>setTimeout(r,+late));throw Error('경쟁률 자료를 불러오지 못했습니다.');}
         if(ask.get('q'))return {year:Number(ask.get('year')),track:ask.get('track'),total:1,rows:[{school:'가상대',major:'가상경영학과',division:'',field:'',seats:5,apps:50,rate:10,asof:'가상 기준',guide:'',note:''}]};
         return {schools:['가상대학교'],totals:{'가상대학교':{general:10,bachelor:5}}};}
       case 'class/rooms':return ['오전반'];
