@@ -132,6 +132,10 @@ async function run(width,height,tag){
     const legacy=await page.textContent('#content');
     check(t('구형 정답표는 정답 숨김'),legacy.includes('재시험을 통과하면 정답 뜻이 표시됩니다')&&!legacy.includes('정답 줄다'));
     await shot('학생결과');
+    // 선생님이 낮에 반을 옮기면 마감 안내가 아니라 새 반으로 입실하라고 알려 준다
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('academy-closed',{detail:'수업 반이 바뀌었습니다. 새 반 수업에 들어가려면 입구 QR을 다시 스캔하거나 새 반 링크로 입실하세요.'})));
+    await page.waitForFunction(()=>/반이 바뀌었습니다/.test(document.getElementById('notice').textContent));
+    check(t('반을 옮긴 학생 폰: 다시 입실 안내'),(await page.locator('#content form').count())===1&&await page.evaluate(()=>!sessionStorage.getItem('class:r')),await page.textContent('#content'));
 
     // 학생 응시: 고른 답 보존(미응답은 비워 둠)
     await page.evaluate(()=>{sessionStorage.clear();sessionStorage.setItem('class:r','exam');});
@@ -167,7 +171,7 @@ async function run(width,height,tag){
     await page.waitForFunction(()=>/자동 열기/.test(document.getElementById('notice').textContent));
     const calls=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]'));
     let made=await calls();
-    check(t('스위치 켜면 오늘 출석 열기'),made.some(c=>c.route==='kiosk-config'&&c.body.enabled===true)&&made.some(c=>c.route==='class/open'&&c.body.classroom==='오전반'&&c.body.cutoff===80),JSON.stringify(made));
+    check(t('스위치 켜면 오늘 출석 열기'),made.some(c=>c.route==='kiosk-config'&&c.body.enabled===true)&&made.some(c=>c.route==='class/auto'&&c.body.classroom==='오전반'),JSON.stringify(made));
     await shot('반출석부-태블릿');
     // 입구 태블릿 연결: 켜면 연결 버튼이 보이고, 누르면 2분 동안 한 번 쓰는 연결 QR(태블릿 계정·로그인 없음)
     await page.waitForSelector('#kiosk-actions:not([hidden])');
@@ -202,24 +206,30 @@ async function run(width,height,tag){
     await page.goto(base);
     await page.waitForFunction(()=>/오늘 출석 자동 열기/.test(document.getElementById('feedback').textContent));
     made=await calls();
-    check(t('업무 홈 로그인 시 자동 열기'),made.filter(c=>c.route==='class/open').length===1,JSON.stringify(made));
+    check(t('업무 홈 로그인 시 자동 열기'),made.filter(c=>c.route==='class/auto').length===1,JSON.stringify(made));
     await page.evaluate(()=>localStorage.setItem('stub:calls','[]'));
     await page.goto(base);
     await page.waitForSelector('#classLinks a');
     await page.waitForTimeout(300);
-    check(t('같은 날 업무 홈을 다시 열면 반복 안 함'),!(await calls()).some(c=>c.route==='class/open'));
+    check(t('같은 날 업무 홈을 다시 열면 반복 안 함'),!(await calls()).some(c=>c.route==='class/auto'));
     // 켜 둔 업무 홈: 다시 볼 때 오늘 기록이 없으면(밤새 켜 두어 날짜가 바뀜) 자동 열기, 같은 날은 반복 안 함
     await page.evaluate(()=>{localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');document.dispatchEvent(new Event('visibilitychange'));});
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]').some(c=>c.route==='class/open'));
-    check(t('켜 둔 업무 홈: 날짜가 바뀌면 다시 볼 때 자동 열기'),(await calls()).filter(c=>c.route==='class/open').length===1);
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]').some(c=>c.route==='class/auto'));
+    check(t('켜 둔 업무 홈: 날짜가 바뀌면 다시 볼 때 자동 열기'),(await calls()).filter(c=>c.route==='class/auto').length===1);
     await page.evaluate(()=>{localStorage.setItem('stub:calls','[]');document.dispatchEvent(new Event('visibilitychange'));});
     await page.waitForTimeout(300);
-    check(t('켜 둔 업무 홈: 같은 날 다시 볼 때 반복 안 함'),!(await calls()).some(c=>c.route==='class/open'));
+    check(t('켜 둔 업무 홈: 같은 날 다시 볼 때 반복 안 함'),!(await calls()).some(c=>c.route==='class/auto'));
+    // PC 시계가 틀리면 열지도 정리하지도 않고 알린다
+    await page.evaluate(()=>{localStorage.setItem('stub:day','2020-01-01');localStorage.setItem('stub:calls','[]');for(const k of ['attendance-auto:시연','attendance-sweep:시연'])localStorage.removeItem(k);});
+    await page.reload();await page.waitForFunction(()=>/실제 날짜\(2020-01-01\)/.test(document.getElementById('feedback').textContent));
+    await page.waitForTimeout(150);
+    check(t('PC 날짜가 실제와 다르면 자동 열기·결석 정리를 멈춤'),!(await calls()).some(c=>/class\/(auto|sweep)/.test(c.route)));
+    await page.evaluate(()=>localStorage.removeItem('stub:day'));
     await page.evaluate(()=>{localStorage.setItem('stub:kiosk','0');localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');});
     await page.goto(base);
     await page.waitForSelector('#classLinks a');
     await page.waitForTimeout(300);
-    check(t('태블릿 꺼진 분원은 자동 열기 안 함'),!(await calls()).length);
+    check(t('태블릿 꺼진 분원은 자동 열기 안 함'),!(await calls()).some(c=>c.route==='class/auto'));
 
     // 입구 태블릿 화면: 연결 전에는 연결 방법 안내(로그인 칸 없음)
     await page.evaluate(()=>{localStorage.removeItem('academy-kiosk');window.__rotated=0;});
@@ -474,9 +484,12 @@ async function run(width,height,tag){
     const list=(await last('roster-save')).rows;
     check(t('불러오기: 뒷 4자리만 보냄 · 보호자 번호 안 씀'),list.length===4&&list.every(r=>/^\d{4}$/.test(r.tail))&&!JSON.stringify(list).includes('9999'),JSON.stringify(list));
     check(t('불러오기: 새 반까지 표에 보임'),/새벽반/.test(await page.textContent('.roster tbody')));
+    // 옛 명단에 이관한 학생이 남아 있으면 건너뛰고 알린다
+    await page.click('#profile [data-roster=import]');await page.fill('#import-text','가상이관 000-0000-0088 오전반');await page.click('[data-roster=check]');await page.waitForSelector('.roster-preview');
+    await page.click('[data-roster=save]');await said('이관된 학생은 건너뛰었습니다: 가상이관');
     // 이름만 같은 학생은 직원이 고른다
     await page.click('#profile [data-roster=import]');await page.fill('#import-text','가상두리\t\t오후반\n가상하나 000-0000-0099 오전반');await page.click('[data-roster=check]');await page.waitForSelector('.roster-preview');
-    check(t('불러오기: 이름만 같으면 확인 필요'),/새 학생 1/.test(await page.textContent('.roster-sum'))&&/이름이 같은 다른 학생 있음/.test(await page.textContent('.roster-preview')));
+    check(t('불러오기: 이름만 같으면 확인 필요'),/확인 필요 1/.test(await page.textContent('.roster-sum'))&&/뒷자리가 다른 학생이 있습니다/.test(await page.textContent('.roster-preview')),await page.textContent('.roster-sum'));
     await page.selectOption('[data-choose="2"]',{label:'같은 학생: 가상하나 · 끝 0001 · 오전반'});
     check(t('불러오기: 같은 학생으로 고르면 뒷자리 변경'),/뒷자리 0001 → 0099/.test(await page.textContent('.roster-preview')));
     await page.click('#dialog .cross');
@@ -522,6 +535,11 @@ async function run(width,height,tag){
     await page.evaluate(()=>{const p=Academy;return p.api('student',{student:'S0003',action:'attendance',date:new Date(Date.now()+9*36e5-2*864e5).toISOString().slice(0,10),lesson:'오전반',state:''});});
     await page.fill('#date',kday(2));await page.dispatchEvent('#date','change');await page.waitForSelector('#absent-rest:not([hidden])');
     check(t('출결 없는 학생 안내'),/출결이 없는 학생 1명/.test(await page.textContent('#absent-rest')));
+    // 같은 날 다른 반에 출석한 학생(낮에 반을 옮김)은 표시만 하고 결석을 묻지 않는다
+    const again=async v=>{await page.evaluate(v=>{v?localStorage.setItem('stub:elsewhere',v):localStorage.removeItem('stub:elsewhere');document.getElementById('date').dispatchEvent(new Event('change'));},v);};
+    await again('S0003');await page.waitForSelector('#rows .moved');
+    check(t('낮에 반을 옮긴 학생: 다른 반 출석 표시 · 결석을 묻지 않음'),/같은 날 새벽반 출석/.test(await page.textContent('#rows'))&&!(await page.isVisible('#absent-rest')));
+    await again('');await page.waitForSelector('#absent-rest:not([hidden])');
     page.once('dialog',d=>d.accept());await page.click('#absent-rest button');await page.waitForFunction(()=>/결석으로 기록했습니다/.test(document.getElementById('notice').textContent));
     await page.waitForSelector('#absent-rest',{state:'hidden'});check(t('출결 없는 학생 결석 일괄 기록'),(await last('class/absent')).date===kday(2));
     await page.fill('#date',kday(9));await page.dispatchEvent('#date','change');await page.waitForTimeout(150);

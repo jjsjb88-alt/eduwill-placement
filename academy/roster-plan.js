@@ -1,11 +1,12 @@
 'use strict';
 // 명단(엑셀·붙여넣기·배치상담 명단)과 학생 명부를 대조해 줄마다 할 일을 정한다. 순수 함수만 둔다(브라우저·Node 공용).
-// 이름만으로는 같은 학생이라고 보지 않는다. 이름+뒷자리가 같거나, 같은 반에 이름이 같고 뒷자리가 비어 있는 학생이 한 명일 때만 잇고,
-// 나머지는 직원이 고르게 한다(ask).
+// 이름만으로는 같은 학생이라고도, 다른 학생이라고도 보지 않는다. 이름+뒷자리가 같거나, 같은 반에 이름이 같고 뒷자리가 비어 있는 학생이
+// 한 명일 때만 잇고, 이름이 같은 학생이 있으면 나머지는 직원이 고르게 한다(ask).
 (function(root){
   const norm=s=>String(s||'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
   const clean=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ');
   const tailOf=v=>{const d=String(v??'').replace(/\D/g,'');return d.length>=4?d.slice(-4):'';};
+  const digits=s=>String(s).replace(/\D/g,'').length;
   const describe=p=>[p.name,p.tail?'끝 '+p.tail:'뒷자리 없음',p.status==='등록'?p.classroom:p.status].filter(Boolean).join(' · ');
   // 이미 있는 학생에게 할 일
   function against(item,p){
@@ -25,6 +26,8 @@
       const skip=note=>{item.kind='skip';item.note=note;};
       if(!item.name)return skip('이름 없음');
       if(!item.classroom)return skip('반 없음');
+      // 칸이 밀려 전화번호가 이름이나 반에 들어간 줄은 저장하지 않는다(전체 번호가 남지 않게).
+      if(digits(item.name)>3||digits(item.classroom)>6){for(const k of ['name','classroom'])item[k]=item[k].replace(/\d/g,'*');return skip('이름이나 반 칸에 전화번호가 섞여 있음');}
       const key=norm(item.name),dup=used.get(key+'|'+item.tail);
       if(dup)return skip(norm(dup.classroom)===norm(item.classroom)?'명단에 두 번 있음':
         item.tail?'한 학생은 한 반만 등록됩니다('+dup.row+'번째 줄 '+dup.classroom+')':'이름이 같은 줄이 또 있음 · 뒷자리를 넣어 구별하세요');
@@ -42,9 +45,10 @@
       item.options=[...mates,...typo].map(p=>({id:p.id,label:describe(p)}));
       const match=new Set(sure).size===1?sure[0]:!sure.length&&near.length===1&&mates.length===1?near[0]:null;
       if(match){against(item,match);item.options=[];}
-      else if(sure.length||unsure.length){item.kind='ask';item.note='이름이 같은 학생이 있습니다. 같은 학생인지 골라 주세요.';}
+      else if(mates.length){
+        if(!sure.length&&!unsure.length)item.apart=mates.map(p=>p.id);
+        item.kind='ask';item.note=sure.length||unsure.length?'이름이 같은 학생이 있습니다. 같은 학생인지 골라 주세요.':'이름이 같고 뒷자리가 다른 학생이 있습니다. 번호가 바뀐 같은 학생인지 골라 주세요.';}
       else if(typo.length){item.kind='ask';item.note='같은 반에 뒷자리가 같은 학생이 있습니다. 이름을 잘못 적은 같은 학생인지 골라 주세요.';}
-      else if(mates.length)item.note='이름이 같은 다른 학생 있음';
     });
     // 두 줄이 같은 기존 학생을 가리키면 뒤의 줄은 직원이 고르게 한다.
     const taken=new Set();
@@ -52,6 +56,11 @@
       if(!item.id)continue;
       if(taken.has(item.id)){const p=people.find(x=>x.id===item.id);Object.assign(item,{id:'',kind:'ask',note:'위의 다른 줄이 이미 이 학생입니다.',options:[{id:p.id,label:describe(p)}]});}
       else taken.add(item.id);
+    }
+    // 뒷자리가 다른 같은 이름의 학생이 모두 명단의 다른 줄에 따로 있으면 다른 사람이 분명하므로 묻지 않는다. 저장할 때 그 학생 번호(apart)를 함께 보낸다.
+    for(const item of items){
+      if(item.kind==='ask'&&item.apart?.every(id=>taken.has(id)))Object.assign(item,{kind:'new',note:'이름이 같은 다른 학생 있음'});
+      else delete item.apart;
     }
     const rooms=new Set(items.filter(x=>x.kind!=='skip').map(x=>norm(x.classroom))),named=new Set(items.map(x=>norm(x.name)));
     // 명단에 나온 반의 재원생 중 명단에 이름이 없는 학생: 그만둔 학생인지 직원이 확인한다.
@@ -67,7 +76,8 @@
     return next;
   }
   const DOING=['new','enroll','back','move','update'];
-  const toSave=items=>items.filter(x=>DOING.includes(x.kind)).map(({row,id,name,tail,classroom,placement,fresh})=>({row,...(id?{id}:{}),name,tail,classroom,...(placement?{placement}:{}),...(fresh?{fresh:true}:{})}));
+  const toSave=items=>items.filter(x=>DOING.includes(x.kind)).map(({row,id,name,tail,classroom,placement,fresh,apart})=>
+    ({row,...(id?{id}:{}),name,tail,classroom,...(placement?{placement}:{}),...(id?{}:fresh?{fresh:true}:apart?{apart}:{})}));
   const api={norm,tailOf,plan,choose,toSave,describe,DOING};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.RosterPlan=api;

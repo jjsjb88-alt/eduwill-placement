@@ -83,7 +83,11 @@ window.readSheet=(()=>{
 (()=>{
   const isName=v=>/^[가-힣]{2,6}$/.test(v.replace(/\s/g,''))||/^[A-Za-z][A-Za-z .'-]{1,40}$/.test(v);
   const digits=v=>String(v).replace(/\D/g,'');
-  const phoneHead=v=>/휴대|핸드폰|전화|연락처|뒷\s*자리|뒷\s*4|phone|mobile/i.test(v);
+  const nameHead=v=>/^(학생\s*)?(이름|성명)$|학생명/.test(v);
+  const tailHead=v=>/[뒷끝]\s*(번호\s*)?(자리|4|네)/.test(v);
+  const phoneHead=v=>tailHead(v)||/휴대|핸드폰|전화|연락처|phone|mobile/i.test(v);
+  // 뒷자리 열이 숫자 서식이면 엑셀이 앞의 0을 지운다(0012 → 12). 네 자리로 채운다.
+  const tailIn=(v,head)=>{const d=digits(v||'');return d.length>=4?d.slice(-4):d&&tailHead(head)?d.padStart(4,'0'):'';};
   const family=v=>/부모|보호자|어머니|아버지|엄마|아빠|모친|부친|가족|가정|자택|집\s*전화|긴급|비상|parent|guardian|mother|father|[(（\s]?[부모][)）]|^\s*[부모]\s*(연락처|휴대|핸드폰|전화)/i.test(v);
   const own=v=>/학생|본인|student/i.test(v);
   const classHead=v=>/^(현재\s*|수강\s*|소속\s*)?(반|클래스|class)\s*(명|이름|name)?$/i.test(v.trim());
@@ -92,7 +96,7 @@ window.readSheet=(()=>{
   function columns(rows,needPhone){
     let head=-1,nameCol=-1,phoneCol=-1,column='',titled=-1;
     for(let r=0;r<Math.min(rows.length,10)&&head<0;r++){
-      const n=rows[r].findIndex(v=>/^(학생\s*)?(이름|성명)$|학생명/.test(v));
+      const n=rows[r].findIndex(nameHead);
       if(n<0)continue;
       if(titled<0)titled=r;
       const found=rows[r].map((v,c)=>[v,c]).filter(([v,c])=>c!==n&&phoneHead(v)&&!family(v));
@@ -103,7 +107,7 @@ window.readSheet=(()=>{
     }
     if(head<0&&titled>=0){
       if(needPhone)throw Error('학생 본인 전화번호 열을 찾지 못했습니다(보호자·부모 번호 열은 쓰지 않습니다). 첫 줄에 "학생 휴대폰" 머리글을 넣어 주세요.');
-      head=titled;nameCol=rows[head].findIndex(v=>/^(학생\s*)?(이름|성명)$|학생명/.test(v));
+      head=titled;nameCol=rows[head].findIndex(nameHead);
     }
     if(head<0){
       const width=Math.max(0,...rows.map(r=>r.length)),score=f=>Array.from({length:width},(_,c)=>rows.filter(r=>f(r[c]||'')).length);
@@ -121,9 +125,9 @@ window.readSheet=(()=>{
   window.tailLines=rows=>{
     const {head,nameCol,phoneCol,column}=columns(rows,true),lines=[],skipped=[];
     for(const r of rows.slice(head+1)){
-      const name=(r[nameCol]||'').trim(),d=digits(r[phoneCol]||'');
-      if(!name&&!d)continue;
-      if(name&&d.length>=4)lines.push(name+' '+d.slice(-4));else skipped.push(name||'(이름 없음)');
+      const name=(r[nameCol]||'').trim(),tail=tailIn(r[phoneCol],head<0?'':rows[head][phoneCol]);
+      if(!name&&!tail)continue;
+      if(name&&tail)lines.push(name+' '+tail);else skipped.push(name||'(이름 없음)');
     }
     return {lines,skipped,column};
   };
@@ -131,17 +135,33 @@ window.readSheet=(()=>{
   window.rosterRows=rows=>{
     const {head,nameCol,phoneCol,column}=columns(rows,false),classCol=head>=0?rows[head].findIndex((v,c)=>c!==nameCol&&classHead(v||'')):-1,list=[];
     for(const r of rows.slice(head+1)){
-      const name=(r[nameCol]||'').trim(),d=phoneCol<0?'':digits(r[phoneCol]||''),classroom=classCol<0?'':(r[classCol]||'').trim();
+      const name=(r[nameCol]||'').trim(),classroom=classCol<0?'':(r[classCol]||'').trim();
       if(!name)continue;
-      list.push({name,tail:d.length>=4?d.slice(-4):'',classroom});
+      list.push({name,tail:phoneCol<0?'':tailIn(r[phoneCol],head<0?'':rows[head][phoneCol]),classroom});
     }
     return {list,column,classColumn:classCol<0?'':rows[head][classCol]};
   };
-  // 붙여넣기: 한 줄에 '이름 전화번호 반'(탭·쉼표·공백). 엑셀에서 복사한 표도 그대로 읽는다. 숫자가 4자리 이상인 칸이 번호, 그 뒤가 반이다.
-  window.rosterText=text=>text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(line=>{
-    const cells=(/[\t,]/.test(line)?line.split(/[\t,]/):line.split(/\s+/)).map(v=>v.trim()).filter(Boolean);
-    const at=cells.findIndex((v,i)=>i&&/^[0-9+() .-]+$/.test(v)&&digits(v).length>=4);
-    if(at>0)return {name:cells.slice(0,at).join(' '),tail:digits(cells[at]).slice(-4),classroom:cells.slice(at+1).join(' ')};
-    return /[\t,]/.test(line)?{name:cells[0]||'',tail:'',classroom:cells.slice(1).join(' ')}:{name:line,tail:'',classroom:''};
-  });
+  // 붙여넣기: 한 줄에 '이름 전화번호 반'(탭·쉼표·공백). 숫자가 4자리 이상인 칸이 번호, 그 앞이 이름, 뒤가 반이다. 맨 앞의 순번은 뺀다.
+  // 엑셀 표를 머리글까지 복사했으면 파일과 같은 방식으로 열을 찾는다(보호자 번호 열을 쓰지 않도록).
+  window.rosterText=text=>{
+    const lines=text.split(/\r?\n/).filter(l=>l.trim()),table=lines.map(l=>l.split('\t').map(v=>v.trim()));
+    if(table[0]?.length>1&&table[0].some(nameHead))return window.rosterRows(table).list;
+    const number=v=>/^[0-9+() .-]+$/.test(v)&&!!digits(v);
+    return lines.map(line=>{
+      const cells=(/[\t,]/.test(line)?line.split(/[\t,]/):line.trim().split(/\s+/)).map(v=>v.trim()).filter(Boolean),tidy=/[\t,]/.test(line);
+      if(cells.some(nameHead)&&!cells.some(number))return null;  // 머리글 줄
+      if(cells.length>1&&/^\d{1,3}[.)]?$/.test(cells[0])&&!number(cells[1]))cells.shift();
+      for(let at=0;at<cells.length;at++){
+        if(!number(cells[at]))continue;
+        // '000 0000 0000'처럼 띄어 쓴 번호는 이어 붙여 전화번호 길이(10~12자리)가 될 때만 하나로 본다(번호 조각이 이름이나 반에 들어가지 않게).
+        let end=at,all='';
+        if(digits(cells[at]).length!==4)for(let n=at,joined='';n<cells.length&&number(cells[n])&&joined.length<12;n++){joined+=digits(cells[n]);if(joined.length>=10&&joined.length<=12){end=n;all=joined;break;}}
+        if(!all&&digits(cells[at]).length>=4)all=digits(cells[at]);
+        if(!all)continue;
+        const rest=cells.slice(end+1),name=at?cells.slice(0,at).join(' '):rest.shift()||'';  // 번호가 맨 앞이면 다음 칸이 이름
+        return {name,tail:all.slice(-4),classroom:rest.join(' ')};
+      }
+      return tidy?{name:cells[0]||'',tail:'',classroom:cells.slice(1).join(' ')}:{name:cells.join(' '),tail:'',classroom:''};
+    }).filter(Boolean);
+  };
 })();

@@ -40,10 +40,13 @@ let autoOpening=null,autoNote='';
 function autoOpen(){
  if(!window.autoOpenAttendance||!session?.staff||autoOpening)return;
  const say=t=>{if(t&&t!==autoNote)msg(t);autoNote=t||autoNote;};  // 같은 실패를 5분마다 반복해 띄우지 않는다
- // 어제까지 마감하지 않은 수업의 미입실 학생을 먼저 결석으로 정리한 뒤 오늘 출석을 연다.
- autoOpening=sweepAttendance(session).catch(e=>'지난 수업의 결석을 정리하지 못했습니다. '+e.message)
-  .then(past=>autoOpenAttendance(session).then(autoOpenSummary,e=>'오늘 출석 자동 열기를 하지 못했습니다. '+e.message).then(now=>say([past,now].filter(Boolean).join(' · '))))
-  .finally(()=>{autoOpening=null;});
+ // 학생이 기다리지 않게 오늘 출석을 먼저 열고, 이어서 지난 수업의 결석을 정리한다.
+ autoOpening=(async()=>{
+  const now=await autoOpenAttendance(session).then(autoOpenSummary,e=>'오늘 출석 자동 열기를 하지 못했습니다. '+e.message);
+  if(now)say(now);
+  const past=await sweepAttendance(session).catch(e=>now.includes(e.message)?'':'지난 수업의 결석을 정리하지 못했습니다. '+e.message);
+  say([now,past].filter(Boolean).join(' · '));
+ })().finally(()=>{autoOpening=null;});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoOpen();});
 setInterval(()=>{if(!document.hidden)autoOpen();},5*60*1000);

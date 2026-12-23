@@ -75,7 +75,13 @@ window.RosterView=(()=>{
     catch(e){tell(e.message);}
     finally{pending=false;}
   }
-  function openRooms(){window.autoOpenAttendance?.(session,{force:true}).then(r=>{if(r?.opened.length)msg('오늘 출석도 열었습니다: '+r.opened.join(', '));}).catch(()=>{});}
+  // 본부가 분원 학생을 등록한 경우에도 그 분원의 새 반을 연다.
+  function openRooms(b){
+    window.autoOpenAttendance?.({staff:{branch:b}},{force:true}).then(r=>{
+      const text=[r?.opened.length?'오늘 출석도 열었습니다: '+r.opened.join(', '):'',r?.failed.length?'오늘 출석을 열지 못한 반: '+r.failed.join(' / '):''].filter(Boolean).join(' · ');
+      if(text)msg(text);
+    }).catch(e=>msg('오늘 출석을 열지 못했습니다. '+e.message));
+  }
   const nowText=t=>!t?'':[t.added.length+t.changed.length?'오늘 이미 연 수업에도 바로 입실할 수 있습니다('+(t.added.length+t.changed.length)+'명).':'',
     t.failed.length?'오늘 연 수업에는 반영하지 못했습니다: '+t.failed.join(' / '):''].filter(Boolean).join(' ');
   const names=ids=>{const list=ids.map(id=>people.find(p=>p.id===id)?.name).filter(Boolean);return list[0]+(list.length>1?' 외 '+(list.length-1)+'명':'');};
@@ -144,8 +150,9 @@ window.RosterView=(()=>{
     const {branch:b,items,request}=draft,rows=P.toSave(items);
     if(!rows.length)return;
     await run(()=>api('roster-save',{branch:b,rows,request}),r=>{
-      $('dialog').close();directory=null;group='재원';draw();openRooms();
-      msg([[r.added,'새 학생'],[r.moved,'반 이동·등록'],[r.updated,'정보 추가']].filter(([n])=>n).map(([n,t])=>t+' '+n+'명').join(' · ')+'을 저장했습니다. '+nowText(r.today));
+      $('dialog').close();directory=null;group='재원';draw();openRooms(b);
+      const did=[[r.added,'새 학생'],[r.moved,'반 이동·등록'],[r.updated,'정보 추가']].filter(([n])=>n).map(([n,t])=>t+' '+n+'명').join(' · ');
+      msg((did?did+'을 저장했습니다. ':'이미 모두 저장된 명단입니다. ')+(r.gone?.length?'다른 분원으로 이관된 학생은 건너뛰었습니다: '+r.gone.join(', ')+'. ':'')+nowText(r.today));
     });
   }
   const readRows=async()=>{
@@ -176,14 +183,15 @@ window.RosterView=(()=>{
       else if(go==='move'){
         const ids=[...picked],to=$('roster-to').value.trim();
         if(!to){msg('옮길 반을 고르거나 적어 주세요.');$('roster-to').focus();return;}
-        await run(()=>api('roster-move',{branch:branch(),ids,classroom:to}),r=>{picked.clear();draw();openRooms();msg((r.count?r.count+'명을 '+to+'으로 옮겼습니다. ':'이미 '+to+' 학생입니다. ')+nowText(r.today));});
+        const b1=branch();
+        await run(()=>api('roster-move',{branch:b1,ids,classroom:to}),r=>{picked.clear();draw();openRooms(b1);msg((r.count?r.count+'명을 '+to+'으로 옮겼습니다. ':'이미 '+to+' 학생입니다. ')+nowText(r.today));});
       }
       else if(go==='regrade-go'||go==='regrade-del')await sendGrade(go==='regrade-del');
       else if(go==='leave')askLeave([...picked],b.dataset.state);
       else if(go==='leave-one')askLeave([b.dataset.id],b.dataset.state);
       else if(go==='leave-go'){
-        const ids=JSON.parse($('dialog').dataset.ids),state=b.dataset.state,reason=$('leave-reason').value,b1=people.find(p=>p.id===ids[0]).branch;
-        await run(()=>api('roster-leave',{branch:b1,ids,state,reason}),r=>{
+        const ids=JSON.parse($('dialog').dataset.ids),state=b.dataset.state,reason=$('leave-reason').value,of=people.find(p=>p.id===ids[0]).branch;
+        await run(()=>api('roster-leave',{branch:of,ids,state,reason}),r=>{
           $('dialog').close();picked.clear();draw();msg(r.count+'명을 '+state+' 처리했습니다. 휴원·퇴원 목록에서 다시 등록할 수 있습니다.');
           if(s)openStudent(s.id).catch(err=>msg(err.message));
         });
@@ -213,7 +221,7 @@ window.RosterView=(()=>{
   const place=()=>{const ym=day().slice(0,7);return A.of(s,{branch:s.branch,from:ym+'-01',to:ym+'-31'});};
   function student(){
     const can=permitted(),on=s.status==='등록',left=['휴원','퇴원'].includes(s.status),n=A.stats(place());
-    const sorted=[...s.attendance].sort((a,b)=>b.date.localeCompare(a.date));
+    const sorted=s.attendance.filter(a=>a.state).sort((a,b)=>b.date.localeCompare(a.date));
     return '<section><h2>수강 · 출결</h2>'+(left?'<p class="readonly"><b>'+esc(s.status)+'</b> '+esc([s.leave?.date,s.leave?.reason,s.classroom?'마지막 반 '+s.classroom:''].filter(Boolean).join(' · '))+'</p>':'')+
       (can?'<form id="enroll"><div class="grid">'+input('수강반','classroom','text',s.classroom,'required maxlength="60" list="student-rooms" autocomplete="off"')+'</div><button>'+(on?'수강반 저장':left?'다시 등록':'이 반에 등록')+'</button></form>'+datalist('student-rooms',rooms(s.branch))+
       '<form id="tail"><div class="grid">'+input('전화번호 뒷 4자리 <small>학생은 이름과 이 4자리로 입실</small>','tail','text',s.tail||'','inputmode="numeric" maxlength="13" autocomplete="off"')+'</div><button>입실 확인 저장</button></form>':'')+
@@ -227,7 +235,7 @@ window.RosterView=(()=>{
       (hq()?'<details><summary>다른 분원으로 이관</summary><form id="transfer"><div class="grid">'+select('인계 분원','branch',session.branches.filter(b=>b!==s.branch))+input('새 반','classroom')+input('인계 사유','note','text','','required')+'</div><button>이관 저장</button></form></details>':'')+'</section>':'')+logView();
   }
   // 저장 뒤 안내. 새 반에 등록했으면 태블릿 분원은 오늘 출석도 연다.
-  function saved(r,form){if(form==='enroll')openRooms();return nowText(r?.today);}
+  function saved(r,form){if(form==='enroll')openRooms(s.branch);return nowText(r?.today);}
 
   // ── 성적 고치기
   function regrade(g){

@@ -12,6 +12,12 @@ test('출석률은 사유 있는 결석을 빼고, 통보만 한 결석은 결�
   assert.equal(A.stats([rec('2026-12-07','결석','공결')]).rate,null);
   assert.equal(A.stats([rec('2026-12-01','출석'),rec('2026-12-02','출석'),rec('2026-12-03','결석')]).rate,66.7);
 });
+test('직원이 미확인으로 지운 출결(state가 빈 기록)은 없는 것과 같다',()=>{
+  const cleared={date:'2026-12-04',lesson:'가상A반',branch:'부평',state:''},p=person('S1','가상하나',[rec('2026-12-01','출석'),cleared]);
+  assert.deepEqual(A.stats(p.attendance),{present:1,late:0,makeup:0,absent:0,excused:0,days:1,rate:100});
+  assert.equal(A.text(cleared),'');assert.equal(A.kind(cleared),'none');
+  assert.deepEqual(A.month([p],{branch:'부평',classroom:'가상A반',ym:'2026-12'}).days,['2026-12-01']);
+});
 test('월별 출석표: 출결이 있는 날만, 반·분원·달이 같은 기록만',()=>{
   const sheet=A.month([
     person('S1','가상하나',[rec('2026-12-02','출석'),rec('2026-12-01','결석','병결'),rec('2026-11-30','출석'),{...rec('2026-12-03','출석'),lesson:'다른반'}]),

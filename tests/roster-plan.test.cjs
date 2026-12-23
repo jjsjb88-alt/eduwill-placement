@@ -20,7 +20,17 @@ test('이름만 같으면 직원이 고른다 · 같은 반의 뒷자리 없는 
   assert.deepEqual(kinds([{name:'가상하나',tail:'',classroom:'B반'}],[p('S1','가상하나','0001','A반')]),['ask']);
   assert.deepEqual(kinds([{name:'가상하나',tail:'0001',classroom:'A반'}],[p('S1','가상하나','','A반'),p('S2','가상하나','','B반')]),['ask'],'이름이 같은 학생이 둘이면 묻는다');
   const other=plan([{name:'가상하나',tail:'0001',classroom:'A반'}],[p('S1','가상하나','9999','A반')]).items[0];
-  assert.equal(other.kind,'new');assert.match(other.note,/다른 학생/);assert.equal(other.options.length,1,'번호가 바뀐 같은 학생이면 고를 수 있다');
+  assert.equal(other.kind,'ask','번호가 바뀐 같은 학생일 수 있어 묻는다');assert.match(other.note,/뒷자리가 다른/);assert.equal(other.options.length,1);
+});
+test('이름이 같은 학생이 명단에 따로 있으면(뒷자리가 다름) 묻지 않고 새 학생 · 고쳐 고를 수는 있다',()=>{
+  const people=[p('S1','가상하나','0001','A반')],rows=[{name:'가상하나',tail:'0002',classroom:'A반'},{name:'가상하나',tail:'0001',classroom:'A반'}];
+  const {items}=plan(rows,people);
+  assert.deepEqual(items.map(x=>x.kind),['new','same']);assert.match(items[0].note,/다른 학생/);assert.equal(items[0].options.length,1);
+  assert.deepEqual(toSave(items),[{row:1,name:'가상하나',tail:'0002',classroom:'A반',apart:['S1']}]);
+  assert.deepEqual(toSave([choose(items[0],'S1',people)]).map(x=>[x.id,x.apart]),[['S1',undefined]]);
+  assert.deepEqual(kinds(rows.slice(0,1),people),['ask'],'한 줄뿐이면 묻는다');
+  assert.deepEqual(kinds(rows,[...people,p('S2','가상하나','','B반')]),['ask','same'],'뒷자리 없는 같은 이름이 남아 있으면 묻는다');
+  assert.deepEqual(kinds(rows,[]),['new','new']);
 });
 test('같은 반에 뒷자리가 같고 이름만 다르면 오타인지 묻는다',()=>{
   const people=[p('S1','가상세찌','0003','A반'),p('S2','가상넷','0003','B반')],row={name:'가상셋',tail:'0003',classroom:'A반'};
@@ -35,6 +45,11 @@ test('고른 대로 바뀐다',()=>{
   const same=choose(item,'S1',people);assert.equal(same.kind,'move');assert.match(same.note,/B반 → A반 · 뒷자리 등록/);
   const fresh=choose(item,'new',people);assert.deepEqual(toSave([fresh]),[{row:1,name:'가상하나',tail:'0001',classroom:'A반',fresh:true}]);
   assert.deepEqual(toSave([choose(item,'skip',people),item]),[]);
+});
+test('이름이나 반 칸에 전화번호가 섞인 줄은 저장하지 않고 숫자를 가린다',()=>{
+  const {items}=plan([{name:'가상하나 000',tail:'0000',classroom:'0001 A반'},{name:'가상둘 010-0000',tail:'',classroom:'A반'},{name:'가상셋',tail:'0003',classroom:'000-0000-0003'},{name:'가상넷',tail:'0004',classroom:'2027 정규반 1'}],[]);
+  assert.deepEqual(items.map(x=>x.kind),['new','skip','skip','new']);
+  assert.ok(!/\d/.test(items[1].name)&&!/\d/.test(items[2].classroom));
 });
 test('명단 안의 중복과 빈 줄은 건너뛴다',()=>{
   const {items}=plan([{name:'가상하나',tail:'0001',classroom:'A반'},{name:'가상 하나',tail:'0001',classroom:'A반'},{name:'가상하나',tail:'0001',classroom:'B반'},{name:'',tail:'0002',classroom:'A반'},{name:'가상둘',tail:'0002',classroom:''}],[]);

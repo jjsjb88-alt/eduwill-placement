@@ -61,6 +61,7 @@ tr:is([data-kind=same],[data-kind=skip]) td{color:var(--muted)}
 .attend[data-state="결석"]{color:#a54121;font-weight:650;border-color:#e3b8a6}
 .attend[data-state="지각"]{color:#895000;font-weight:600}
 .attend+small{margin-left:6px}
+.moved{color:var(--green)}
 #absent-rest{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0;padding:10px 14px;background:#fff8de;border:1px solid #f0d584;border-radius:6px}
 #work #month-panel{grid-column:1/-1;border-inline:0;border-bottom:0;border-radius:0;border-top:2px solid var(--ink);padding-inline:0}
 @media(min-width:1081px){

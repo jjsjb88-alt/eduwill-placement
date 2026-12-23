@@ -5,8 +5,9 @@
 (function(root){
   const REASONS=['통보','병결','공결','개인사정','입시','기타'],EXCUSED=REASONS.slice(1);
   const SHORT={출석:'O',지각:'지',보강:'보',결석:'X',통보:'통',병결:'병',공결:'공',개인사정:'개',입시:'입',기타:'기'};
-  const text=a=>!a?'':a.state==='결석'&&a.reason?a.reason:a.state;
-  const kind=a=>!a?'none':a.state==='결석'?(EXCUSED.includes(a.reason)?'excused':'absent'):a.state==='지각'?'late':'present';
+  const text=a=>!a?.state?'':a.state==='결석'&&a.reason?a.reason:a.state;
+  // state가 빈 기록은 직원이 '미확인'으로 지운 것이다. 기록이 없는 것과 같이 본다.
+  const kind=a=>!a?.state?'none':a.state==='결석'?(EXCUSED.includes(a.reason)?'excused':'absent'):a.state==='지각'?'late':'present';
   function stats(records){
     const n={present:0,late:0,makeup:0,absent:0,excused:0};
     for(const a of records){
@@ -17,7 +18,7 @@
     return {...n,days:base+n.excused,rate:base?Math.round(1000*came/base)/10:null};
   }
   // 한 학생의 기록 중 이 반·이 기간 것만
-  const of=(p,{branch,classroom,from,to})=>(p.attendance||[]).filter(a=>a.date>=from&&a.date<=to&&(!classroom||a.lesson===classroom)&&(!branch||a.branch===branch));
+  const of=(p,{branch,classroom,from,to})=>(p.attendance||[]).filter(a=>a.state&&a.date>=from&&a.date<=to&&(!classroom||a.lesson===classroom)&&(!branch||a.branch===branch));
   // 월별 출석표: 그 달에 한 명이라도 출결이 있는 날만 열로 만든다. 그 달에 다녔지만 지금은 반에 없는 학생도 함께 보여 준다(left).
   function month(people,{branch,classroom,ym}){
     const range={branch,classroom,from:ym+'-01',to:ym+'-31'},days=new Set(),rows=[];

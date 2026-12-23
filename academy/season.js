@@ -7,6 +7,8 @@ window.SeasonView=(()=>{
   const P=SeasonPlan,LEVEL=['','이동 시간 확인','시간·대상 확인','시험 시간 겹침'];
   let data=null,loading=null,span='14',kind='',find='';  // data: {branch, at, students:[{id,name,tail,choices}], events}
   const store=b=>'season:'+b,hq=()=>session.staff.branch==='본부';
+  // 로그아웃하지 않고 창을 닫았어도 지난 날짜의 저장값은 남기지 않는다.
+  for(const k of Object.keys(localStorage))if(k.startsWith('season:')){let old=true;try{old=JSON.parse(localStorage.getItem(k)).date!==day();}catch{}if(old)localStorage.removeItem(k);}
   const read=b=>{try{const v=JSON.parse(localStorage.getItem(store(b))||'null');return v?.date===day()?v:null;}catch{return null;}};
   async function load(branch,{force=false,progress}={}){
     if(!force&&data?.branch===branch)return data;

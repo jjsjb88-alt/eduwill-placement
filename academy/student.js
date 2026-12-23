@@ -145,7 +145,7 @@ async function run(action,payload){
 async function restore(){
   if(!token){login();return;}
   try{const s=await api('/api/student/state',undefined,token);if(s.room!==room)throw new Error('입실 QR을 확인하세요.');render(s);}
-  catch(e){if(fixed){sessionStorage.removeItem(storeKey);token='';}else notice(e.message);login();}
+  catch(e){if(fixed){sessionStorage.removeItem(storeKey);token='';}login();if(!fixed||/반이 바뀌었습니다/.test(e.message))notice(e.message);}
 }
 if(kioskEntry)login();else restore();
 if(window.Academy){
@@ -164,7 +164,7 @@ if(window.Academy){
   window.addEventListener('academy-student',e=>{
     if(!busy&&JSON.stringify(e.detail)!==JSON.stringify(current))render(e.detail);
   });
-  window.addEventListener('academy-closed',()=>{sessionStorage.removeItem(storeKey);token='';current=null;login();notice('수업이 마감되었습니다.');});
+  window.addEventListener('academy-closed',e=>{sessionStorage.removeItem(storeKey);token='';current=null;login();notice(e.detail||'수업이 마감되었습니다.');});
 }else if(!window.Academy)setInterval(async()=>{if(!token||busy||!current||current.attempt)return;
   try{const s=await api('/api/student/state',undefined,token);if(!busy&&JSON.stringify(s)!==JSON.stringify(current))render(s);}catch(e){notice(e.message);}
 },3000);

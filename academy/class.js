@@ -107,6 +107,8 @@ if(window.Academy){
 }
 const attended=p=>['출석','지각','보강'].includes(p.attendance);
 const inState=(p,state)=>state==='출석'?attended(p):state==='미입실'?!attended(p):p.state===state;
+// 출결이 없는 학생: 그날 뒤에 이 반에 들어온 학생과 같은 날 다른 반에 출석한 학생(낮에 반을 옮김)은 묻지 않는다.
+const unmarked=date=>p=>!p.attendance&&!p.elsewhere&&p.since<=date;
 let roster=[];
 function filterRoster(){
   const filter=$('totals').querySelector('[aria-pressed=true]').dataset.filter;
@@ -152,7 +154,9 @@ async function board(force=false){
     notice('학생·상담에서 학생을 접수하고 수강반을 저장하면 출석부가 만들어집니다.');return;
   }
   if($('notice').textContent.startsWith('학생·상담에서'))notice();
-  const r=await api('/api/class/board?'+scope);
+  let r;
+  try{r=await api('/api/class/board?'+scope);}
+  catch(e){if(serial!==sequence||scope!==query(key()))return;throw e;}  // 그 사이 다른 반을 골랐으면 지난 요청의 오류는 버린다
   if(serial!==sequence||scope!==query(key()))return;
   waiting=!force&&!changed&&choosing();
   if(waiting)return;
@@ -192,7 +196,7 @@ async function board(force=false){
   filterRoster();
   if(window.Academy){
     // 수업이 끝났는데 출결이 없는 학생: 한 명이라도 출결이 있는 날(수업이 있던 날)만 묻는다.
-    const blank=roster.filter(p=>!p.attendance&&p.since<=data.date),over=data.date<r.today||current&&r.started&&!r.opened;
+    const blank=roster.filter(unmarked(data.date)),over=data.date<r.today||current&&r.started&&!r.opened;
     $('absent-rest').hidden=!(over&&blank.length&&blank.length<roster.length);
     $('absent-rest').querySelector('span').textContent='출결이 없는 학생 '+blank.length+'명';
     $('tail-setting').hidden=false;
@@ -227,6 +231,7 @@ $('save-tails').onclick=async()=>{
 };
 // 학생별 입실 방식 표시(오늘 연 수업은 열 때 정한 방식).
 function entryNote(p){
+  if(p.elsewhere)return ' <small class="moved">같은 날 '+esc(p.elsewhere)+' 출석</small>';
   if(p.entry==='name')return '';
   const text=p.dup?'이름·뒷자리 중복 · 입실번호':p.tail?'오늘은 입실번호 · 다음 출석부터 이름':'뒷자리 미등록';
   return ' <small class="no-tail">'+text+'</small>';
@@ -248,7 +253,7 @@ $('rows').addEventListener('change',async e=>{
   await board(true).catch(err=>notice(err.message));
 });
 $('absent-rest').querySelector('button').onclick=async e=>{
-  const names=roster.filter(p=>!p.attendance&&p.since<=key().date).map(p=>p.name);
+  const names=roster.filter(unmarked(key().date)).map(p=>p.name);
   if(!confirm(names.slice(0,8).join(', ')+(names.length>8?' 외 '+(names.length-8)+'명':'')+' 학생을 결석으로 기록할까요?\n한 명씩 출결 칸에서 사유를 고를 수 있습니다.'))return;
   e.target.disabled=true;
   try{const r=await api('/api/class/absent',key());notice(r.absent.length+'명을 결석으로 기록했습니다.');await board();}
