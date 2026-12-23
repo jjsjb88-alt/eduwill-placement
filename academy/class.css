@@ -105,3 +105,25 @@ header>a { margin-left:auto; text-decoration:none; font-size:14px }
 .digits{margin-top:5vh;font-weight:700}
 #gate{display:block;font:820 clamp(60px,9.3vw,152px)/1.2 Desk,system-ui,sans-serif;letter-spacing:.055em;font-variant-numeric:tabular-nums}
 @media(max-width:720px){.display-body{flex-direction:column;text-align:center}.display-qr img{width:min(60vw,32vh)}.digits{margin-top:18px}.display-top,.display-bottom{padding:14px 0;font-size:14px}}
+#kiosk-setting{display:grid;gap:4px;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--tint)}
+#kiosk-setting .kiosk-switch{display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;color:var(--ink)}
+#kiosk-setting input{width:18px;height:18px;flex:none}
+#kiosk-setting small{color:var(--muted)}
+#kiosk-actions{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:4px}
+#kiosk-actions button{flex:none}
+#pair-dialog{text-align:center}
+#pair-dialog img{display:block;width:min(260px,64vw);height:auto;margin:10px auto 4px;image-rendering:pixelated}
+#pair-dialog .pair-time{font-weight:700;font-variant-numeric:tabular-nums;margin:4px 0 8px}
+#pair-dialog small{display:block;color:var(--muted)}
+#pair-dialog .pair-buttons{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:14px 0 4px}
+#pair-dialog .pair-buttons form{margin:0}
+#pair-dialog details{text-align:left;font-size:14px}
+#tail-setting{margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fff}
+#tail-setting summary{cursor:pointer;font-weight:700}
+#tail-setting #tail-count{font-weight:500;color:var(--muted);margin-left:6px}
+#tail-setting small{display:block;margin:8px 0;color:var(--muted)}
+#tail-setting textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px}
+#tail-setting button{margin-top:8px}
+.no-tail{color:#9a5b00}
+#tail-setting .tail-file{display:grid;gap:4px;margin:6px 0 10px;font-weight:600;color:var(--ink)}
+#tail-setting .tail-file small{margin:0;font-weight:400}

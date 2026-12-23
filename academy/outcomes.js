@@ -63,7 +63,7 @@ if(window.Academy){
       $('outExport').disabled=!filtered.length;
       $('outRows').innerHTML=filtered.length?table(['분원 · 반','학생','대학 · 전형','모집단위','상담 판정','1차','최종','관리'],
         filtered.map(({p,a},i)=>[esc([p.branch,p.classroom].filter(Boolean).join(' · ')),esc(p.name)+'<small>'+esc(p.id)+'</small>',
-          esc([a.school,a.campus,a.track].filter(Boolean).join(' · ')),esc(a.department),esc(a.band==='직접 등록'?'—':a.band),
+          esc([a.school,a.campus,a.track].filter(Boolean).join(' · ')),esc(a.department),esc(['직접 등록','배치상담'].includes(a.band)?'—':a.band),
           esc(first(a)||'—'),esc(last(a)||'—'),'<button data-out-edit="'+i+'">정정</button>'])):
         '<p class="note">조회된 원서가 없습니다. 학생·상담에 등록한 학생은 명단 붙여넣기로 원서와 결과를 함께 추가할 수 있습니다.</p>';
     }

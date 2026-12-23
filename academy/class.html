@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261217c"><link rel="stylesheet" href="./class.css?v=20261217c"></head>
+<html lang="ko"><head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data: 'self'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://jjsjb88-alt.github.io; base-uri 'none'; form-action 'self'"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>반 출석부 · 편입 종합운영실</title><link rel="stylesheet" href="./app.css?v=20261223-roster3"><link rel="stylesheet" href="./class.css?v=20261223-roster3"><link rel="stylesheet" href="./review.css?v=20261223-roster3"><link rel="stylesheet" href="./roster.css?v=20261223-roster3"></head>
 <body><header><div class="brand"><strong>에듀윌</strong><span>편입</span></div><a href="./"><svg class="ico" aria-hidden="true"><use href="./icons.svg#arrow-left"/></svg> 업무 홈</a></header>
 <main class="classpage"><div class="class-top page-head"><h1>반 출석부</h1>
 <div class="grid"><label>분원<select id="branch"></select></label><label>수강반<select id="classroom"></select></label><label>수업일<input type="date" id="date"></label></div></div>
@@ -10,23 +10,38 @@
 <div id="totals" role="group" aria-label="상태별로 학생 보기">
   <button data-filter="수강생" aria-pressed="true">수강생</button>
   <button data-filter="출석" aria-pressed="false">출석</button>
+  <button data-filter="미입실" aria-pressed="false">미입실</button>
   <button data-filter="미응시" aria-pressed="false">미응시</button>
   <button data-filter="재시험" aria-pressed="false">재시험</button>
   <button data-filter="통과" aria-pressed="false">통과</button>
 </div>
 <div class="scroll"><table><thead><tr><th>학생 · 학생번호</th><th>출결</th><th>어휘 시험</th><th>응시 점수</th><th>입실번호</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p class="note" id="none" hidden>조건에 맞는 학생이 없습니다.</p>
+<p id="absent-rest" hidden><span></span> <button type="button">모두 결석으로 기록</button></p>
 </section>
 <section id="daily-panel">
 <h2><svg class="ico" aria-hidden="true"><use href="./icons.svg#book-open-text"/></svg>어휘 데일리</h2><p id="ranges"></p><p id="paper-state"></p>
 <div id="actions"><label>통과 기준 (점)<input type="number" id="cutoff" value="80" min="1" max="100"></label>
 <button id="open" class="primary">출석 열기</button><button id="publish" class="primary">연결 범위로 시험 열기</button><button id="close">수업 마감</button></div>
 <div id="share-class" hidden>
-  <div><strong>학생용 링크</strong><small>첫 수업 전에 한 번만 공유하세요. 매 수업의 QR과 인증번호는 자동으로 바뀝니다.</small></div>
+  <div><strong>학생용 링크</strong><small id="share-note">첫 수업 전에 한 번만 공유하세요. 매 수업의 QR과 인증번호는 자동으로 바뀝니다.</small></div>
   <button type="button" id="copy-class">고정 링크 복사</button>
   <button type="button" id="show-class" hidden>교실 화면 보기</button>
   <input id="copy-fallback" aria-label="학생용 고정 주소" hidden readonly>
 </div>
+<div id="kiosk-setting" hidden>
+  <label class="kiosk-switch"><input type="checkbox" id="kiosk-enabled"> <strong>입구 태블릿 사용 · 매일 자동 출석 열기</strong></label>
+  <small>켜면 이 분원 교직원이 업무 홈에 로그인할 때 오늘 모든 반의 출석이 자동으로 열리고, 학생은 입구 태블릿의 QR(30초마다 교체)로 출석합니다. 소속 분원 계정만 바꿀 수 있습니다.</small>
+  <small id="kiosk-unavailable" hidden>운영 규칙(입구 태블릿 블록)이 배포된 뒤 켤 수 있습니다.</small>
+  <div id="kiosk-actions" hidden><button type="button" id="kiosk-pair">입구 태블릿 연결</button><small>태블릿 카메라로 연결 QR을 한 번 스캔하면 끝납니다. 태블릿 계정·로그인은 필요 없습니다.</small></div>
+</div>
+<details id="tail-setting" hidden>
+  <summary>학생 입실 확인 <span id="tail-count"></span></summary>
+  <small>학생은 <b>이름 + 전화번호 뒷 4자리</b>로 입실합니다. 한 줄에 한 명씩 이름과 뒷자리(또는 전화번호 전체)를 붙여 넣으세요. 뒷 4자리만 저장됩니다. 등록하지 않은 학생은 개인 입실번호(입실번호 '확인')로 입실합니다. 오늘 이미 연 수업에도 바로 적용됩니다(이미 입실한 학생은 그대로).</small>
+  <label class="tail-file">엑셀·CSV 파일에서 불러오기 <small>첫 시트의 이름·휴대폰 열을 읽어 아래 칸에 채웁니다. 파일은 이 PC 밖으로 보내지 않습니다.</small><input type="file" id="tail-file" accept=".xlsx,.csv,.txt"></label>
+  <textarea id="tail-text" rows="5" placeholder="가상하나 0000&#10;가상두리 000-0000-0000"></textarea>
+  <button type="button" id="save-tails">붙여 넣은 명단 저장</button>
+</details>
 <h3>출제 범위</h3><p id="progress" role="status"></p>
 <a href="../daily/" target="_blank" rel="noopener" id="generator">데일리 시험지 만들기 ↗</a>
 <button type="button" id="refresh-progress">공유 진도 불러오기</button>
@@ -37,8 +52,28 @@
 
 <details id="entrybox" hidden><summary>학생 입실 QR</summary><img id="qr" width="160" height="160" alt="학생 입실 QR"><p><a id="entry" target="_blank" rel="noopener">학생 입실 화면 열기</a></p></details>
 
+</section>
+<section id="review-panel">
+<h2><svg class="ico" aria-hidden="true"><use href="./icons.svg#list-checks"/></svg>오답 복습 플래너</h2>
+<div id="review-summary"><p class="note">반 데일리 오답을 불러오면 표시됩니다.</p></div>
+<div class="rv-actions"><button type="button" id="copy-messages">반 전체 전달 문구 복사</button><button type="button" id="review-print-class">반 학생별 복습지 인쇄</button><button type="button" id="copy-retest">재시험·미응시 명단 복사</button></div>
+</section>
+<section id="month-panel" hidden>
+<div class="row-top"><h2><svg class="ico" aria-hidden="true"><use href="./icons.svg#calendar-days"/></svg>월간 출석표</h2>
+<div class="month-tools"><label>달<input type="month" id="month"></label><label>순서<select id="month-sort"><option value="name">이름순</option><option value="rate">출석률 낮은 순</option></select></label>
+<button type="button" id="month-print">인쇄</button><button type="button" id="month-save">엑셀로 저장</button></div></div>
+<div id="month-sheet"></div>
+<p class="note">O 출석 · 지 지각 · 보 보강 · X 결석 · 통 통보 결석 · 병 병결 · 공 공결 · 개 개인사정 · 입 입시 · 기 기타. 출석률은 병결·공결·개인사정·입시·기타를 빼고 계산합니다.</p>
 </section></div>
-<dialog id="code"><p id="person"></p><strong id="pin"></strong><p>이 학생에게 개인적으로 전달해 주세요.</p><form method="dialog"><button>닫기</button></form></dialog>
+<dialog id="code"><p id="person"></p><strong id="pin"></strong><p id="pin-tail"></p><p>이 학생에게 개인적으로 전달해 주세요.</p><form method="dialog"><button>닫기</button></form></dialog>
+<dialog id="pair-dialog" aria-labelledby="pair-heading">
+  <h2 id="pair-heading">입구 태블릿 연결</h2>
+  <p>입구 태블릿의 <b>카메라</b>로 이 QR을 스캔하세요. 로그인 없이 연결되고 태블릿에 저장됩니다.</p>
+  <img id="pair-qr" alt="입구 태블릿 연결 QR"><p class="pair-time" id="pair-time"></p>
+  <small>이 QR은 2분 동안 한 번만 쓸 수 있습니다. 학생에게 보이지 않게 띄우세요. 태블릿이 여러 대면 [새 QR]로 한 대씩 연결합니다.</small>
+  <div class="pair-buttons"><button type="button" id="pair-again">새 QR</button><button type="button" id="pair-here">이 기기를 입구 화면으로 쓰기</button><form method="dialog"><button>닫기</button></form></div>
+  <details><summary>태블릿을 잃어버렸거나 바꿀 때</summary><p>지금 연결된 태블릿을 모두 끊고 새 QR을 만듭니다. 오늘 이미 연 출석과 학생이 스캔한 QR은 그대로 쓸 수 있습니다.</p><button type="button" id="pair-renew">기존 태블릿 모두 끊고 새 QR</button></details>
+</dialog>
 <dialog id="class-display" aria-labelledby="display-heading">
   <div class="display-area">
     <div class="display-top"><span>편입 학습실　/　출석</span><span id="display-day"></span></div>
@@ -47,9 +82,9 @@
         <div class="digits"><span>오늘의 출석 인증번호</span><strong id="gate"></strong></div>
         <p>고정 링크로 들어왔다면 위 번호를 입력하세요.</p>
       </div>
-      <div class="display-qr"><img id="class-qr" alt="오늘의 교실 입실 QR"><strong>QR로 인증번호 자동 입력</strong><span>개인 입실번호만 입력하세요.</span></div>
+      <div class="display-qr"><img id="class-qr" alt="오늘의 교실 입실 QR"><strong id="display-qr-label">QR로 인증번호 자동 입력</strong><span>이름과 전화번호 뒷 4자리를 입력하세요.</span></div>
     </div>
     <div class="display-bottom"><span id="display-total"></span><form method="dialog"><button>교실 화면 닫기</button></form></div>
   </div>
 </dialog>
-</main><script src="./academy.js?v=20261217c"></script><script src="./common.js?v=20261217c"></script><script src="./progress-store.js?v=20261217c"></script><script src="./class.js?v=20261217c"></script></body></html>
+</main><script src="./academy.js?v=20261223-roster3"></script><script src="./common.js?v=20261223-roster3"></script><script src="./progress-store.js?v=20261223-roster3"></script><script src="./review-plan.js?v=20261223-roster3"></script><script src="./review-view.js?v=20261223-roster3"></script><script src="./attendance.js?v=20261223-roster3"></script><script src="./attendance-auto.js?v=20261223-roster3"></script><script src="./sheet-reader.js?v=20261223-roster3"></script><script src="./class.js?v=20261223-roster3"></script></body></html>

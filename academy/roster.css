@@ -1,0 +1,101 @@
+/* 학생 명부 · 명단 불러오기 · 출결 고치기 · 월간 출석표 */
+#profile .roster-import{margin-left:auto;background:var(--ink);color:#fff;border-color:var(--ink);padding:11px 17px;font-weight:600}
+#profile .roster-import:hover{background:#393c42}
+#goRoster{width:100%;margin-top:8px;background:#fff}
+.roster-bar,.roster-pick,.roster-tools,.roster-go{display:flex;align-items:end;gap:10px 14px;flex-wrap:wrap}
+.roster-bar{justify-content:space-between;margin:18px 0 12px}
+.roster-bar label{flex-direction:row;align-items:center;gap:8px;margin:0}
+.roster-groups{display:flex;overflow:auto;border:1px solid var(--line);border-radius:6px;width:max-content;max-width:100%}
+.roster-groups button{border:0;border-radius:0;padding:9px 15px;color:var(--muted);font-weight:550;white-space:nowrap;outline-offset:-2px}
+.roster-groups button+button{border-left:1px solid var(--line)}
+.roster-groups b{color:var(--ink);font-variant-numeric:tabular-nums}
+.roster-groups [aria-pressed=true]{background:var(--gold);color:var(--ink);font-weight:700}
+.roster-pick{position:sticky;top:0;z-index:2;align-items:center;margin:0 0 12px;padding:10px 14px;background:#fff8de;border:1px solid #f0d584;border-radius:6px}
+.roster-pick label{flex-direction:row;align-items:center;gap:8px;margin:0 0 0 auto}
+.roster-pick input{width:150px}
+.roster .scroll{max-height:calc(100dvh - 250px)}
+.roster table{min-width:520px}
+.roster th:first-child:has(input),.roster td:first-child:has(input){width:38px}
+.roster input[type=checkbox],.roster-directory input,#directory-all{width:18px;height:18px;flex:none;accent-color:var(--ink);cursor:pointer}
+#dialog label:has(#directory-all){flex-direction:row;align-items:center;gap:8px;margin:4px 4px 0}
+.roster-name{border:0;background:none;padding:0;text-align:left;font-size:15px}
+.roster-name:hover b{text-decoration:underline}
+.roster-name small{margin-left:8px;font-size:12px;font-weight:400}
+.roster td small{color:var(--muted);font-size:12px}
+.todo{color:#9a5b00;font-weight:600}
+.roster-empty{padding:42px 0;text-align:center}
+button.plain{border-color:transparent;background:none;color:var(--muted)}
+#dialog.wide{width:min(860px,96vw);max-height:90dvh}
+#dialog h2 small{margin-left:6px;font-weight:500}
+#dialog .roster-groups{margin:12px 0}
+#dialog .roster-tools label{flex:1;min-width:180px}
+.roster-directory{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 12px;max-height:44dvh;overflow:auto;margin:10px 0;border-block:1px solid var(--line);padding:8px 0}
+.roster-directory label{flex-direction:row;align-items:center;gap:8px;margin:0;padding:6px 4px;color:var(--ink)}
+.roster-directory small{font-size:12px}
+.roster-sum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px}
+.roster-sum [data-kind=ask]{color:#a54121;font-weight:650}
+.roster-preview{max-height:46dvh;border-block:1px solid var(--line)}
+.roster-preview td small{display:inline-block;margin-left:6px;font-size:12px}
+.roster-preview select{display:block;margin-top:6px;width:min(100%,280px)}
+@media(max-width:740px){.roster-preview table{table-layout:fixed}.roster-preview th:first-child{width:30%}.roster-preview th:nth-child(2){width:21%}.roster-preview td small{display:block;margin:2px 0 0}}
+.roster-kind{display:inline-block;padding:2px 8px;border-radius:4px;background:#eff1f4;font-size:13px;font-weight:600;white-space:nowrap}
+tr[data-kind=new] .roster-kind{background:#e1f4e9}
+tr[data-kind=ask] .roster-kind{background:#ffe8dd;color:#a54121}
+tr:is([data-kind=move],[data-kind=back],[data-kind=enroll],[data-kind=update]) .roster-kind{background:var(--light);color:var(--green)}
+tr:is([data-kind=same],[data-kind=skip]) td{color:var(--muted)}
+.roster-missing{padding:10px 14px;background:var(--tint);border-radius:6px}
+.roster-go{align-items:center;margin-top:14px}
+@media(max-width:740px){
+  #profile .roster-import{margin-left:0;padding:9px 12px;font-size:13px}
+  .roster-pick label{margin:0;width:100%}
+  .roster-pick input{flex:1;width:auto}
+  .roster table{min-width:0;font-size:13px}
+  .roster :is(th,td){padding:9px 5px}
+  .roster-name small{display:block;margin:0}
+  .roster-groups button{padding:9px 11px}
+}
+.mini{display:block;margin-top:6px;padding:3px 9px;font-size:13px}
+#regrade{margin:12px 0}
+.attend{padding:5px 6px;font-size:14px;max-width:100%}
+.attend[data-state=""]{color:var(--muted)}
+.attend[data-state="결석"]{color:#a54121;font-weight:650;border-color:#e3b8a6}
+.attend[data-state="지각"]{color:#895000;font-weight:600}
+.attend+small{margin-left:6px}
+.moved{color:var(--green)}
+#absent-rest{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0;padding:10px 14px;background:#fff8de;border:1px solid #f0d584;border-radius:6px}
+#work #month-panel{grid-column:1/-1;border-inline:0;border-bottom:0;border-radius:0;border-top:2px solid var(--ink);padding-inline:0}
+@media(min-width:1081px){
+  #work{grid-template-rows:auto 1fr auto}
+  #work #roster{grid-area:1/1}
+  #work #review-panel{grid-area:2/1;align-self:start}
+  #work #daily-panel{grid-area:1/2/3}
+  #work #month-panel{grid-row:3}
+}
+#month-sheet{margin-top:14px}
+#month-panel h2{display:flex;align-items:center;gap:8px}
+#month-panel h2 .ico{color:var(--muted);width:20px;height:20px}
+.month-tools{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.month-tools label{margin:0}
+.month{width:auto;min-width:100%}
+.month :is(th,td){padding:6px 5px;text-align:center;white-space:nowrap}
+.month thead small{display:block;font-size:11px;font-weight:450}
+.month tr>:first-child{position:sticky;left:0;background:#fff;text-align:left;padding-right:14px;font-weight:600}
+.month thead th:first-child{background:#f5f6f8;z-index:2}
+.month [data-kind=absent]{color:#a54121;font-weight:700;background:#fff1ea}
+.month [data-kind=late]{color:#895000;font-weight:650}
+.month [data-kind=excused]{color:var(--green)}
+.month [data-kind=none]{color:#b6bcc6}
+#month-paper{display:none}
+@media(max-width:596px){
+  .attend{width:100%;padding:5px 2px;font-size:12px}
+  .attend+small{display:block;margin:2px 0 0}
+}
+@media print{
+  @page{size:auto}
+  body.printing-month>*:not(#month-paper){display:none!important}
+  body.printing-month #month-paper{display:block;color:#000}
+  #month-paper h1{font-size:17px;margin:0 0 8px}
+  #month-paper :is(th,td){padding:3px 3px;font-size:11px;border:1px solid #999}
+  #month-paper tr>:first-child{position:static}
+  #month-paper [data-kind]{background:none;color:#000}
+}

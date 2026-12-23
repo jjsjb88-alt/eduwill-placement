@@ -33,25 +33,52 @@ async function boot(){session=await api('session');if(!session.staff){bootForm()
    tab=studentStage=2;await openStudent(target);return;
  }
  showHome();
+ autoOpen();
 }
+// 입구 태블릿 분원: 업무 홈을 열 때, 켜 둔 화면으로 돌아올 때, 밤새 켜 둔 화면의 날짜가 바뀔 때 오늘 출석을 연다(같은 날은 한 번만).
+let autoOpening=null,autoTold={day:'',texts:new Set()},checkedSeats=false;
+function autoOpen(){
+ if(!window.autoOpenAttendance||!session?.staff||autoOpening)return;
+ // 같은 안내를 5분마다 반복해 띄우지 않는다. 날짜가 바뀌면 다시 알린다.
+ const say=(...texts)=>{
+  const day=new Date().toDateString(),list=texts.filter(Boolean);
+  if(autoTold.day!==day)autoTold={day,texts:new Set()};
+  if(list.some(t=>!autoTold.texts.has(t)))msg(list.join(' · '));
+  for(const t of list)autoTold.texts.add(t);
+ };
+ // 학생이 기다리지 않게 오늘 출석을 먼저 열고, 이어서 지난 수업의 결석을 정리한다.
+ autoOpening=(async()=>{
+  const now=await autoOpenAttendance(session).then(autoOpenSummary,e=>'오늘 출석 자동 열기를 하지 못했습니다. '+e.message);
+  say(now);
+  // 화면을 열 때 한 번, 앞서 끊긴 저장 때문에 오늘 자리가 어긋난 반을 맞춘다.
+  if(!checkedSeats&&window.Academy&&session.staff.branch!=='본부'){checkedSeats=true;await api('class/settle',{branch:session.staff.branch}).catch(()=>{});}
+  const past=await sweepAttendance(session).catch(e=>now.includes(e.message)?'':'지난 수업의 결석을 정리하지 못했습니다. '+e.message);
+  say(now,past);
+ })().finally(()=>{autoOpening=null;});
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoOpen();});
+setInterval(()=>{if(!document.hidden)autoOpen();},5*60*1000);
 async function reloadList(){people=await api('students');renderList();
  if(!$('home').hidden){showRosterLinks();quickMatches();}}
 function renderList(){
  const term=$('search').value.toLowerCase(),branch=$('scope').value;
- const list=people.filter(r=>(branch==='전 분원'||r.branch===branch)&&(r.name+' '+r.id).toLowerCase().includes(term));
+ // 휴원·퇴원 학생은 이름으로 찾을 때와 명부에서만 보인다.
+ const list=people.filter(r=>(branch==='전 분원'||r.branch===branch)&&(r.name+' '+r.id).toLowerCase().includes(term)&&(term||!['휴원','퇴원'].includes(r.status)||r.id===s?.id));
  $('listCount').textContent='학생 '+list.length+'명';
  $('list').innerHTML=list.map(r=>'<button class="student '+(s?.id===r.id?'sel':'')+'" data-person="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+esc(r.branch)+' · '+esc(r.status)+' · '+esc(r.id)+'</small></button>').join('')||'<p class="note">검색 결과가 없습니다.</p>';
+ window.RosterView?.refresh();
 }
 async function openStudent(id){const order=++selection;const v=await api('student?id='+encodeURIComponent(id));if(order!==selection)return;s=v;report=null;reportId=0;ticket=null;renderList();render();showStudents();}
 function startIntake(){selection++;s=null;tab=0;studentStage=1;draftKey=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random();renderList();render();showStudents();$('intake').elements.namedItem('name').focus();}
 function resources(){
- return '<section><h3>편입정보 · 경쟁률</h3><form id="lookup"><div class="grid">'+input('대학 또는 학과','q','search',s?.target||'','placeholder="가천대 경영"')+select('학년도','year',['2027','2026','2025'])+select('전형','track',['일반','학사'],s?.track)+'</div><button>조회</button> '+link('https://jjsjb88-alt.github.io/transfer-rates-dashboard/','편입 통합검색 열기')+'</form><div id="matches"></div></section>';
+ return '<section><h3>편입정보 · 경쟁률</h3><form id="lookup"><div class="grid">'+input('대학 또는 학과','q','search',s?.target||'','placeholder="가천대 경영"')+select('학년도','year',admissionYears)+select('전형','track',['일반','학사'],s?.track)+'</div><button>조회</button> '+link('https://jjsjb88-alt.github.io/transfer-rates-dashboard/','편입 통합검색 열기')+'</form><div id="matches"></div></section>';
 }
 function intakeView(){
- if(!s)return '<section><form id="intake"><div class="grid">'+input('학생 이름','name','text','','required maxlength="50"')+select('상담 분원','branch',session.staff.branch==='본부'?session.branches:[session.staff.branch])+select('지원 전형','track',['미정','일반','학사'])+input('희망 대학·학과','target')+'</div><label>상담 내용<textarea name="note"></textarea></label><button class="primary">접수하고 학생번호 발급</button></form></section>'+resources();
+ if(!s)return '<section><form id="intake"><div class="grid">'+input('학생 이름','name','text','','required maxlength="50"')+select('상담 분원','branch',session.staff.branch==='본부'?session.branches:[session.staff.branch])+select('지원 전형','track',['미정','일반','학사'])+input('희망 대학·학과','target')+input('전화번호 뒷 4자리 <small>입실 확인용</small>','tail','text','','inputmode="numeric" maxlength="13" autocomplete="off"')+'</div><label>상담 내용<textarea name="note"></textarea></label><button class="primary">접수하고 학생번호 발급</button></form></section>'+resources();
  return '<section><h2>최초 상담</h2><p>'+esc(s.intake||'메모 없음')+'</p><small>'+esc(s.created.slice(0,10))+' 접수 · 희망 모집단위 '+esc(s.target||'미정')+'</small></section>'+resources();
 }
-function studentsView(){return '<section><h2>수강 · 출결</h2><p>'+esc(s.branch)+' · '+esc(s.classroom||'반 미배정')+'</p>'+(permitted()?'<form id="enroll"><div class="grid">'+input('수강반','classroom','text',s.classroom,'required')+'</div><button>수강반 저장</button></form>':'')+
+function studentsView(){if(window.RosterView)return RosterView.student();
+ return '<section><h2>수강 · 출결</h2><p>'+esc(s.branch)+' · '+esc(s.classroom||'반 미배정')+'</p>'+(permitted()?'<form id="enroll"><div class="grid">'+input('수강반','classroom','text',s.classroom,'required')+'</div><button>수강반 저장</button></form><form id="tail"><div class="grid">'+input('전화번호 뒷 4자리 <small>학생은 이름과 이 4자리로 입실</small>','tail','text',s.tail||'','inputmode="numeric" maxlength="13" autocomplete="off"')+'</div><button>입실 확인 저장</button></form>':'')+
  (permitted()&&s.status==='등록'?'<form id="att"><div class="grid">'+input('수업일','date','date',day(),'required')+input('수업','lesson','text',s.classroom,'required')+select('출결','state',['출석','지각','결석','보강'])+'</div><button>출결 기록</button></form>':'')+
  table(['수업일','수업','출결','분원'],s.attendance.map(a=>[esc(a.date),esc(a.lesson),esc(a.state),esc(a.branch)]))+'</section>'+
  (permitted()?'<section><form id="note"><label>다음 상담자에게 남길 메모<textarea name="note" required></textarea></label><button>메모 기록</button></form><details><summary>다른 분원으로 이관</summary><form id="transfer"><div class="grid">'+select('인계 분원','branch',session.branches.filter(b=>b!==s.branch))+input('새 반','classroom')+input('인계 사유','note','text','','required')+'</div><button>이관 저장</button></form></details></section>':'')+logView();}
@@ -60,7 +87,9 @@ function gradeForm(past){return '<form id="grade"><div class="grid">'+(past?'<in
 function scoresView(past){
  const rows=s.grades.filter(g=>(g.kind==='기출')===past), can=permitted()&&s.status==='등록';
  const room=!past&&s.classroom?'<a class="link" href="./class.html?'+esc(new URLSearchParams({branch:s.branch,classroom:s.classroom}).toString())+'">'+esc(s.branch+' '+s.classroom)+' 출석부 · 어휘 데일리 열기</a>':'';
- let html='<section><div class="shelf-title"><h2>'+(past?'대학별 기출모의고사':'데일리 · 주간 · 월간')+'</h2>'+room+'</div>'+table(['시험일','구분 · 시험','과목','차수','원점수 / 만점','백분위 · 인원','출처'],rows.map(g=>[esc(g.date),esc(g.kind+' · '+(past?g.school+' '+g.year+' ':'')+g.title),esc(g.subject),g.attempt+'차','<strong>'+esc(g.score)+'</strong> / '+esc(g.maximum),showval(g.percentile)+' · '+showval(g.population),esc(g.origin)+(g.submitted?'<details><summary>제출·오답</summary>'+esc(g.submitted.slice(0,16).replace('T',' '))+' 제출<br>'+esc(g.wrong===null?'문항별 답안 미보관':g.wrong.join(', ')||'모두 정답')+'</details>':'')]))+'</section>';
+ let html='<section><div class="shelf-title"><h2>'+(past?'대학별 기출모의고사':'데일리 · 주간 · 월간')+'</h2>'+room+'</div>'+table(['시험일','구분 · 시험','과목','차수','원점수 / 만점','백분위 · 인원','출처'],rows.map(g=>[esc(g.date),esc(g.kind+' · '+(past?g.school+' '+g.year+' ':'')+g.title),esc(g.subject),g.attempt+'차','<strong>'+esc(g.score)+'</strong> / '+esc(g.maximum),showval(g.percentile)+' · '+showval(g.population),esc(g.origin)+(g.submitted?'<details><summary>제출·오답</summary>'+esc(g.submitted.slice(0,16).replace('T',' '))+' 제출<br>'+esc(g.wrong===null?'문항별 답안 미보관':g.wrong.join(', ')||'모두 정답')+'</details>':'')+
+  (window.RosterView&&can&&g.origin!=='자동 채점'?'<button type="button" class="mini" data-regrade="'+s.grades.indexOf(g)+'">고치기</button>':'')]))+'</section>';
+ if(!past&&window.ReviewView)html+=ReviewView.section(s);
  if(!can)return html+'<p class="note">소속 분원에서 수강등록 후 성적을 입력할 수 있습니다.</p>';
  if(past&&window.Academy)html+='<section>'+link(omr+'omr.html','기출 OMR 채점 열기 ↗')+'<p>채점 결과는 아래에 입력하거나 성적관리에서 CSV로 등록하세요.</p></section>';
  else if(past)html+='<section><h3>기출 OMR 연결</h3><form id="omr"><div class="grid">'+input('응시일','date','date',day(),'required')+input('OMR에 적힌 연락처 끝 4자리','tail','text','','pattern="[0-9]{4}" maxlength="4" required')+'<label>원본 엑셀<input name="file" type="file" accept=".xlsx,.xlsm,.xls" required></label></div><button>점수 대조</button></form><div id="preview"></div></section>';
@@ -110,8 +139,11 @@ document.addEventListener('click',async e=>{
  if(b.dataset.unit!==undefined){editApplication(units[+b.dataset.unit], reportId);return;}
  if(b.dataset.filing!==undefined){editApplication(s.applications[+b.dataset.filing]);return;}
  if(b.dataset.act==='add-filing'){editApplication();return;}
- if(b.dataset.act==='logout'){await api('logout',{});location.reload();return;}
+ if(b.dataset.regrade!==undefined){RosterView.regrade(s.grades[+b.dataset.regrade]);return;}
+ if(b.dataset.act==='logout'){window.SeasonView?.forget();await api('logout',{});location.reload();return;}
  if(b.dataset.act==='template'){downloadTemplate();return;}
+ if(b.dataset.act==='review-print'&&s){ReviewView.print([s]);return;}
+ if(b.dataset.act==='review-copy'&&s){msg(await ReviewView.copy(ReviewView.messageFor(s))?'학생에게 보낼 복습 문구를 복사했습니다.':'복사하지 못했습니다. 다시 시도해 주세요.');return;}
  if(b.dataset.act==='calculate'){pending=true;b.disabled=true;msg('기존 풀버전으로 계산 중입니다.');await api('placement',{student:s.id});await openStudent(s.id);msg('판정 결과를 저장했습니다.');}
  if(b.dataset.act==='confirm-omr'){pending=true;const r=await api('omr-confirm',{student:s.id,token:ticket});await openStudent(s.id);msg(r.saved+'건을 반영했습니다.');}
  }catch(err){msg(err.message);}finally{pending=false;b.disabled=false;}
@@ -127,7 +159,12 @@ document.addEventListener('submit',async e=>{
  case 'registerMaterial':await saveMaterial(data);break;
  case 'intake':{const r=await api('intake',{...data,request:draftKey});await reloadList();tab=1;await openStudent(r.id);msg('신규상담을 등록했습니다.');break;}
  case 'lookup':previewAdmissions(await api('admissions?'+new URLSearchParams(data)));break;
- case 'enroll':case 'att':case 'note':case 'transfer':await api('student',{...data,student:id,action:f.id==='att'?'attendance':f.id});await reloadList();await openStudent(id);msg('학생 기록을 저장했습니다.');break;
+ case 'enroll':case 'att':case 'note':case 'transfer':case 'tail':case 'basic':{
+   if(data.state!=='결석')delete data.reason;
+   const r=await api('student',{...data,student:id,action:{att:'attendance',basic:'profile'}[f.id]||f.id});
+   await reloadList();await openStudent(id);
+   msg('학생 기록을 저장했습니다. '+(window.RosterView?.saved(r,f.id)||''));break;
+ }
  case 'grade':await api('grade',{...data,student:id});await openStudent(id);msg('성적을 저장했습니다.');break;
  case 'csv':{const r=await api('import',{csv:await data.file.text()});await openStudent(id);msg(r.total+'행 대조 · 신규 '+r.saved+'건');break;}
  case 'pilot':{const r=await api('daily',{student:id,external:data.external});await openStudent(id);msg('출결과 점수를 대조했습니다. 신규 성적 '+r.saved+'건');break;}
@@ -145,6 +182,8 @@ document.addEventListener('submit',async e=>{
  }catch(err){msg(err.message);}finally{pending=false;}
 });
 if(window.Academy){
+ $('goRoster').hidden=false;
+ $('goRoster').onclick=()=>{if(pending)return;selection++;s=null;chooseStudent(1);renderList();};
  window.addEventListener('academy-changed',async()=>{
    if(!session?.staff||pending)return;
    await reloadList();
@@ -161,4 +200,6 @@ if(window.Academy){
  const issue=sessionStorage.getItem('academy-issue');
  if(issue){sessionStorage.removeItem('academy-issue');msg(issue);}
 }
-boot().catch(e=>{if(window.Academy){session={staff:null};bootForm();}msg(e.message);});
+// 뒤에 불러오는 명부·일정 스크립트까지 준비된 뒤에 시작한다(로그인 확인이 먼저 끝나면 첫 화면에서 빠진다).
+const begin=()=>boot().catch(e=>{if(window.Academy){session={staff:null};bootForm();}msg(e.message);});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',begin);else begin();

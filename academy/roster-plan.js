@@ -1,0 +1,91 @@
+'use strict';
+// 명단(엑셀·붙여넣기·배치상담 명단)과 학생 명부를 대조해 줄마다 할 일을 정한다. 순수 함수만 둔다(브라우저·Node 공용).
+// 이름만으로는 같은 학생이라고도, 다른 학생이라고도 보지 않는다. 이름+뒷자리가 같거나, 같은 반에 이름이 같고 뒷자리가 비어 있는 학생이
+// 한 명일 때만 잇고, 이름이 같은 학생이 있으면 나머지는 직원이 고르게 한다(ask).
+(function(root){
+  const norm=s=>String(s||'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
+  const clean=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ');
+  const tailOf=v=>{const d=String(v??'').replace(/\D/g,'');return d.length>=4?d.slice(-4):'';};
+  const half=s=>String(s).normalize('NFKC'),digits=s=>(half(s).match(/\p{Nd}/gu)||[]).length,hide=s=>s.replace(/\p{Nd}/gu,'*');  // 전각 숫자도 센다
+  const describe=p=>[p.name,p.tail?'끝 '+p.tail:'뒷자리 없음',p.status==='등록'?p.classroom:p.status].filter(Boolean).join(' · ');
+  // 이미 있는 학생에게 할 일
+  function against(item,p){
+    item.id=p.id;
+    const tail=item.tail&&item.tail!==p.tail,joined=item.placement&&!p.placement;
+    if(p.placement)item.placement='';
+    const extra=[tail?(p.tail?'뒷자리 '+p.tail+' → '+item.tail:'뒷자리 등록'):'',joined?'배치상담 연결':''].filter(Boolean);
+    if(p.status!=='등록'){item.kind=p.status==='상담'?'enroll':'back';item.note=[p.status+' → 등록',...extra].join(' · ');}
+    else if(norm(p.classroom)!==norm(item.classroom)){item.kind='move';item.note=[p.classroom+' → '+item.classroom,...extra].join(' · ');}
+    else{item.kind=extra.length?'update':'same';item.note=extra.join(' · ');}
+  }
+  function plan(rows,people,directory=[]){
+    const items=[],used=new Map(),linked=new Set(people.map(p=>p.placement).filter(Boolean));
+    rows.forEach((r,i)=>{
+      const item={row:i+1,name:clean(r.name),tail:tailOf(r.tail),classroom:clean(r.classroom),placement:r.placement||'',id:'',kind:'new',note:'',options:[]};
+      items.push(item);
+      const skip=note=>{item.kind='skip';item.note=note;};
+      if(!item.name)return skip('이름 없음');
+      if(!item.classroom)return skip('반 없음');
+      // 칸이 밀려 전화번호가 이름이나 반에 들어간 줄은 저장하지 않는다(전체 번호가 남지 않게).
+      if(digits(item.name)>3||digits(item.classroom)>6){for(const k of ['name','classroom'])item[k]=hide(item[k]);return skip('이름이나 반 칸에 전화번호가 섞여 있음');}
+      if(r.odd)return skip('숫자가 둘이라 번호와 반을 구별할 수 없음 · 전화번호를 붙여 쓰거나 칸을 탭으로 나눠 주세요');
+      if((half(item.classroom).match(/\d{4,}/g)||[]).some(n=>!/^20\d\d$/.test(n))&&!people.some(p=>norm(p.classroom)===norm(item.classroom))){
+        item.classroom=hide(item.classroom);return skip('반 이름에 네 자리 숫자가 있음 · 번호 일부가 섞였는지 확인하세요');}
+      const key=norm(item.name),dup=used.get(key+'|'+item.tail);
+      if(dup)return skip(norm(dup.classroom)===norm(item.classroom)?'명단에 두 번 있음':
+        item.tail?'한 학생은 한 반만 등록됩니다('+dup.row+'번째 줄 '+dup.classroom+')':'이름이 같은 줄이 또 있음 · 뒷자리를 넣어 구별하세요');
+      used.set(key+'|'+item.tail,item);
+      if(r.theirs)item.note='보호자 번호로 적혀 있어 뒷자리는 넣지 않음';
+      if(!item.placement&&item.tail){
+        const found=directory.filter(m=>norm(m.name)===key&&m.tail===item.tail);
+        if(found.length===1&&!linked.has(found[0].id))item.placement=found[0].id;
+      }
+      const mates=people.filter(p=>norm(p.name)===key);
+      const sure=[people.find(p=>r.placement&&p.placement===r.placement),...mates.filter(p=>item.tail&&p.tail===item.tail)].filter(Boolean);
+      const unsure=mates.filter(p=>!item.tail||!p.tail);
+      const near=unsure.filter(p=>p.status==='등록'&&norm(p.classroom)===norm(item.classroom));
+      // 같은 반에 뒷자리가 같고 이름만 다른 학생: 어느 한쪽 이름이 오타일 수 있다.
+      const typo=!sure.length&&item.tail?people.filter(p=>norm(p.name)!==key&&p.tail===item.tail&&p.status==='등록'&&norm(p.classroom)===norm(item.classroom)):[];
+      item.options=[...mates,...typo].map(p=>({id:p.id,label:describe(p)}));
+      const match=new Set(sure).size===1?sure[0]:!sure.length&&near.length===1&&mates.length===1?near[0]:null;
+      if(match){against(item,match);item.options=[];}
+      else if(mates.length){
+        if(!sure.length&&!unsure.length)item.apart=mates.map(p=>p.id);
+        item.kind='ask';item.note=sure.length||unsure.length?'이름이 같은 학생이 있습니다. 같은 학생인지 골라 주세요.':'이름이 같고 뒷자리가 다른 학생이 있습니다. 번호가 바뀐 같은 학생인지 골라 주세요.';}
+      else if(typo.length){item.kind='ask';item.note='같은 반에 뒷자리가 같은 학생이 있습니다. 이름을 잘못 적은 같은 학생인지 골라 주세요.';}
+    });
+    // 이름이 같은 줄이 둘인데 한 줄에만 뒷자리가 있으면 같은 학생인지 알 수 없다. 뒷자리 없는 새 학생 줄은 저장하지 않는다.
+    for(const item of items)if(item.kind==='new'&&!item.tail&&!item.placement&&items.some(x=>x!==item&&x.kind!=='skip'&&norm(x.name)===norm(item.name)))
+      Object.assign(item,{kind:'skip',note:'이름이 같은 줄이 또 있음 · 뒷자리를 넣어 구별하세요',options:[]});
+    // 두 줄이 같은 기존 학생을 가리키면 뒤의 줄은 직원이 고르게 한다.
+    const taken=new Set();
+    for(const item of items){
+      if(!item.id)continue;
+      if(taken.has(item.id)){const p=people.find(x=>x.id===item.id);Object.assign(item,{id:'',kind:'ask',note:'위의 다른 줄이 이미 이 학생입니다.',options:[{id:p.id,label:describe(p)}]});}
+      else taken.add(item.id);
+    }
+    // 뒷자리가 다른 같은 이름의 학생이 모두 명단의 다른 줄에 따로 있으면 다른 사람이 분명하므로 묻지 않는다. 저장할 때 그 학생 번호(apart)를 함께 보낸다.
+    for(const item of items){
+      if(item.kind==='ask'&&item.apart?.every(id=>taken.has(id)))Object.assign(item,{kind:'new',note:'이름이 같은 다른 학생 있음'});
+      else delete item.apart;
+    }
+    const rooms=new Set(items.filter(x=>x.kind!=='skip').map(x=>norm(x.classroom))),named=new Set(items.map(x=>norm(x.name)));
+    // 명단에 나온 반의 재원생 중 명단에 이름이 없는 학생: 그만둔 학생인지 직원이 확인한다.
+    const missing=people.filter(p=>p.status==='등록'&&rooms.has(norm(p.classroom))&&!taken.has(p.id)&&!named.has(norm(p.name)));
+    return {items,missing};
+  }
+  // 직원이 고른 값: '' 아직, 'new' 새 학생, 'skip' 건너뛰기, 그 밖은 기존 학생 번호
+  function choose(item,pick,people){
+    if(!pick||pick==='skip')return pick?{...item,kind:'skip',note:'건너뛰기'}:item;
+    const next={...item};
+    if(pick==='new')return Object.assign(next,{kind:'new',id:'',fresh:true,note:'새 학생으로 등록'});
+    against(next,people.find(p=>p.id===pick));
+    return next;
+  }
+  const DOING=['new','enroll','back','move','update'];
+  const toSave=items=>items.filter(x=>DOING.includes(x.kind)).map(({row,id,name,tail,classroom,placement,fresh,apart})=>
+    ({row,...(id?{id}:{}),name,tail,classroom,...(placement?{placement}:{}),...(id?{}:fresh?{fresh:true}:apart?{apart}:{})}));
+  const api={norm,tailOf,plan,choose,toSave,describe,DOING};
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  else root.RosterPlan=api;
+})(this);

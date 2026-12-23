@@ -13,18 +13,20 @@
   };
   const norm=s=>s.toLowerCase().replaceAll('대학교','대').replaceAll('여자대','여대').replace(/[\s()]/g,'');
   const pad=n=>String(n).padStart(2,'0');
-  const dateKey=(m,d)=>(m>=10?'2026':'2027')+'-'+pad(m)+'-'+pad(d);
+  // N학년도 편입 일정은 하반기(7~12월)가 N-1년, 상반기(1~6월)가 N년이다.
+  const dateKey=(year,m,d)=>(m>=7?year-1:year)+'-'+pad(m)+'-'+pad(d);
   const stamp=d=>d.slice(5,7)+'.'+d.slice(-2)+' ('+'일월화수목금토'[new Date(d+'T12:00:00').getDay()]+')';
   const parse=rows=>{
     const entries=[],dates=[];
     let week;
-    if(!rows[0][0].includes('2027학년도'))throw Error();
+    const year=Number(String(rows[0][0]).match(/(20\d\d)학년도/)?.[1]);
+    if(!year)throw Error();
     for(const [i,row] of rows.entries()){
       if(i<5)continue;
       if(/^\d+월\s*\d+일$/.test(row[0])){
         week=Array.from({length:7},(_,j)=>{
           const [,m,d]=row[j*3].match(/^(\d+)월\s*(\d+)일$/);
-          const key=dateKey(+m,+d);
+          const key=dateKey(year,+m,+d);
           if(new Date(key+'T12:00:00').getDay()!==j||dates.includes(key))throw Error();
           dates.push(key);
           return key;
@@ -160,6 +162,8 @@
         esc(w.overlaps.length?w.overlaps.join(' / '):w.names.join(' · '))+'</span></button>').join('')+'</div>':'');
   }
   const shell=()=>`<div class="page-head"><h1>스마트 다이어리</h1><a id="sheetLink" target="_blank" rel="noopener noreferrer">원본 시트 ↗</a><button id="reloadDiary">새로고침</button></div>
+    <div id="diaryMode" class="roster-groups" role="group" aria-label="보기" ${window.SeasonView?'':'hidden'}><button type="button" data-mode="all" aria-pressed="true">대학 일정</button><button type="button" data-mode="branch" aria-pressed="false">우리 분원 학생</button></div>
+    <div id="season" hidden></div><div id="diaryAll">
     <div id="studentSearch" ${window.Academy?'':'hidden'}><label>지원 일정<input type="search" id="scheduleName" autocomplete="off" placeholder="학생 이름 검색"></label><div id="scheduleMatches"></div></div>
     <div id="studentAgenda" aria-live="polite"></div><div id="shareResult" role="status"></div>
     <div class="agenda-bar"><div class="views"><button data-view="month">월별</button><button data-view="list">전체 일정</button></div>
@@ -168,7 +172,7 @@
       <button id="mySchools">☆ 관심 대학</button></div>
     <div id="types"><button data-kind="all">전체</button>${groups.map(([name],i)=>'<button data-kind="'+i+'">'+name+'</button>').join('')}</div>
     <div class="agenda-status"><span id="agendaCount" role="status"></span><span id="sourceState"></span></div>
-    <div class="diary-body"><div id="monthGrid"></div><div id="agenda" aria-label="상세 일정"></div></div>`;
+    <div class="diary-body"><div id="monthGrid"></div><div id="agenda" aria-label="상세 일정"></div></div></div>`;
   const chip=t=>'<span class="event-code" data-kind="'+code(t)+'">'+esc(labels[t]||t)+'</span>';
   function item(e){
     const favorite=favorites.has(e.name);
@@ -230,6 +234,24 @@
     pane.innerHTML=visible.map(([d,items])=>'<h2>'+stamp(d)+' <small>'+items.length+'건</small></h2>'+items.map(item).join('')).join('')+
       (!visible.length||!visible[0][1].length?'<p class="note">'+none+'</p>':'');
   }
+  // 원본 시트를 읽고, 안 되면 저장본을 쓴다. 우리 분원 학생 화면·업무 홈·학생 원서 화면도 같은 일정을 쓴다(10분 동안 다시 읽지 않음).
+  let calendar=null;
+  function loadCalendar(fresh=false){
+    if(!fresh&&calendar&&Date.now()-calendar.at<600000)return calendar.work;
+    const work=(async()=>{
+      snapshot??=await api('diary');
+      try{
+        const res=await fetch('https://docs.google.com/spreadsheets/d/'+snapshot.id+'/gviz/tq?headers=0&range=A1:U400&tqx=out:json&gid='+snapshot.gid,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7000)});
+        const raw=await res.text();
+        if(!res.ok)throw Error();
+        const table=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1)).table;
+        return {result:parse(table.rows.map(r=>Array.from({length:21},(_,i)=>String(r.c[i]?.f??r.c[i]?.v??'').trim()))),live:true};
+      }catch{return {result:parse(snapshot.rows),live:false};}
+    })();
+    calendar={at:Date.now(),work};
+    work.catch(()=>{if(calendar?.work===work)calendar=null;});
+    return work;
+  }
   async function sync(){
     if(studentView){
       if($('reloadDiary').disabled)return;
@@ -250,23 +272,11 @@
     $('reloadDiary').disabled=true;
     $('sourceState').textContent='일정 확인 중…';
     try{
-      snapshot??=await api('diary');
-      const base='https://docs.google.com/spreadsheets/d/'+snapshot.id;
-      source=base+'/edit#gid='+snapshot.gid;
+      const {result,live}=await loadCalendar(true);
+      source='https://docs.google.com/spreadsheets/d/'+snapshot.id+'/edit#gid='+snapshot.gid;
       $('sheetLink').href=source;
-      let result;
-      try{
-        const res=await fetch(base+'/gviz/tq?headers=0&range=A1:U400&tqx=out:json&gid='+snapshot.gid,{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7000)});
-        const raw=await res.text();
-        if(!res.ok)throw Error();
-        const table=JSON.parse(raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1)).table;
-        result=parse(table.rows.map(r=>Array.from({length:21},(_,i)=>String(r.c[i]?.f??r.c[i]?.v??'').trim())));
-        $('sourceState').textContent='시트 조회 '+new Date().toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'});
-      }catch{
-        if(events.length){$('sourceState').textContent='갱신 실패 · 이전 조회 유지';return;}
-        result=parse(snapshot.rows);
-        $('sourceState').textContent='시트 연결 실패 · '+snapshot.checked+' 저장본';
-      }
+      if(!live&&events.length){$('sourceState').textContent='갱신 실패 · 이전 조회 유지';return;}
+      $('sourceState').textContent=live?'시트 조회 '+new Date().toLocaleTimeString('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit'}):'시트 연결 실패 · '+snapshot.checked+' 저장본';
       if(result.basis)$('sourceState').textContent='원본 표기 '+result.basis+' · '+$('sourceState').textContent;
       const hadEvents=events.length>0;
       basis=result.basis;events=result.entries;dates=result.dates;
@@ -296,12 +306,22 @@
   }
   if(studentView){
     panel.innerHTML=shell();
-    for(const id of ['sheetLink','studentSearch','shareResult'])$(id).remove();
+    for(const id of ['sheetLink','studentSearch','shareResult','diaryMode','season'])$(id).remove();
     try{favorites=new Set(JSON.parse(localStorage.getItem(storage())||'[]'));}catch{}
     $('findSchool').oninput=()=>draw(true);
     document.addEventListener('visibilitychange',()=>{if(!document.hidden&&location.hash)sync();});
     sync();
-  }else $('goDiary').onclick=()=>{if(!pending)showDiary();};
+  }else{
+    $('goDiary').onclick=()=>{if(!pending)showDiary();};
+    window.diaryEvents=async()=>(await loadCalendar()).result;
+    window.openSeason=()=>{showDiary();setMode('branch');};
+    window.openDiaryStudent=person=>{setMode('all');openRecord(person);};
+  }
+  function setMode(name){
+    for(const b of $('diaryMode').children)b.setAttribute('aria-pressed',b.dataset.mode===name);
+    $('season').hidden=name!=='branch';$('diaryAll').hidden=name==='branch';
+    if(name==='branch')SeasonView.open();
+  }
   if(!studentView)window.openLinkedDiary=()=>{
     showDiary();
     const parent=window.opener;
@@ -322,6 +342,8 @@
   };
   panel.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.mode){setMode(b.dataset.mode);return;}
+    if(b.closest('#season'))return;  // season.js가 처리한다
     if(b.id==='shareStudent'){sendSchedule('share');return;}
     if(b.id==='revokeStudent'){sendSchedule('revoke');return;}
     if(b.id==='unlinkStudent'){

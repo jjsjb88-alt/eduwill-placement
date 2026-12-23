@@ -1,0 +1,643 @@
+// 학사운영실 화면 회귀 검사. 합성 데이터만 사용한다.
+//   node scripts/verify-academy.mjs [--shots 폴더]
+// academy/를 임시 폴더에 복사하고 academy.js를 scripts/academy-stub.js로 바꾼 뒤
+// 업무 홈·학생 상세·반 출석부·학생 응시 화면을 PC(1280)·휴대폰(390) 폭에서 검사한다.
+import {createServer} from 'node:http';
+import {cp,mkdtemp,readFile,rm,mkdir} from 'node:fs/promises';
+import {createRequire} from 'node:module';
+import {tmpdir} from 'node:os';
+import {join,extname,resolve,sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {deflateRawSync} from 'node:zlib';
+
+const require=createRequire(import.meta.url);
+let chromium;
+try{({chromium}=require('playwright'));}
+catch{console.error('playwright가 필요합니다: npm i --no-save playwright && npx playwright install chromium');process.exit(2);}
+
+const repo=fileURLToPath(new URL('../',import.meta.url));
+const shotArg=process.argv.indexOf('--shots'),shots=shotArg>0?resolve(process.argv[shotArg+1]):'';
+const root=await mkdtemp(join(tmpdir(),'academy-verify-'));
+await cp(join(repo,'academy'),join(root,'academy'),{recursive:true});
+await cp(join(repo,'scripts/academy-stub.js'),join(root,'academy/academy.js'));
+if(shots)await mkdir(shots,{recursive:true});
+
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const server=createServer(async(req,res)=>{
+  let path=decodeURIComponent(new URL(req.url,'http://x').pathname);
+  if(path.endsWith('/'))path+='index.html';
+  const file=resolve(root,'.'+path);
+  if(!file.startsWith(root+sep)){res.writeHead(403).end();return;}
+  try{res.writeHead(200,{'Content-Type':types[extname(file)]||'application/octet-stream'}).end(await readFile(file));}
+  catch{res.writeHead(404).end();}
+});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const base='http://127.0.0.1:'+server.address().port+'/academy/';
+
+// 합성 엑셀(.xlsx) 생성: 공유 문자열·숫자 셀·deflate 압축을 섞어 실제 엑셀 저장 형식을 흉내 낸다.
+function xlsx(rows){
+  const esc=v=>String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const strings=[],sid=v=>{let i=strings.indexOf(v);if(i<0){strings.push(v);i=strings.length-1;}return i;};
+  const colName=i=>String.fromCharCode(65+i);
+  const sheet='<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+
+    rows.map((r,ri)=>'<row r="'+(ri+1)+'">'+r.map((v,ci)=>v===''?'':typeof v==='number'?'<c r="'+colName(ci)+(ri+1)+'"><v>'+v+'</v></c>':'<c r="'+colName(ci)+(ri+1)+'" t="s"><v>'+sid(v)+'</v></c>').join('')+'</row>').join('')+'</sheetData></worksheet>';
+  const files={'[Content_Types].xml':'<Types/>',
+    'xl/workbook.xml':'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="명단" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    'xl/_rels/workbook.xml.rels':'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml':sheet,
+    'xl/sharedStrings.xml':'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+strings.map(v=>'<si><t>'+esc(v)+'</t></si>').join('')+'</sst>'};
+  const locals=[],centrals=[];let offset=0;
+  for(const [name,text] of Object.entries(files)){
+    const raw=Buffer.from(text),data=deflateRawSync(raw),n=Buffer.from(name);
+    const local=Buffer.alloc(30);local.writeUInt32LE(0x04034b50,0);local.writeUInt16LE(8,8);local.writeUInt32LE(data.length,18);local.writeUInt32LE(raw.length,22);local.writeUInt16LE(n.length,26);
+    const central=Buffer.alloc(46);central.writeUInt32LE(0x02014b50,0);central.writeUInt16LE(8,10);central.writeUInt32LE(data.length,20);central.writeUInt32LE(raw.length,24);central.writeUInt16LE(n.length,28);central.writeUInt32LE(offset,42);
+    locals.push(local,n,data);centrals.push(central,n);offset+=30+n.length+data.length;
+  }
+  const cd=Buffer.concat(centrals),end=Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(Object.keys(files).length,8);end.writeUInt16LE(Object.keys(files).length,10);end.writeUInt32LE(cd.length,12);end.writeUInt32LE(offset,16);
+  return Buffer.concat([...locals,cd,end]);
+}
+const results=[];
+const check=(name,ok,detail='')=>{results.push({name,ok:!!ok,detail});};
+// PC와 휴대폰을 동시에 검사한다. 클립보드가 섞이지 않게 브라우저를 따로 띄운다.
+async function run(width,height,tag){
+  const browser=await chromium.launch({env:{...process.env,LC_ALL:'C.UTF-8'}});  // 한글 파일 이름을 그대로 받게
+  try{
+    const context=await browser.newContext({viewport:{width,height}});context.setDefaultTimeout(8000);
+    await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(base).origin});
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('stub: daily-settings')&&!m.text().includes('ERR_FAILED'))errors.push(m.text());});
+    await context.route('**docs.google.com/**',r=>r.abort());  // 일정 원본 시트는 검사에서 부르지 않는다(저장본을 쓴다)
+    const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+    const shot=async name=>{if(shots)await page.screenshot({path:join(shots,tag+'-'+name+'.png'),fullPage:true});};
+    const t=name=>tag+' · '+name;
+
+    // 업무 홈: 반 링크에 오늘 복습 인원
+    await page.goto(base);
+    await page.waitForSelector('#classLinks a');
+    check(t('업무 홈 오늘 복습 인원'),/오늘 복습 2명/.test(await page.textContent('#classLinks')));
+    check(t('업무 홈 가로 넘침 없음'),await overflow()<=0);
+
+    // 학생 상세 › 성적관리 플래너
+    await page.goto(base+'?student=S0001');
+    await page.waitForSelector('.review-plan');
+    const plan=await page.textContent('.review-plan');
+    check(t('학생 플래너 요약'),plan.includes('오답 단어 5개')&&plan.includes('반복 오답 1개'),plan.slice(0,80));
+    check(t('학생 플래너 7일'),(await page.locator('.review-plan .rv-table tbody tr').count())===7);
+    await page.evaluate(()=>{window.print=()=>{window.__sheets=document.querySelectorAll('#review-print .rv-sheet').length;};});
+    await page.click('[data-act=review-print]');
+    check(t('학생 복습지 인쇄 1장'),await page.evaluate(()=>window.__sheets)===1);
+    check(t('복습지 정답 확인'),await page.evaluate(()=>document.querySelector('#review-print .rv-key')?.textContent.includes('abate — 줄다')));
+    await page.click('[data-act=review-copy]');
+    await page.waitForFunction(()=>document.getElementById('feedback').textContent);
+    const message=await page.evaluate(()=>navigator.clipboard.readText());
+    check(t('학생 전달 문구 복사'),message.includes('가상하나 학생 어휘 오답 복습 플래너')&&message.includes('abate(줄다)'),message.slice(0,120));
+    check(t('학생 상세 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생상세');
+
+    // 반 출석부
+    await page.goto(base+'class.html');
+    await page.waitForSelector('#review-summary .rv-top');
+    check(t('반 오답 상위 단어'),/abate\s*2명/.test(await page.textContent('#review-summary')));
+    await page.click('#copy-messages');
+    await page.waitForFunction(()=>/복습 문구/.test(document.getElementById('notice').textContent));
+    const batch=await page.evaluate(()=>navigator.clipboard.readText());
+    check(t('반 전체 문구 일괄 복사'),batch.includes('가상하나')&&batch.includes('가상두리')&&!batch.includes('가상세찌'));
+    await page.click('#copy-retest');
+    await page.waitForFunction(()=>/명단/.test(document.getElementById('notice').textContent));
+    const retest=await page.evaluate(()=>navigator.clipboard.readText());
+    check(t('재시험·미응시 명단'),retest.includes('재시험·미응시 2명')&&retest.includes('가상하나')&&retest.includes('가상세찌'));
+    await page.evaluate(()=>{window.print=()=>{window.__sheets=document.querySelectorAll('#review-print .rv-sheet').length;};});
+    await page.click('#review-print-class');
+    check(t('반 복습지 일괄 인쇄'),await page.evaluate(()=>window.__sheets)===3);
+    check(t('반 출석부 가로 넘침 없음'),await overflow()<=0);
+    await shot('반출석부');
+
+    // 학생 응시: 이전 저장 키 이관과 결과 안내
+    await page.goto(base+'student.html?room=r');
+    await page.evaluate(()=>{sessionStorage.clear();sessionStorage.setItem('bupyeong:r','done');});
+    await page.reload();
+    await page.waitForSelector('.studentcard');
+    const keys=await page.evaluate(()=>[sessionStorage.getItem('class:r'),sessionStorage.getItem('bupyeong:r')]);
+    check(t('이전 입실 키 이관'),keys[0]==='done'&&keys[1]===null,JSON.stringify(keys));
+    const card=await page.textContent('#content');
+    check(t('결과 화면 오답 목록'),card.includes('틀린 단어 2개')&&card.includes('정답 줄다')&&card.includes('내 답 늘다')&&card.includes('미응답')&&!card.includes('부평'),card.slice(0,120));
+    check(t('결과 화면 오답 이스케이프'),(await page.locator('.review-list i').count())===0&&card.includes('<i>vivid</i>'));
+    check(t('결과 화면 복습 일정'),/복습 일정: .+ · .+ · .+/.test(card));
+    await page.evaluate(()=>sessionStorage.setItem('class:r','legacy'));
+    await page.reload();
+    await page.waitForSelector('.review-list');
+    const legacy=await page.textContent('#content');
+    check(t('구형 정답표는 정답 숨김'),legacy.includes('재시험을 통과하면 정답 뜻이 표시됩니다')&&!legacy.includes('정답 줄다'));
+    await shot('학생결과');
+    // 선생님이 낮에 반을 옮기면 마감 안내가 아니라 새 반으로 입실하라고 알려 준다
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent('academy-closed',{detail:'수업 반이 바뀌었습니다. 새 반 수업에 들어가려면 입구 QR을 다시 스캔하거나 새 반 링크로 입실하세요.'})));
+    await page.waitForFunction(()=>/반이 바뀌었습니다/.test(document.getElementById('notice').textContent));
+    check(t('반을 옮긴 학생 폰: 다시 입실 안내'),(await page.locator('#content form').count())===1&&await page.evaluate(()=>!sessionStorage.getItem('class:r')),await page.textContent('#content'));
+
+    // 학생 응시: 고른 답 보존(미응답은 비워 둠)
+    await page.evaluate(()=>{sessionStorage.clear();sessionStorage.setItem('class:r','exam');});
+    await page.reload();
+    await page.waitForSelector('#exam');
+    await page.check('input[name=q1][value="2"]');
+    await page.reload();
+    await page.waitForSelector('#exam');
+    check(t('새로고침 후 답 복원'),await page.isChecked('input[name=q1][value="2"]')&&(await page.textContent('#answered')).startsWith('1 /'));
+    check(t('미응답 문항은 비움'),(await page.locator('input[name=q0]:checked').count())===0);
+    check(t('응시 화면 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생응시');
+    await page.check('input[name=q0][value="0"]');
+    await page.click('#exam button[type=submit]');
+    await page.waitForSelector('.studentcard');
+    check(t('제출 후 임시 답안 삭제'),await page.evaluate(()=>!Object.keys(sessionStorage).some(k=>k.startsWith('draft:'))));
+
+    // 운영 규칙 배포 전: 스위치는 잠기고 안내만 보인다
+    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();localStorage.setItem('stub:kiosk','denied');});
+    await page.goto(base+'class.html');
+    await page.waitForSelector('#kiosk-setting:not([hidden])');
+    check(t('규칙 배포 전 스위치 잠금'),await page.isDisabled('#kiosk-enabled')&&await page.isVisible('#kiosk-unavailable'));
+    await page.goto(base);
+    await page.waitForSelector('#classLinks a');
+    await page.waitForTimeout(300);
+    check(t('규칙 배포 전 업무 홈 오류 없음'),!/자동 열기/.test(await page.textContent('#feedback')));
+    // 입구 태블릿: 반 출석부 스위치 → 오늘 출석 자동 열기
+    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+    await page.goto(base+'class.html');
+    await page.waitForSelector('#kiosk-setting:not([hidden])');
+    check(t('태블릿 스위치 표시(소속 분원)'),!(await page.isChecked('#kiosk-enabled'))&&!(await page.isDisabled('#kiosk-enabled'))&&!(await page.isVisible('#kiosk-unavailable')));
+    await page.check('#kiosk-enabled');
+    await page.waitForFunction(()=>/자동 열기/.test(document.getElementById('notice').textContent));
+    const calls=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]'));
+    let made=await calls();
+    check(t('스위치 켜면 오늘 출석 열기'),made.some(c=>c.route==='kiosk-config'&&c.body.enabled===true)&&made.some(c=>c.route==='class/auto'&&c.body.classroom==='오전반'),JSON.stringify(made));
+    await shot('반출석부-태블릿');
+    // 입구 태블릿 연결: 켜면 연결 버튼이 보이고, 누르면 2분 동안 한 번 쓰는 연결 QR(태블릿 계정·로그인 없음)
+    await page.waitForSelector('#kiosk-actions:not([hidden])');
+    await page.click('#kiosk-pair');
+    await page.waitForSelector('#pair-qr[src]');
+    made=await calls();
+    check(t('입구 태블릿 연결 QR 표시(남은 시간)'),made.some(c=>c.route==='kiosk-pair'&&c.body.branch==='시연'&&c.body.renew===false)&&/^[12]:\d\d 남음$/.test(await page.textContent('#pair-time')),await page.textContent('#pair-time'));
+    check(t('연결 QR 주소: 태블릿 화면 + 분원·토큰만'),await page.evaluate(()=>{const u=new URL(document.getElementById('pair-dialog').dataset.url),h=new URLSearchParams(u.hash.slice(1));
+      return u.pathname.endsWith('/kiosk.html')&&!u.search&&h.get('b')==='시연'&&h.get('p')==='ab'.repeat(16)&&[...h.keys()].length===2;}));
+    check(t('연결 QR 창 가로 넘침 없음'),await overflow()<=0);
+    await shot('반출석부-태블릿연결');
+    page.once('dialog',d=>d.accept());
+    await page.click('#pair-dialog summary');
+    await page.click('#pair-renew');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]').some(c=>c.route==='kiosk-pair'&&c.body.renew===true));
+    check(t('분실·교체: 확인 후 기존 태블릿 끊고 새 연결 QR'),await page.isVisible('#pair-qr[src]'));
+    await page.click('#pair-dialog .pair-buttons form button');
+    const cleared=await page.waitForFunction(()=>!document.getElementById('pair-dialog').open&&!document.getElementById('pair-qr').hasAttribute('src'),null,{timeout:3000}).then(()=>true,()=>false);
+    check(t('연결 QR 창을 닫으면 QR 지움'),cleared,await page.evaluate(()=>JSON.stringify({open:document.getElementById('pair-dialog').open,src:document.getElementById('pair-qr').getAttribute('src')?.slice(0,20)})));
+    // [새 QR]을 두 번 빨리 누르면(요청이 겹침) 마지막 QR만 남는다: 먼저 끝난 1.2초짜리 QR의 시계가 새 QR을 지우면 안 됨
+    await page.click('#kiosk-pair');
+    await page.waitForSelector('#pair-qr[src]');
+    await page.evaluate(()=>localStorage.setItem('stub:pairMs','1200,120000'));
+    await page.evaluate(()=>{const b=document.getElementById('pair-again');b.click();b.click();});
+    await page.waitForTimeout(2500);
+    check(t('새 QR 두 번 누름: 마지막 QR 유지(먼저 받은 QR 시계가 지우지 않음)'),await page.isVisible('#pair-qr[src]')&&/^[12]:\d\d 남음$/.test(await page.textContent('#pair-time')),await page.textContent('#pair-time'));
+    await page.click('#pair-dialog .pair-buttons form button');
+    await page.evaluate(()=>localStorage.removeItem('stub:pairMs'));
+
+    // 업무 홈 로그인 시 자동 열기
+    await page.evaluate(()=>{localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');});
+    await page.goto(base);
+    await page.waitForFunction(()=>/오늘 출석 자동 열기/.test(document.getElementById('feedback').textContent));
+    made=await calls();
+    check(t('업무 홈 로그인 시 자동 열기'),made.filter(c=>c.route==='class/auto').length===1,JSON.stringify(made));
+    await page.evaluate(()=>localStorage.setItem('stub:calls','[]'));
+    await page.goto(base);
+    await page.waitForSelector('#classLinks a');
+    await page.waitForTimeout(300);
+    check(t('같은 날 업무 홈을 다시 열면 반복 안 함'),!(await calls()).some(c=>c.route==='class/auto'));
+    // 켜 둔 업무 홈: 다시 볼 때 오늘 기록이 없으면(밤새 켜 두어 날짜가 바뀜) 자동 열기, 같은 날은 반복 안 함
+    await page.evaluate(()=>{localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');document.dispatchEvent(new Event('visibilitychange'));});
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]').some(c=>c.route==='class/auto'));
+    check(t('켜 둔 업무 홈: 날짜가 바뀌면 다시 볼 때 자동 열기'),(await calls()).filter(c=>c.route==='class/auto').length===1);
+    await page.evaluate(()=>{localStorage.setItem('stub:calls','[]');document.dispatchEvent(new Event('visibilitychange'));});
+    await page.waitForTimeout(300);
+    check(t('켜 둔 업무 홈: 같은 날 다시 볼 때 반복 안 함'),!(await calls()).some(c=>c.route==='class/auto'));
+    // PC 시계가 틀리면 열지도 정리하지도 않고 알린다
+    await page.evaluate(()=>{localStorage.setItem('stub:day','2020-01-01');localStorage.setItem('stub:calls','[]');for(const k of ['attendance-auto:시연','attendance-sweep:시연'])localStorage.removeItem(k);});
+    await page.reload();await page.waitForFunction(()=>/실제 날짜\(2020-01-01\)/.test(document.getElementById('feedback').textContent));
+    await page.waitForTimeout(150);
+    check(t('PC 날짜가 실제와 다르면 자동 열기·결석 정리를 멈춤'),!(await calls()).some(c=>/class\/(auto|sweep)/.test(c.route)));
+    await page.evaluate(()=>localStorage.removeItem('stub:day'));
+    await page.evaluate(()=>{localStorage.setItem('stub:kiosk','0');localStorage.setItem('stub:calls','[]');localStorage.removeItem('attendance-auto:시연');});
+    await page.goto(base);
+    await page.waitForSelector('#classLinks a');
+    await page.waitForTimeout(300);
+    check(t('태블릿 꺼진 분원은 자동 열기 안 함'),!(await calls()).some(c=>c.route==='class/auto'));
+
+    // 입구 태블릿 화면: 연결 전에는 연결 방법 안내(로그인 칸 없음)
+    await page.evaluate(()=>{localStorage.removeItem('academy-kiosk');window.__rotated=0;});
+    await page.goto(base+'kiosk.html');
+    await page.waitForSelector('.kiosk-pair');
+    check(t('태블릿 연결 전: 연결 방법 안내·로그인 칸 없음'),/입구 태블릿 연결/.test(await page.textContent('#kiosk'))&&!(await page.$('#kiosk input')));
+    check(t('태블릿 연결 안내 가로 넘침 없음'),await overflow()<=0);
+    await shot('입구태블릿-연결안내');
+    // 시간이 지난(또는 이미 쓴) 연결 QR
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'kiosk.html#b=시연&p='+'e'.repeat(32));
+    await page.waitForFunction(()=>/시간이 지났거나/.test(document.getElementById('notice').textContent));
+    check(t('지난 연결 QR: 새 QR 안내·연결 안 됨'),await page.isVisible('.kiosk-pair')&&!(await page.evaluate(()=>localStorage.getItem('academy-kiosk'))));
+    // 교직원 화면의 연결 QR을 태블릿 카메라로 스캔
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'kiosk.html#b=시연&p='+'ab'.repeat(16));
+    await page.waitForSelector('.kiosk-qr');
+    check(t('연결 QR 스캔 → 바로 출석 QR 표시'),/QR을 스캔하세요/.test(await page.textContent('#kiosk'))&&/시연 입구 태블릿/.test(await page.textContent('.kiosk-foot')));
+    await page.waitForTimeout(500);
+    check(t('연결 완료 안내가 QR 교체 뒤에도 남음(성공 표시)'),/연결했습니다/.test(await page.textContent('#notice'))&&await page.evaluate(()=>document.getElementById('notice').classList.contains('ok')),await page.textContent('#notice'));
+    check(t('연결값은 이 기기에만 저장·주소창의 토큰은 지움'),await page.evaluate(()=>{const v=JSON.parse(localStorage.getItem('academy-kiosk')||'{}');
+      return v.branch==='시연'&&v.tablet==='cd'.repeat(16)&&!location.hash&&window.__claimed?.token==='ab'.repeat(16);}));
+    check(t('태블릿 접속 시 연결값으로 QR 교체 요청'),await page.evaluate(()=>window.__rotated>=1&&window.__rotatedWith==='cd'.repeat(16)&&window.__watched?.tablet==='cd'.repeat(16)));
+    check(t('태블릿 화면 가로 넘침 없음'),await overflow()<=0);
+    check(t('태블릿 화면에 로그아웃·버튼 없음(지나가던 학생이 끌 수 없음)'),!(await page.$('.kiosk-foot button'))&&!(await page.$('#logout')));
+    await shot('입구태블릿');
+    await page.reload();
+    await page.waitForSelector('.kiosk-qr');
+    check(t('다시 켜도 연결 유지'),/QR을 스캔하세요/.test(await page.textContent('#kiosk')));
+    // 이미 연결된 태블릿에서 지난 연결 QR을 스캔: 기존 연결로 계속 표시하고 그 안내가 바로 사라지지 않는다
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'kiosk.html#b=시연&p='+'e'.repeat(32));
+    await page.waitForSelector('.kiosk-qr');
+    await page.waitForTimeout(500);
+    check(t('연결된 태블릿에서 지난 연결 QR: 기존 연결 유지·안내 남음'),/시간이 지났거나/.test(await page.textContent('#notice'))&&!(await page.evaluate(()=>document.getElementById('notice').classList.contains('ok')))&&/기존 연결/.test(await page.textContent('#notice'))&&JSON.parse(await page.evaluate(()=>localStorage.getItem('academy-kiosk'))).tablet==='cd'.repeat(16));
+    // 다른 탭이 새로 연결해 저장했으면, 이 탭의 연결이 거부돼도 새 연결을 지우지 않고 그 연결로 바꾼다
+    await page.evaluate(()=>{localStorage.setItem('academy-kiosk',JSON.stringify({branch:'시연',tablet:'ef'.repeat(16)}));window.__kioskFail(Object.assign(Error('denied'),{code:'permission-denied'}));});
+    const adopted=await page.waitForFunction(()=>window.__watched?.tablet==='ef'.repeat(16),null,{timeout:3000}).then(()=>true,()=>false);
+    check(t('다른 탭의 새 연결: 지우지 않고 그 연결로 표시'),adopted&&JSON.parse(await page.evaluate(()=>localStorage.getItem('academy-kiosk')||'{}')).tablet==='ef'.repeat(16)&&!(await page.$('.kiosk-pair')));
+    await page.evaluate(()=>localStorage.setItem('academy-kiosk',JSON.stringify({branch:'시연',tablet:'cd'.repeat(16)})));
+    // 서버 응답이 없으면(와이파이 연결 전) 연결을 지우지 않고 불러오는 중 안내
+    await page.evaluate(()=>localStorage.setItem('stub:silent','1'));
+    await page.reload();
+    await page.waitForTimeout(500);
+    check(t('서버 응답 전: 불러오는 중 안내·연결 유지'),/불러오는 중/.test(await page.textContent('#kiosk'))&&!!(await page.evaluate(()=>localStorage.getItem('academy-kiosk'))));
+    await page.evaluate(()=>localStorage.removeItem('stub:silent'));
+    // QR이 바뀌지 않으면(교체 실패·연결 끊김) 입실 가능 시간이 끝나기 전에 화면에 알린다
+    await page.evaluate(()=>localStorage.setItem('stub:every','400'));
+    await page.reload();
+    await page.waitForSelector('.kiosk-qr');
+    const frozen=await page.waitForFunction(()=>/바뀌지 않고 있습니다/.test(document.getElementById('clock')?.textContent||''),null,{timeout:4000}).then(()=>true,()=>false);
+    check(t('QR이 바뀌지 않으면 QR 아래에 인터넷 확인 안내'),frozen,await page.textContent('#clock'));
+    await page.evaluate(()=>localStorage.removeItem('stub:every'));
+    await page.reload();
+    await page.waitForSelector('.kiosk-qr');
+    // 교직원이 새로 연결해(분실·교체) 이 태블릿의 연결값이 거부되면 끊김 안내
+    await page.evaluate(()=>localStorage.setItem('stub:gone','1'));
+    await page.reload();
+    await page.waitForSelector('.kiosk-pair');
+    check(t('연결이 바뀐 태블릿: 끊김 안내·저장값 삭제'),/연결이 끊겼습니다/.test(await page.textContent('#notice'))&&!(await page.evaluate(()=>localStorage.getItem('academy-kiosk'))));
+    await page.evaluate(()=>localStorage.removeItem('stub:gone'));
+
+    // 학생: 기억된 반이 없는 폰이 태블릿 QR을 스캔
+    const roomId='a'.repeat(40),hash='#code=135790&n=0123456789abcdef';
+    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+    await page.goto(base+'student.html?branch=시연&v=2&kiosk=1#code=135790&n=eeeeeeeeeeeeeeee');  // 입력하는 사이 시간이 지나는 QR
+    await page.waitForSelector('#login');
+    check(t('처음 폰도 태블릿 QR에서 바로 입력'),await page.isVisible('#name')&&(await page.inputValue('#attendance-code'))==='135790'&&/입구 태블릿 QR을 읽었습니다/.test(await page.textContent('#content')));
+    await page.fill('#name','가상하나');
+    await page.fill('#tail','0000');
+    await page.click('#login button[type=submit]');
+    await page.waitForFunction(()=>/QR 유효 시간/.test(document.getElementById('notice').textContent));
+    check(t('QR 시간 초과 시 입력 내용 보관'),await page.evaluate(()=>JSON.parse(localStorage.getItem('academy-draft:시연')||'null')?.pin==='n:가상하나:0000'));
+    // 같은 탭에서 다시 스캔(주소의 #만 바뀜) → 입력 없이 바로 입실
+    await Promise.all([page.waitForURL(/room=a{40}/),page.evaluate(()=>{location.hash='code=135790&n=0123456789abcdef';})]);
+    const first=await page.evaluate(r=>[JSON.parse(localStorage.getItem('academy-device:시연')||'null'),JSON.parse(sessionStorage.getItem('stub:join')),sessionStorage.getItem('class:'+r),localStorage.getItem('academy-draft:시연')],roomId);
+    check(t('다시 스캔하면 바로 입실·내 반 이동·기억'),first[0]?.room===roomId&&first[1].room===''&&first[1].nonce==='0123456789abcdef'&&first[1].pin==='n:가상하나:0000'&&first[3]===null,JSON.stringify(first));
+    await page.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
+    // 반 링크로 한 번 입실하며 이 폰 기억하기
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2'+hash);
+    await page.waitForSelector('#login');
+    check(t('태블릿 QR 인증번호 자동 입력'),(await page.inputValue('#attendance-code'))==='135790'&&await page.isChecked('#remember'));
+    check(t('입실 화면 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생입실');
+    check(t('기본 입실은 이름·뒷자리'),await page.isVisible('#name')&&await page.isVisible('#tail')&&!(await page.isVisible('#pin')));
+    await page.fill('#name',' 가상 하나 ');
+    await page.fill('#tail','0000');
+    await page.click('#login button[type=submit]');
+    await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
+    const saved=await page.evaluate(()=>[JSON.parse(localStorage.getItem('academy-device:시연')||'null'),JSON.parse(sessionStorage.getItem('stub:join'))]);
+    check(t('이 폰 기억하기 저장'),saved[0]?.room===roomId&&saved[0]?.pin==='n:가상하나:0000'&&saved[1].pin==='n:가상하나:0000'&&saved[1].nonce==='0123456789abcdef'&&saved[1].code==='135790',JSON.stringify(saved));
+    // 다음 날: 태블릿 QR을 스캔하면 기억된 학생 이름 버튼이 나오고 한 번 누르면 입실(친구 폰을 빌린 경우 엉뚱한 학생으로 바로 입실되지 않게)
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'student.html?branch=시연&v=2&kiosk=1'+hash);
+    await page.waitForSelector('#login');
+    await page.waitForTimeout(200);
+    const quick=await page.textContent('#login button[type=submit]');
+    check(t('기억된 폰: 이름 버튼 표시(자동 입실 안 함)'),/가상하나 학생으로 입실/.test(quick)&&!(await page.isVisible('#name'))&&!(await page.evaluate(()=>sessionStorage.getItem('stub:join'))),quick);
+    check(t('기억된 폰 화면 가로 넘침 없음'),await overflow()<=0);
+    await shot('학생입실-기억된폰');
+    await Promise.all([page.waitForURL(/room=a{40}/),page.click('#login button[type=submit]')]);
+    const auto=await page.evaluate(()=>[location.search,JSON.parse(sessionStorage.getItem('stub:join')),location.hash]);
+    check(t('이름 버튼 한 번으로 입실·내 반 이동'),auto[0].includes('room='+roomId)&&auto[1].pin==='n:가상하나:0000'&&auto[1].nonce==='0123456789abcdef'&&!auto[2],JSON.stringify(auto));
+    // 친구 폰을 빌린 학생: '다른 학생이에요' → 빈 입력 칸, 기억하기 꺼짐(주인 폰의 기억을 덮어쓰지 않음)
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'student.html?branch=시연&v=2&kiosk=1'+hash);
+    await page.waitForSelector('#switch-mode');
+    await page.click('#switch-mode');
+    check(t('다른 학생이에요: 빈 입력·기억하기 꺼짐'),await page.isVisible('#name')&&(await page.inputValue('#name'))===''&&!(await page.isChecked('#remember'))&&(await page.inputValue('#attendance-code'))==='135790');
+    // 다른 학생이 이 폰으로 입실: 기억을 바꾸기 전에 묻고, 취소하면 그대로
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2#code=135790');
+    await page.waitForSelector('#login');
+    await page.fill('#name','가상두리');
+    await page.fill('#tail','0001');
+    let asked='';
+    page.once('dialog',d=>{asked=d.message();d.dismiss();});
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('.device-note');
+    check(t('다른 학생 입실 시 기억 변경 확인'),/가상 ?하나/.test(asked)&&asked.includes('가상두리')&&await page.evaluate(()=>JSON.parse(localStorage.getItem('academy-device:시연')).pin==='n:가상하나:0000'),asked);
+    check(t('결과 화면에 기억된 학생 표시'),/가상 ?하나/.test(await page.textContent('.device-note')));
+    await shot('학생결과-기억');
+    await page.click('#forget');
+    check(t('기억 지우기'),await page.evaluate(()=>localStorage.getItem('academy-device:시연')===null));
+    const rememberAgain=()=>page.evaluate(r=>localStorage.setItem('academy-device:시연',JSON.stringify({room:r,pin:'n:가상하나:0000',name:'가상하나',tail:'0000'})),roomId);
+    // 기억하기 끄면 지움
+    await rememberAgain();
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');  // 같은 주소+해시만 바꾸면 새로 열리지 않는다
+    await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2#code=135790');
+    await page.waitForSelector('#login');
+    await page.uncheck('#remember');
+    await page.click('#login button[type=submit]');
+    await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
+    check(t('기억하기 끄면 저장 삭제'),await page.evaluate(()=>localStorage.getItem('academy-device:시연')===null));
+    // 뒷자리 미등록 학생: 입실번호로 전환(이름으로 기억된 값이 입실번호 칸에 들어가지 않음)
+    await rememberAgain();
+    await page.evaluate(()=>sessionStorage.clear());
+    await page.goto(base+'kiosk.css');
+    await page.goto(base+'student.html?branch=시연&room='+roomId+'&v=2#code=135790');
+    await page.waitForSelector('#switch-mode');
+    await page.click('#switch-mode');
+    check(t('입실번호 전환 시 인증번호 유지'),await page.isVisible('#pin')&&!(await page.isVisible('#name'))&&(await page.inputValue('#attendance-code'))==='135790'&&(await page.inputValue('#pin'))==='');
+    await page.fill('#pin','P0000');
+    await page.click('#login button[type=submit]');
+    await page.waitForFunction(()=>sessionStorage.getItem('stub:join'));
+    check(t('입실번호로 입실'),await page.evaluate(()=>JSON.parse(sessionStorage.getItem('stub:join')).pin==='P0000'));
+
+    // 반 출석부: 뒷자리 일괄 등록
+    await page.goto(base+'class.html');
+    await page.waitForSelector('#tail-setting:not([hidden])');
+    check(t('뒷자리 등록 현황'),(await page.textContent('#tail-count')).includes('1 / 3명')&&(await page.locator('.no-tail').count())===2);
+    check(t('이름·뒷자리 중복 표시'),(await page.textContent('#rows')).includes('이름·뒷자리 중복'));
+    await page.click('#rows button[data-id=S0001]');
+    await page.waitForSelector('#code[open]');
+    check(t('입실번호 안내: 이름 입실 학생'),(await page.textContent('#pin-tail')).includes('입실번호로는 입실되지 않습니다'));
+    await page.click('#code button');
+    await page.click('#tail-setting summary');
+    // 엑셀 파일로 불러오기: 제목 줄 아래 머리글, 보호자 번호 열은 건너뜀, 숫자 셀(앞자리 0 빠짐)도 끝 4자리
+    await page.setInputFiles('#tail-file',{name:'명단.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer:xlsx([['오전반 명단'],['학생번호','이름','보호자 연락처','휴대폰'],['S0001','가상하나','000-0000-9999','000-0000-0000'],['S0002','가상 두리','000-0000-9998',1000000001],['S0003','가상세찌','','']])});
+    await page.waitForFunction(()=>document.getElementById('tail-text').value);
+    const fromXlsx=await page.inputValue('#tail-text');
+    check(t('엑셀 파일 불러오기'),fromXlsx==='가상하나 0000\n가상 두리 0001',JSON.stringify(fromXlsx));
+    check(t('엑셀 번호 없는 학생 안내'),/2명을 읽었습니다/.test(await page.textContent('#notice'))&&/건너뜀: 가상세찌/.test(await page.textContent('#notice')));
+    check(t('엑셀: 읽은 열 이름 안내'),/"휴대폰" 열에서/.test(await page.textContent('#notice')));
+    // 보호자 번호 열만 있거나 번호 열이 여럿이면 추측하지 않는다
+    await page.setInputFiles('#tail-file',{name:'보호자.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer:xlsx([['이름','어머니 휴대폰'],['가상하나','000-0000-7777']])});
+    await page.waitForFunction(()=>/학생 본인 전화번호 열/.test(document.getElementById('notice').textContent));
+    check(t('엑셀: 보호자 번호만 있으면 거부'),(await page.inputValue('#tail-text'))===fromXlsx);
+    await page.setInputFiles('#tail-file',{name:'여러열.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer:xlsx([['이름','휴대폰','연락처2'],['가상하나','000-0000-7777','000-0000-6666']])});
+    await page.waitForFunction(()=>/전화번호 열이 여러 개/.test(document.getElementById('notice').textContent));
+    check(t('엑셀: 번호 열이 여럿이면 거부'),(await page.inputValue('#tail-text'))===fromXlsx);
+    // 머리글 없는 CSV(BOM)
+    await page.setInputFiles('#tail-file',{name:'명단.csv',mimeType:'text/csv',buffer:Buffer.from('\uFEFF가상하나,"000-0000-0002"\r\n가상두리,000-0000-0003\r\n')});
+    await page.waitForFunction(()=>document.getElementById('tail-text').value.includes('0002'));
+    check(t('CSV 파일 불러오기(머리글 없음)'),(await page.inputValue('#tail-text'))==='가상하나 0002\n가상두리 0003');
+    await page.setInputFiles('#tail-file',{name:'old.xls',mimeType:'application/vnd.ms-excel',buffer:Buffer.from('x')});
+    await page.waitForFunction(()=>/xlsx/.test(document.getElementById('notice').textContent));
+    check(t('구형 xls 안내'),/다른 이름으로 저장/.test(await page.textContent('#notice')));
+    await page.fill('#tail-text','가상두리 000-0000-0001\n없는이름 0002\n가상세찌');
+    await page.click('#save-tails');
+    await page.waitForFunction(()=>/입실 확인/.test(document.getElementById('notice').textContent));
+    const tailNote=await page.textContent('#notice');
+    check(t('뒷자리 일괄 저장 결과'),tailNote.includes('반에 없는 이름: 없는이름')&&tailNote.includes('뒷자리 없음: 가상세찌')&&tailNote.includes('이름·뒷자리가 같아 입실번호로 입실: 가상세찌'),tailNote);
+    const sent=await page.evaluate(()=>JSON.parse(localStorage.getItem('stub:tails')||'null'));
+    check(t('뒷자리 일괄 요청'),sent?.classroom==='오전반'&&sent.text.includes('가상두리'));
+    check(t('반 출석부 가로 넘침 없음(등록 열림)'),await overflow()<=0);
+    await shot('반출석부-뒷자리');
+
+    // ── 학생 명부: 표·여러 명 선택·명단 불러오기
+    {
+    const calls=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]'));
+    const last=async route=>(await calls()).filter(c=>c.route===route).at(-1)?.body;
+    const said=text=>page.waitForFunction(t=>document.getElementById('feedback').textContent.includes(t),text);
+    const openRoster=async()=>{await page.goto(base);await page.waitForSelector('#classLinks a');await page.click('#goStudents');await page.waitForSelector('.roster table');};
+    await openRoster();
+    check(t('명부: 재원생 표'),(await page.locator('.roster tbody tr').count())===3&&/재원 3/.test(await page.textContent('.roster-bar')));
+    check(t('명부: 이번 달 출석률·결석'),/%/.test(await page.textContent('.roster tbody tr:nth-child(1)')));
+    check(t('명부: 뒷자리 없는 학생 표시'),/미등록/.test(await page.textContent('.roster tr:has([data-pick=S0002])')));
+    await page.check('#roster-all');
+    check(t('명부: 모두 고르기'),/3명 선택/.test(await page.textContent('.roster-pick')));
+    await page.uncheck('[data-pick=S0001]');await page.uncheck('[data-pick=S0003]');
+    await page.click('[data-roster=move]');await said('옮길 반');
+    await page.fill('#roster-to','오후');
+    await page.evaluate(()=>window.dispatchEvent(new Event('academy-changed')));await page.waitForTimeout(120);
+    check(t('명부: 반을 적는 동안 다시 그리지 않음'),await page.evaluate(()=>document.activeElement?.id==='roster-to'&&document.activeElement.value==='오후'));
+    await page.fill('#roster-to','오후반');await page.click('[data-roster=move]');await said('오후반으로 옮겼습니다');
+    check(t('명부: 고른 학생만 반 이동'),JSON.stringify((await last('roster-move')).ids)==='["S0002"]'&&/오늘 이미 연 수업에도/.test(await page.textContent('#feedback')));
+    check(t('명부: 저장 뒤 선택 해제'),!(await page.isVisible('.roster-pick')));
+    await page.check('[data-pick=S0003]');await page.click('.roster-pick [data-state=퇴원]');
+    check(t('퇴원: 확인 안내'),/가상세찌.*기록은 그대로/.test(await page.textContent('#dialogbody')));
+    await page.fill('#leave-reason','가상 사유');await page.click('[data-roster=leave-go]');await said('퇴원 처리했습니다');
+    check(t('퇴원: 재원 표에서 빠짐'),(await page.locator('.roster tbody tr').count())===2);
+    await page.click('[data-group-of="휴원·퇴원"]');
+    check(t('퇴원: 휴원·퇴원 목록에 날짜와 사유'),/가상세찌[\s\S]*퇴원[\s\S]*가상 사유/.test(await page.textContent('.roster tbody')));
+    check(t('퇴원: 왼쪽 목록은 이름으로 찾을 때만'),!/가상세찌/.test(await page.textContent('#list')));
+    await page.fill('#search','세찌');check(t('퇴원: 이름으로 찾기'),/가상세찌/.test(await page.textContent('#list')));
+    await page.click('.roster-name');await page.waitForSelector('#enroll');
+    check(t('퇴원 학생 상세: 다시 등록'),/마지막 반 오전반/.test(await page.textContent('#panel .readonly'))&&/다시 등록/.test(await page.textContent('#enroll button'))&&!(await page.isVisible('#att')));
+    await page.click('#enroll button');await said('학생 기록을 저장했습니다');
+    await page.waitForSelector('#att');check(t('다시 등록 → 출결 입력 가능'),await page.isVisible('#att'));
+    check(t('명부 가로 넘침 없음'),await overflow()<=0);
+    await openRoster();await shot('명부');
+
+    // 명단 불러오기: 엑셀 → 저장 전 확인 → 저장
+    await page.click('#profile [data-roster=import]');
+    await page.click('[data-roster=check]');await page.waitForFunction(()=>/엑셀 파일을 고르거나/.test(document.getElementById('import-note').textContent));
+    check(t('불러오기: 빈 입력 안내가 창 안에 보임'),await page.isVisible('#import-note'));
+    await page.setInputFiles('#import-file',{name:'재원생.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      buffer:xlsx([['가상 재원생 명단'],['번호','이름','수강반','학생 휴대폰','보호자 연락처'],[1,'가상하나','오전반','000-0000-0001','000-0000-9999'],[2,'가상두리','오후반',2220002,''],[3,'가상넷','오후반','000-0000-0004',''],[4,'가상 넷','오후반','000-0000-0004',''],[5,'가상일곱','','000-0000-0007','']])});
+    const noted=text=>page.waitForFunction(x=>(document.getElementById('import-note')?.textContent||'').includes(x),text);
+    await page.click('[data-roster=check]');await noted('반이 없는 학생이 1명');
+    check(t('불러오기: 반이 없으면 물어봄'),await page.isVisible('#import-room'));
+    await page.fill('#import-room','새벽반');await page.click('[data-roster=check]');await page.waitForSelector('.roster-preview');
+    const sum=await page.textContent('.roster-sum'),table=await page.textContent('.roster-preview');
+    check(t('불러오기: 할 일 요약'),/확인 필요 1/.test(sum)&&/새 학생 2/.test(sum)&&/정보 추가 1/.test(sum)&&/건너뜀 1/.test(sum),sum);
+    check(t('불러오기: 배치상담 연결과 중복 안내'),/배치상담 연결/.test(table)&&/명단에 두 번 있음/.test(table),table.slice(0,300));
+    check(t('불러오기: 확인 필요한 학생은 빼고 저장한다고 알림'),/3명 저장/.test(await page.textContent('[data-roster=save]'))&&/확인 필요 1명은 저장하지 않습니다/.test(await page.textContent('.roster-go')));
+    await page.selectOption('[data-choose="2"]',{label:'같은 학생: 가상두리 · 뒷자리 없음 · 오전반'});
+    check(t('불러오기: 같은 학생으로 고르면 반 이동'),/오전반 → 오후반 · 뒷자리 등록/.test(await page.textContent('.roster-preview'))&&/4명 저장/.test(await page.textContent('[data-roster=save]')));
+    check(t('불러오기: 명단에 없는 재원생'),/이 명단에 없는 재원생 1명/.test(await page.textContent('.roster-missing')));
+    check(t('불러오기 창 가로 넘침 없음'),await page.evaluate(()=>{const d=document.getElementById('dialog');return d.scrollWidth-d.clientWidth;})<=0);
+    await shot('명단-저장전확인');
+    await page.click('[data-roster=save]');await said('새 학생 2명 · 반 이동·등록 1명 · 정보 추가 1명을 저장했습니다');
+    const list=(await last('roster-save')).rows;
+    check(t('불러오기: 뒷 4자리만 보냄 · 보호자 번호 안 씀'),list.length===4&&list.every(r=>/^\d{4}$/.test(r.tail))&&!JSON.stringify(list).includes('9999'),JSON.stringify(list));
+    check(t('불러오기: 새 반까지 표에 보임'),/새벽반/.test(await page.textContent('.roster tbody')));
+    // 옛 명단에 이관한 학생이 남아 있으면 건너뛰고 알린다
+    await page.click('#profile [data-roster=import]');await page.fill('#import-text','가상이관 000-0000-0088 오전반');await page.click('[data-roster=check]');await page.waitForSelector('.roster-preview');
+    await page.evaluate(()=>localStorage.setItem('stub:kiosk','1'));   // 태블릿 분원은 저장한 뒤 오늘 출석도 연다
+    await page.click('[data-roster=save]');await said('오늘 출석도 열었습니다: 오전반');
+    check(t('불러오기: 이관한 학생을 건너뛴 안내가 출석 안내에 덮이지 않음'),/이관된 학생은 건너뛰었습니다: 가상이관/.test(await page.textContent('#feedback')));
+    await page.evaluate(()=>localStorage.setItem('stub:kiosk','0'));
+    // 이름만 같은 학생은 직원이 고른다
+    await page.click('#profile [data-roster=import]');await page.fill('#import-text','가상두리\t\t오후반\n가상하나 000-0000-0099 오전반');await page.click('[data-roster=check]');await page.waitForSelector('.roster-preview');
+    check(t('불러오기: 이름만 같으면 확인 필요'),/확인 필요 1/.test(await page.textContent('.roster-sum'))&&/뒷자리가 다른 학생이 있습니다/.test(await page.textContent('.roster-preview')),await page.textContent('.roster-sum'));
+    await page.selectOption('[data-choose="2"]',{label:'같은 학생: 가상하나 · 끝 0001 · 오전반'});
+    check(t('불러오기: 같은 학생으로 고르면 뒷자리 변경'),/뒷자리 0001 → 0099/.test(await page.textContent('.roster-preview')));
+    await page.click('#dialog .cross');
+    // 배치상담 명단
+    await page.click('#profile [data-roster=import]');await page.click('[data-source=placement]');await page.waitForSelector('.roster-directory');
+    check(t('배치상담 명단: 연결되지 않은 학생만'),!/가상넷/.test(await page.textContent('.roster-directory'))&&/가상다섯/.test(await page.textContent('.roster-directory')));
+    await page.fill('#directory-find','다섯');await page.check('#directory-all');await page.fill('#import-room','오후반');await page.click('[data-roster=check-directory]');await page.waitForSelector('.roster-preview');
+    await page.click('[data-roster=save]');await said('새 학생 1명을 저장했습니다');
+    check(t('배치상담 명단: 찾은 학생만 등록 · 연결 번호'),(await last('roster-save')).rows.length===1&&(await last('roster-save')).rows[0].placement==='3'.repeat(64));
+
+    // ── 학생 상세: 이름 고치기·성적 고치기
+    await page.goto(base+'?student=S0001');await page.waitForSelector('[data-regrade]');
+    check(t('성적: 직접 입력만 고치기 단추'),(await page.locator('[data-regrade]').count())===1);
+    await page.click('[data-regrade]');await page.fill('#regrade [name=score]','85');await page.click('[data-roster=regrade-go]');await said('성적을 고쳤습니다');
+    check(t('성적 고치기'),(await last('regrade')).was==='70/100'&&/85/.test(await page.textContent('#panel table')));
+    page.once('dialog',d=>d.accept());
+    await page.waitForFunction(()=>!document.getElementById('dialog').open);await page.click('[data-regrade]');await page.click('[data-roster=regrade-del]');await said('성적을 지웠습니다');
+    await page.waitForFunction(()=>!document.querySelector('[data-regrade]'));check(t('성적 지우기'),!(await page.locator('[data-regrade]').count()));
+    await page.click('[data-tab="1"]');await page.click('summary:has-text("이름·전형 고치기")');await page.fill('#basic [name=name]','가상한나');await page.selectOption('#basic [name=track]','학사');await page.click('#basic button');
+    await said('오늘 이미 연 수업에도');check(t('이름·전형 고치기'),(await page.textContent('#profile h1'))==='가상한나');
+    await page.fill('#att [name=date]',new Date(Date.now()+9*36e5-5*864e5).toISOString().slice(0,10));await page.selectOption('#att [name=state]','결석');await page.selectOption('#att [name=reason]','병결');await page.click('#att button');await said('학생 기록을 저장했습니다');
+    check(t('학생 상세 출결 사유'),(await last('student')).reason==='병결'&&/결석 · 병결/.test(await page.textContent('#panel table')));
+    // 잘못 남은 출결을 학생 상세에서 지운다(반을 옮겨 앞 반 출석부에 보이지 않는 학생)
+    const fifth=new Date(Date.now()+9*36e5-5*864e5).toISOString().slice(0,10);
+    await page.fill('#att [name=date]',fifth);await page.selectOption('#att [name=state]','');await page.click('#att button');await page.waitForFunction(()=>!/결석 · 병결/.test(document.querySelector('#panel table')?.textContent||''));
+    check(t('학생 상세: 출결 기록 지우기'),(await last('student')).state===''&&(await last('student')).date===fifth);
+
+    // ── 반 출석부: 출결 칸·결석 일괄·마감 안내·월간 출석표
+    const kday=n=>new Date(Date.now()+9*36e5-n*864e5).toISOString().slice(0,10);
+    await page.evaluate(()=>localStorage.setItem('stub:opened','1'));
+    await page.goto(base+'class.html');await page.waitForSelector('#rows select');
+    check(t('출결 칸: 입실 시각과 출석'),(await page.inputValue('[data-attend=S0001]'))==='출석'&&/08:5\d/.test(await page.textContent('#rows tr:first-child')));
+    await page.selectOption('[data-attend=S0002]','결석:병결');await page.waitForFunction(()=>document.querySelector('[data-attend=S0002]')?.value==='결석:병결');
+    const mark=await last('student');check(t('출결 칸: 고르면 바로 저장'),mark.state==='결석'&&mark.reason==='병결'&&mark.lesson==='오전반');
+    // 다른 학생이 입실해 명단이 바뀌어도 고르고 있는 출결 칸은 그대로 두고, 칸을 벗어나면 새로 그린다.
+    await page.focus('[data-attend=S0003]');
+    await page.evaluate(()=>{window.__cell=document.querySelector('[data-attend=S0003]');window.dispatchEvent(new Event('academy-changed'));});await page.waitForTimeout(120);
+    check(t('출결 칸: 고르는 동안 표를 다시 그리지 않음'),await page.evaluate(()=>window.__cell.isConnected&&document.activeElement===window.__cell));
+    await page.evaluate(()=>document.activeElement.blur());await page.waitForFunction(()=>!window.__cell.isConnected);
+    check(t('출결 칸: 벗어나면 새로 그림'),(await page.locator('#rows select').count())===3);
+    await page.click('[data-filter="미입실"]');check(t('미입실 학생만 보기'),(await page.locator('#rows tr:visible').count())===1);
+    await page.click('#close');await page.waitForFunction(()=>/마감했습니다/.test(document.getElementById('notice').textContent));
+    check(t('마감: 결석 자동 기록 안내'),/가상세찌 학생을 결석으로 기록/.test(await page.textContent('#notice')));
+    await page.evaluate(()=>localStorage.setItem('stub:waiting','1'));await page.click('#close');await page.waitForFunction(()=>/기록하지 않았습니다/.test(document.getElementById('notice').textContent));
+    check(t('마감: 판단이 안 되면 직원에게 맡김'),/\[모두 결석으로 기록\]/.test(await page.textContent('#notice')));
+    // 마감 처리가 끝나기 전에 누른 단추도 이어서 처리한다(두 번 누른 것은 한 번만)
+    await page.evaluate(()=>{localStorage.setItem('stub:closeMs','400');localStorage.setItem('stub:calls','[]');document.getElementById('close').click();document.getElementById('close').click();document.getElementById('open').click();});
+    await page.waitForFunction(()=>/이어서 처리합니다/.test(document.getElementById('notice').textContent));
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('stub:calls')).some(c=>c.route==='class/open'));
+    check(t('마감이 끝나기 전에 누른 열기도 처리 · 두 번 누른 마감은 한 번'),(await calls()).filter(c=>/class\/(open|close)/.test(c.route)).map(c=>c.route).join()==='class/close,class/open');
+    await page.evaluate(()=>localStorage.removeItem('stub:closeMs'));await page.waitForFunction(()=>/출석을 열었습니다/.test(document.getElementById('notice').textContent));
+    // 수업이 있던 날의 빈 출결
+    await page.evaluate(()=>{const p=Academy;return p.api('student',{student:'S0003',action:'attendance',date:new Date(Date.now()+9*36e5-2*864e5).toISOString().slice(0,10),lesson:'오전반',state:''});});
+    await page.fill('#date',kday(2));await page.dispatchEvent('#date','change');await page.waitForSelector('#absent-rest:not([hidden])');
+    check(t('출결 없는 학생 안내'),/출결이 없는 학생 1명/.test(await page.textContent('#absent-rest')));
+    // 같은 날 다른 반에 출석한 학생(낮에 반을 옮김)은 표시만 하고 결석을 묻지 않는다
+    const again=async v=>{await page.evaluate(v=>{v?localStorage.setItem('stub:elsewhere',v):localStorage.removeItem('stub:elsewhere');document.getElementById('date').dispatchEvent(new Event('change'));},v);};
+    await again('S0003');await page.waitForSelector('#rows .moved');
+    check(t('낮에 반을 옮긴 학생: 다른 반 출석 표시 · 결석을 묻지 않음'),/같은 날 새벽반 출석/.test(await page.textContent('#rows'))&&!(await page.isVisible('#absent-rest')));
+    await again('');await page.waitForSelector('#absent-rest:not([hidden])');
+    page.once('dialog',d=>d.accept());await page.click('#absent-rest button');await page.waitForFunction(()=>/결석으로 기록했습니다/.test(document.getElementById('notice').textContent));
+    await page.waitForSelector('#absent-rest',{state:'hidden'});check(t('출결 없는 학생 결석 일괄 기록'),(await last('class/absent')).date===kday(2));
+    await page.fill('#date',kday(9));await page.dispatchEvent('#date','change');await page.waitForTimeout(150);
+    check(t('수업이 없던 날은 결석을 묻지 않음'),!(await page.isVisible('#absent-rest')));
+    await page.waitForSelector('.month');
+    const month=await page.evaluate(()=>[...document.querySelectorAll('.month tbody tr')].map(r=>r.textContent));
+    check(t('월간 출석표: 학생별 출석률'),month.length===3&&month.every(r=>/%/.test(r)),month.join(' / '));
+    await page.selectOption('#month-sort','rate');check(t('월간 출석표: 출석률 낮은 순'),/가상세찌/.test(await page.textContent('.month tbody tr:first-child')));
+    await page.evaluate(()=>{window.print=()=>{window.__paper=document.querySelectorAll('#month-paper tbody tr').length;};});await page.click('#month-print');
+    check(t('월간 출석표 인쇄'),(await page.evaluate(()=>window.__paper))===3);
+    await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+    const [file]=await Promise.all([page.waitForEvent('download'),page.click('#month-save')]);
+    const saved=await readFile(await file.path(),'utf8');
+    check(t('월간 출석표 엑셀 저장'),/출석표\.csv$/.test(file.suggestedFilename())&&saved.startsWith('\ufeff"이름"')&&saved.includes('"병결"'),file.suggestedFilename());
+    check(t('반 출석부 가로 넘침 없음(출석표)'),await overflow()<=0);
+    await page.evaluate(()=>scrollTo(0,0));await shot('반출석부-월간');
+    await page.evaluate(()=>{for(const k of ['stub:opened','stub:waiting'])localStorage.removeItem(k);});
+
+    // ── 업무 홈: 지난 결석 정리 안내(하루 한 번)와 이번 주 입시 일정
+    await page.evaluate(d=>{localStorage.setItem('stub:sweep',JSON.stringify([{date:d,classroom:'오전반',names:['가상세찌','가상두리']}]));localStorage.removeItem('attendance-sweep:시연');},kday(1));
+    await page.goto(base);await said('입실하지 않은 2명을 결석으로 기록했습니다');
+    const swept=(await calls()).filter(c=>c.route==='class/sweep').length;
+    await page.goto(base);await page.waitForSelector('#seasonCard li');
+    check(t('업무 홈: 지난 결석 정리는 하루 한 번'),(await calls()).filter(c=>c.route==='class/sweep').length===swept);
+    check(t('업무 홈: 이번 주 입시 일정'),/원서 마감[\s\S]*가상갑대[\s\S]*가상하나/.test(await page.textContent('#seasonCard')));
+    check(t('업무 홈: 지원 확정은 그날 다시 조회하지 않음'),!(await page.evaluate(()=>window.__choices||0)));
+    check(t('저장해 둔 지원 확정에 이름 없음'),await page.evaluate(()=>{const v=localStorage.getItem('season:시연');return !!v&&!/가상하나|가상넷/.test(v);}));
+    check(t('업무 홈 가로 넘침 없음(입시 일정)'),await overflow()<=0);
+    await shot('업무홈-입시');
+    await page.click('[data-season=all]');await page.waitForSelector('#season-days section');
+    const season=await page.textContent('#season-days');
+    check(t('우리 분원 학생: 날짜별 일정과 겹치는 시험'),/오늘/.test(season)&&(season.match(/시간 겹침/g)||[]).length===2&&!/추가 합격/.test(season),season.slice(0,200));
+    check(t('우리 분원 학생: 지원 확정 인원'),/2 \/ 4명/.test(await page.textContent('#season')));
+    await page.selectOption('#season-span','30');check(t('우리 분원 학생: 기간 넓히기'),/추가 합격/.test(await page.textContent('#season-days')));
+    await page.click('[data-season-kind=발표]');check(t('우리 분원 학생: 종류로 거르기'),(await page.locator('#season-days tr').count())===2);
+    await page.click('[data-season=copy]');await said('일정을 복사했습니다');
+    check(t('우리 분원 학생: 글로 복사'),/가상병대 최초 합격 발표 — 가상넷/.test(await page.evaluate(()=>navigator.clipboard.readText())));
+    check(t('우리 분원 학생 가로 넘침 없음'),await overflow()<=0);
+    await shot('우리분원학생');
+    await page.click('[data-season-kind=""]');await page.click('#season-days [data-season-person]');await page.waitForSelector('#studentAgenda .student-title');
+    check(t('명부와 연결되지 않은 학생은 개인 일정으로'),/가상하나/.test(await page.textContent('#studentAgenda'))&&await page.isVisible('#diaryAll'));
+
+    // ── 원서·결과: 배치상담 연결과 자동 채움
+    await page.goto(base+'?student=S0001');await page.waitForSelector('[data-tab="5"]');await page.click('[data-tab="5"]');await page.waitForSelector('[data-season-link]');
+    check(t('원서: 이름이 같은 배치상담 학생을 끝자리와 함께 제안'),/가상하나 · 끝 0001 \(뒷자리 같음\)/.test(await page.textContent('.season-link')));
+    await page.click('[data-season-link]');await page.waitForSelector('#confirmed table');
+    check(t('원서: 지원 확정과 남은 일정 자동 표시'),/지원 확정 2건/.test(await page.textContent('#confirmed'))&&/필기 10:00–11:30/.test(await page.textContent('#confirmed')));
+    await page.click('[data-unit-record="0"]');
+    check(t('원서: 마감일과 시험일 자동 입력'),(await page.inputValue('#application [name=deadline]'))===kday(0)&&(await page.inputValue('#application [name=exam]'))===kday(-2));
+    await page.selectOption('#application [name=state]','지원 확정');await page.click('#application button.primary');await said('지원 기록을 저장했습니다');
+    await page.waitForFunction(()=>/수정/.test(document.querySelector('#confirmed table')?.textContent||''));check(t('원서: 기록한 상태가 지원 확정 표에 이어짐'),(await last('application')).from==='placement');
+    await shot('원서-자동채움');
+
+    // ── 합격자 취합: 붙여넣은 결과를 학생·원서와 대조해 저장하고 단계별로 센다
+    await page.click('#goOutcomes');await page.waitForSelector('#outcomes');
+    check(t('합격자 취합: 기록한 원서가 보임'),/가상갑대/.test(await page.textContent('#outRows')));
+    await page.click('#outOpen');await page.fill('#outSchool','가상을대학교');await page.fill('#outPaste','가상하나\t가상영문\t합격\n가상두리\t가상영문\t불합격\n가상없음\t가상영문\t합격');
+    await page.click('#outPreview');await page.waitForSelector('#outSave');
+    check(t('합격자 취합: 새 원서는 직원이 고를 때까지 보류'),await page.isDisabled('#outSave')&&/학생 미등록/.test(await page.textContent('#outReview')));
+    for(const i of [0,1])await page.locator('#outReview select').nth(i).selectOption('0');
+    await page.click('#outSave');await page.waitForFunction(()=>/1차 결과 2건 저장/.test(document.getElementById('outMessage').textContent));
+    check(t('합격자 취합: 저장하지 않은 행만 남음'),(await page.inputValue('#outPaste')).trim()==='가상없음\t가상영문\t합격');
+    const totals=await page.textContent('#outStats');check(t('합격자 취합: 1차 합격·불합격을 따로 셈'),/1차 합격1명 · 1건/.test(totals)&&/1차 불합격1명 · 1건/.test(totals)&&/최종 합격0명 · 0건/.test(totals),totals);
+    check(t('합격자 취합 창 가로 넘침 없음'),await page.evaluate(()=>{const d=document.getElementById('dialog');return d.scrollWidth-d.clientWidth;})<=0&&await overflow()<=0);
+    await shot('합격자취합');await page.click('#dialog .cross');
+    // 취합에 '가상을대학교'로 넣은 원서와 배치상담의 '가상을대'를 같은 원서로 본다
+    await page.waitForFunction(()=>/1차 합격/.test(document.querySelector('#confirmed table')?.textContent||''));
+    check(t('원서: 취합으로 넣은 결과가 지원 확정 표에 이어짐'),/수정/.test(await page.locator('#confirmed tbody tr').nth(1).textContent()));
+    await page.click('[data-unit-record="1"]');check(t('원서: 같은 원서를 두 건으로 만들지 않고 고침'),/가상을대학교/.test(await page.textContent('#dialogbody h3'))&&(await page.inputValue('#application [name=firstResult]'))==='합격');
+    await page.click('#dialog .cross');
+    }
+
+    check(t('스크립트 오류 없음'),!errors.length,errors.join(' | '));
+    await context.close();
+  }catch(e){  // 중간에 멈춰도 그때까지의 결과와 화면 알림을 함께 보여 준다
+    const page=browser.contexts()[0]?.pages()[0],said=await page?.evaluate(()=>[document.getElementById('feedback'),document.getElementById('notice'),document.getElementById('import-note')].map(x=>x?.textContent).filter(Boolean).join(' / ')).catch(()=>'');
+    check(tag+' · 검사가 중간에 멈춤',false,String(e.stack||e).split('\n').filter(l=>/Error|exceeded|verify-academy|waiting for/.test(l)).slice(0,4).join(' ').trim()+(said?' | 화면 알림: '+said:''));
+  }finally{await browser.close();}
+}
+try{await Promise.all([run(1280,900,'PC'),run(390,844,'휴대폰')]);}
+finally{
+  server.close();
+  await rm(root,{recursive:true,force:true});
+}
+for(const r of results)console.log((r.ok?'PASS ':'FAIL ')+r.name+(r.ok||!r.detail?'':' — '+r.detail));
+const failed=results.filter(r=>!r.ok).length;
+console.log(`\n${results.length-failed}/${results.length} 통과`);
+process.exit(failed?1:0);
