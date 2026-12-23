@@ -11,7 +11,7 @@ const showval=v=>v==null?'—':esc(v);
 const formData=form=>Object.fromEntries(new FormData(form));
 function table(headers,rows){return rows.length?'<div class="scroll"><table><thead><tr>'+headers.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<p class="note">등록된 기록이 없습니다.</p>';}
 let session,people=[],s=null,tab=0,selection=0,noticeTimer,report=null,reportId=0,found=[],units=[],ticket=null,draftKey='',pending=false;
-const stages=['신규상담','학생관리','성적관리','기출모의고사','배치상담','원서·결과'];
+const stages=[window.Academy?'상담':'신규상담','학생관리','성적관리','기출모의고사','배치상담','원서·결과'];
 function msg(text){$('feedback').textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('feedback').textContent='',9000);}
 async function api(path,data){
  if(window.Academy)return Academy.api(path,data);
@@ -59,13 +59,16 @@ function autoOpen(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoOpen();});
 setInterval(()=>{if(!document.hidden)autoOpen();},5*60*1000);
 async function reloadList(){people=await api('students');renderList();
- if(!$('home').hidden){showRosterLinks();quickMatches();}}
+ if(!$('home').hidden){showRosterLinks();quickMatches();window.ConsultView?.card();}}
+// 같은 내용이면 다시 그리지 않는다. 명단은 학생이 입실할 때마다 바뀌는데, 다시 그리면 키보드 위치와 스크롤을 잃는다.
+const painted=new WeakMap();
+function paint(box,html){if(painted.get(box)===html)return;painted.set(box,html);box.innerHTML=html;}
 function renderList(){
  const term=$('search').value.toLowerCase(),branch=$('scope').value;
- // 휴원·퇴원 학생은 이름으로 찾을 때와 명부에서만 보인다.
- const list=people.filter(r=>(branch==='전 분원'||r.branch===branch)&&(r.name+' '+r.id).toLowerCase().includes(term)&&(term||!['휴원','퇴원'].includes(r.status)||r.id===s?.id));
+ // 휴원·퇴원 학생과 미등록으로 끝난 상담은 이름으로 찾을 때와 명부에서만 보인다.
+ const list=people.filter(r=>(branch==='전 분원'||r.branch===branch)&&(r.name+' '+r.id).toLowerCase().includes(term)&&(term||!['휴원','퇴원'].includes(r.status)&&ConsultPlan.stateOf(r)!=='미등록'||r.id===s?.id));
  $('listCount').textContent='학생 '+list.length+'명';
- $('list').innerHTML=list.map(r=>'<button class="student '+(s?.id===r.id?'sel':'')+'" data-person="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+esc(r.branch)+' · '+esc(r.status)+' · '+esc(r.id)+'</small></button>').join('')||'<p class="note">검색 결과가 없습니다.</p>';
+ paint($('list'),list.map(r=>'<button class="student '+(s?.id===r.id?'sel':'')+'" data-person="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+esc(r.branch)+' · '+esc(r.status)+' · '+esc(r.id)+'</small></button>').join('')||'<p class="note">검색 결과가 없습니다.</p>');
  window.RosterView?.refresh();
 }
 async function openStudent(id){const order=++selection;const v=await api('student?id='+encodeURIComponent(id));if(order!==selection)return;s=v;report=null;reportId=0;ticket=null;renderList();render();showStudents();}
@@ -74,6 +77,7 @@ function resources(){
  return '<section><h3>편입정보 · 경쟁률</h3><form id="lookup"><div class="grid">'+input('대학 또는 학과','q','search',s?.target||'','placeholder="가천대 경영"')+select('학년도','year',admissionYears)+select('전형','track',['일반','학사'],s?.track)+'</div><button>조회</button> '+link('https://jjsjb88-alt.github.io/transfer-rates-dashboard/','편입 통합검색 열기')+'</form><div id="matches"></div></section>';
 }
 function intakeView(){
+ if(window.ConsultView)return (s?ConsultView.student():ConsultView.intake())+resources();
  if(!s)return '<section><form id="intake"><div class="grid">'+input('학생 이름','name','text','','required maxlength="50"')+select('상담 분원','branch',session.staff.branch==='본부'?session.branches:[session.staff.branch])+select('지원 전형','track',['미정','일반','학사'])+input('희망 대학·학과','target')+input('전화번호 뒷 4자리 <small>입실 확인용</small>','tail','text','','inputmode="numeric" maxlength="13" autocomplete="off"')+'</div><label>상담 내용<textarea name="note"></textarea></label><button class="primary">접수하고 학생번호 발급</button></form></section>'+resources();
  return '<section><h2>최초 상담</h2><p>'+esc(s.intake||'메모 없음')+'</p><small>'+esc(s.created.slice(0,10))+' 접수 · 희망 모집단위 '+esc(s.target||'미정')+'</small></section>'+resources();
 }
@@ -135,6 +139,7 @@ document.addEventListener('click',async e=>{
  if(b.dataset.person){tab=studentStage;await openStudent(b.dataset.person);return;}
  if(b.dataset.tab!==undefined){tab=studentStage=+b.dataset.tab;render();showStudents();return;}
  if(b.dataset.admit!==undefined){const a=found[+b.dataset.admit],text=admissionMemo(a);
+ if($('consult')){ConsultView.addNote(text);return;}
  if(s){await api('student',{student:s.id,action:'note',note:text});await openStudent(s.id);}else{const fields=$('intake').elements;fields.track.value=a.track;fields.namedItem('target').value=a.school+' '+a.major;fields.namedItem('note').value+=(fields.namedItem('note').value?'\n':'')+text;}msg('상담 내용에 반영했습니다.');return;}
  if(b.dataset.unit!==undefined){editApplication(units[+b.dataset.unit], reportId);return;}
  if(b.dataset.filing!==undefined){editApplication(s.applications[+b.dataset.filing]);return;}
@@ -159,6 +164,7 @@ document.addEventListener('submit',async e=>{
  case 'registerMaterial':await saveMaterial(data);break;
  case 'intake':{const r=await api('intake',{...data,request:draftKey});await reloadList();tab=1;await openStudent(r.id);msg('신규상담을 등록했습니다.');break;}
  case 'lookup':previewAdmissions(await api('admissions?'+new URLSearchParams(data)));break;
+ case 'consult':await ConsultView.save(f);break;
  case 'enroll':case 'att':case 'note':case 'transfer':case 'tail':case 'basic':{
    if(data.state!=='결석')delete data.reason;
    const r=await api('student',{...data,student:id,action:{att:'attendance',basic:'profile'}[f.id]||f.id});

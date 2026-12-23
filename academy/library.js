@@ -146,6 +146,7 @@ async function showHome(){
   $('results').textContent='자료를 불러오고 있습니다.';
   try{library=await api('materials');}catch(err){msg(err.message);}
   if($('home').hidden)return;
+  window.ConsultView?.card();
   window.SeasonView?.card();
   populateShelf();
   await searchLibrary();

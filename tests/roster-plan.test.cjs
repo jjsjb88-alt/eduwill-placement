@@ -62,6 +62,17 @@ test('이름이 같은 줄이 둘인데 한 줄에만 뒷자리가 있으면 뒷
     const {items}=plan(rows,[]);assert.deepEqual(items.map(x=>x.kind).sort(),['new','skip']);assert.equal(toSave(items)[0].tail,'0001');assert.match(items.find(x=>x.kind==='skip').note,/뒷자리를 넣어/);
   }
 });
+test('시트가 여러 장이면 재원생 현황을 먼저 고른다',()=>{
+  const {rosterSheet}=require('../academy/roster-plan.js');
+  assert.equal(rosterSheet(['업무','23 재원생현황','25 재원생현황','24 재원생현황','24 합격자명단(전적대포함)','25 퇴원생 명단']),'25 재원생현황');
+  assert.equal(rosterSheet(['2026학년도 학생명부','2025학년도 학생명부']),'2026학년도 학생명부');assert.equal(rosterSheet(['Sheet1','Sheet2']),'Sheet1','알 수 없으면 첫 시트');
+});
+test('상담 정보: 비어 있는 칸만 채우고, 읽지 못한 칸은 알려 준다',()=>{
+  const people=[p('S1','가상하나','0001','A반','등록',{base:{school:'가상대학교'}}),p('S2','가상둘','0002','A반','등록',{base:{school:'가상대학교',started:'2026-03'}})],info={school:'다른대학교',started:'26.3~27.1'};
+  const {items}=plan([{name:'가상하나',tail:'0001',classroom:'A반',info},{name:'가상둘',tail:'0002',classroom:'A반',info},{name:'가상셋',tail:'0003',classroom:'A반',info:{toeic:'육백',started:'2026-05'}}],people);
+  assert.deepEqual(items.map(x=>[x.kind,x.note]),[['update','수강 시작월 추가'],['same',''],['new','읽지 못한 칸: 토익']]);
+  assert.deepEqual(toSave(items).map(x=>x.info),[{school:'다른대학교',started:'2026-03'},{started:'2026-05'}]);
+});
 test('명단 안의 중복과 빈 줄은 건너뛴다',()=>{
   const {items}=plan([{name:'가상하나',tail:'0001',classroom:'A반'},{name:'가상 하나',tail:'0001',classroom:'A반'},{name:'가상하나',tail:'0001',classroom:'B반'},{name:'',tail:'0002',classroom:'A반'},{name:'가상둘',tail:'0002',classroom:''}],[]);
   assert.deepEqual(items.map(x=>x.kind),['new','skip','skip','skip','skip']);

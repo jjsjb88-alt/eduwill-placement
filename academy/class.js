@@ -40,11 +40,13 @@ async function refreshProgress() {
   }
 }
 
+let shownRooms='';
 async function roomsList(preferred){
   const branch=$('branch').value;
   const rooms=await api('/api/class/rooms?'+query({branch}));
   if(branch!==$('branch').value)return;
-  $('classroom').innerHTML=rooms.map(option).join('');
+  const list=branch+'|'+rooms.map(option).join('');
+  if(list!==shownRooms){shownRooms=list;$('classroom').innerHTML=rooms.map(option).join('');}  // 반을 고르는 중에 목록이 다시 그려지지 않게
   if(rooms.includes(preferred))$('classroom').value=preferred;
   await board();
 }
@@ -157,6 +159,7 @@ async function board(force=false){
   let r;
   try{r=await api('/api/class/board?'+scope);}
   catch(e){if(serial!==sequence||scope!==query(key()))return;throw e;}  // 그 사이 다른 반을 골랐으면 지난 요청의 오류는 버린다
+  if(window.Academy)await Academy.calm();  // 확인 버튼을 누르는 사이에 표를 다시 그리면 그 클릭이 사라진다
   if(serial!==sequence||scope!==query(key()))return;
   waiting=!force&&!changed&&choosing();
   if(waiting)return;

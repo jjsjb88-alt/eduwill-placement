@@ -3,10 +3,11 @@
 // 무엇을 할지 정하는 계산은 roster-plan.js, 저장은 academic/members.js가 한다. 로컬 server.py판에는 없는 기능이다.
 window.RosterView=(()=>{
   if(!window.Academy)return null;
-  const P=RosterPlan,A=Attendance;
-  const GROUPS={재원:p=>p.status==='등록',상담:p=>p.status==='상담','휴원·퇴원':p=>['휴원','퇴원'].includes(p.status),전체:()=>true};
+  const P=RosterPlan,A=Attendance,C=ConsultPlan;
+  // 상담은 진행 중인 학생만 센다. 미등록으로 끝난 학생은 진행 상태를 '미등록'으로 고르거나 전체에서 본다.
+  const GROUPS={재원:p=>p.status==='등록',상담:C.open,'휴원·퇴원':p=>['휴원','퇴원'].includes(p.status),전체:()=>true};
   const REASONS=['수강 종료','합격','개인 사정','환불','다른 학원'];
-  let group='재원',room='',picked=new Set();
+  let group='재원',room='',phase='',picked=new Set();
   const hq=()=>session.staff.branch==='본부';
   // 본부는 분원을 하나 고른 뒤에 여러 명을 함께 바꾼다(반 이름은 분원마다 다르다).
   const branch=()=>hq()?(session.branches.includes($('scope').value)?$('scope').value:''):session.staff.branch;
@@ -14,14 +15,14 @@ window.RosterView=(()=>{
   const rooms=b=>[...new Set(people.filter(p=>p.status==='등록'&&(!b||p.branch===b)).map(p=>p.classroom))].sort((a,c)=>a.localeCompare(c,'ko'));
   const datalist=(id,items)=>'<datalist id="'+id+'">'+items.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>';
   const act=(text,name,css='',extra='')=>'<button type="button" data-roster="'+name+'" class="'+css+'" '+extra+'>'+text+'</button>';
-  const visible=()=>scope().filter(GROUPS[group]).filter(p=>!room||p.classroom===room);
+  const visible=()=>group==='상담'?scope().filter(phase?p=>C.stateOf(p)===phase:GROUPS.상담).sort(C.byNext):scope().filter(GROUPS[group]).filter(p=>!room||p.classroom===room);
   const rate=p=>{const ym=day().slice(0,7),n=A.stats(A.of(p,{branch:p.branch,from:ym+'-01',to:ym+'-31'}));return n.rate==null?'—':n.rate+'%'+(n.absent?' <small>결석 '+n.absent+'</small>':'');};
 
   const COLUMNS={
     재원:[['수강반',p=>esc(p.classroom)],['이번 달 출석률',rate],['전화 뒷자리',p=>p.tail?'등록':'<span class="todo">미등록</span>'],['배치상담',p=>p.placement?'연결':'—']],
-    상담:[['접수일',p=>esc((p.created||'').slice(0,10))],['희망 대학·학과',p=>esc(p.target||'미정')],['전화 뒷자리',p=>p.tail?'등록':'—']],
+    상담:[['진행 상태',p=>ConsultView.phase(p)],['다음 연락일',p=>ConsultView.nextOf(p)],['희망 대학·학과',p=>esc(p.target||'미정')],['시작할 때 실력·학력',p=>'<small>'+esc(C.summary(p.base)||'—')+'</small>'],['접수일',p=>esc((p.created||'').slice(0,10))]],
     '휴원·퇴원':[['상태',p=>esc(p.status)],['마지막 반',p=>esc(p.classroom||'—')],['날짜 · 사유',p=>esc([p.leave?.date,p.leave?.reason].filter(Boolean).join(' · ')||'—')]],
-    전체:[['상태',p=>esc(p.status)],['수강반',p=>esc(p.classroom||'—')],['전화 뒷자리',p=>p.tail?'등록':'—']]
+    전체:[['상태',p=>esc(p.status==='상담'?C.stateOf(p):p.status)],['수강반',p=>esc(p.classroom||'—')],['전화 뒷자리',p=>p.tail?'등록':'—']]
   };
   function show(){
     $('tabs').innerHTML='';
@@ -38,21 +39,27 @@ window.RosterView=(()=>{
     if(!box()||s)return;
     const b=branch(),all=scope(),list=visible(),seats=rooms(b);
     if(room&&!list.length&&!seats.includes(room))room='';
+    const talking=group==='상담';
     picked=new Set([...picked].filter(id=>people.some(p=>p.id===id&&p.branch===b)));
     $('profile').innerHTML='<h1>학생 명부</h1><small>'+esc($('scope').value)+' · 재원생 '+all.filter(GROUPS.재원).length+'명</small>'+act('명단 불러오기','import','roster-import');
     $('roster-rooms').outerHTML=datalist('roster-rooms',seats);
     box('-bar').innerHTML='<div class="roster-groups" role="group" aria-label="상태별로 보기">'+Object.keys(GROUPS).map(k=>
       '<button type="button" data-group-of="'+k+'" aria-pressed="'+(k===group)+'">'+k+' <b>'+all.filter(GROUPS[k]).length+'</b></button>').join('')+'</div>'+
-      '<label>수강반<select id="roster-room"><option value="">전체 반</option>'+options(seats,room)+'</select></label>';
+      (talking?'<label>진행 상태<select id="roster-phase"><option value="">진행 중 전체</option>'+options(C.STATES,phase)+'</select></label>':
+      '<label>수강반<select id="roster-room"><option value="">전체 반</option>'+options(seats,room)+'</select></label>');
     const columns=COLUMNS[group],pick=!!b;
-    box('-list').innerHTML=list.length?'<div class="scroll"><table><thead><tr>'+(pick?'<th><input type="checkbox" id="roster-all" aria-label="보이는 학생 모두 고르기"></th>':'')+
+    box().dataset.group=group;
+    const at=box('-list'),left=at.querySelector('.scroll')?.scrollLeft||0;  // 폰에서 옆으로 넘겨 보던 자리를 지킨다
+    paint(at,list.length?'<div class="scroll"><table><thead><tr>'+(pick?'<th><input type="checkbox" id="roster-all" aria-label="보이는 학생 모두 고르기"></th>':'')+
       '<th>학생</th>'+(hq()&&!b?'<th>분원</th>':'')+columns.map(([h])=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+list.map(p=>'<tr>'+
-      (pick?'<td><input type="checkbox" data-pick="'+esc(p.id)+'" aria-label="'+esc(p.name)+' 고르기" '+(picked.has(p.id)?'checked':'')+'></td>':'')+
+      (pick?'<td><input type="checkbox" data-pick="'+esc(p.id)+'" aria-label="'+esc(p.name)+' 고르기"></td>':'')+
       '<td><button type="button" class="roster-name" data-person="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><small>'+esc(p.id)+'</small></button></td>'+(hq()&&!b?'<td>'+esc(p.branch)+'</td>':'')+
       columns.map(([,f])=>'<td>'+f(p)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
       (pick?'':'<p class="note">왼쪽에서 조회 분원을 고르면 여러 학생을 한 번에 옮기거나 퇴원 처리할 수 있습니다.</p>'):
       '<div class="roster-empty"><p>'+(all.some(GROUPS[group])||$('search').value?'조건에 맞는 학생이 없습니다.':group==='재원'?'아직 등록된 재원생이 없습니다.':'해당하는 학생이 없습니다.')+'</p>'+
-      (group==='재원'&&!all.some(GROUPS.재원)&&!$('search').value?act('명단 불러오기','import','primary')+'<p class="note">엑셀 파일이나 배치상담 명단에서 한 번에 등록할 수 있습니다.</p>':'')+'</div>';
+      (group==='재원'&&!all.some(GROUPS.재원)&&!$('search').value?act('명단 불러오기','import','primary')+'<p class="note">엑셀 파일이나 배치상담 명단에서 한 번에 등록할 수 있습니다.</p>':'')+'</div>');
+    if(left&&at.querySelector('.scroll'))at.querySelector('.scroll').scrollLeft=left;
+    for(const c of at.querySelectorAll('[data-pick]'))c.checked=picked.has(c.dataset.pick);
     drawPick();
   }
   function drawPick(){
@@ -60,9 +67,10 @@ window.RosterView=(()=>{
     if(every){const on=shown.filter(p=>picked.has(p.id)).length;every.checked=!!on&&on===shown.length;every.indeterminate=!!on&&on<shown.length;}
     bar.hidden=!n;
     if(!n){bar.innerHTML='';return;}
-    const typed=$('roster-to')?.value||'',hidden=n-shown.filter(p=>picked.has(p.id)).length;
+    const typed=$('roster-to')?.value||'',talk=[...picked].every(id=>people.find(p=>p.id===id)?.status==='상담'),hidden=n-shown.filter(p=>picked.has(p.id)).length;
     bar.innerHTML='<strong>'+n+'명 선택</strong>'+(hidden?'<small>다른 목록에서 고른 '+hidden+'명 포함</small>':'')+
-      '<label>옮길 반<input id="roster-to" list="roster-rooms" maxlength="60" autocomplete="off" value="'+esc(typed)+'"></label>'+act('반 이동','move','primary')+act('휴원','leave','','data-state="휴원"')+act('퇴원','leave','','data-state="퇴원"')+act('선택 해제','clear','plain');
+      (talk?'<label>진행 상태<select id="roster-state">'+options(C.STATES)+'</select></label>'+act('상태 바꾸기','lead'):'')+
+      '<label>'+(talk?'등록할 반':'옮길 반')+'<input id="roster-to" list="roster-rooms" maxlength="60" autocomplete="off" value="'+esc(typed)+'"></label>'+act(talk?'등록':'반 이동','move','primary')+(talk?'':act('휴원','leave','','data-state="휴원"')+act('퇴원','leave','','data-state="퇴원"'))+act('선택 해제','clear','plain');
   }
   // 대화상자가 열려 있으면 아래쪽 알림이 가려지므로 그 안에 적는다.
   const note='<p class="note" id="import-note" role="status"></p>';
@@ -104,9 +112,9 @@ window.RosterView=(()=>{
     if(!b){msg('왼쪽에서 조회 분원을 먼저 고르세요.');return;}
     dialog('<h2>명단 불러오기 <small>'+esc(b)+'</small></h2><div class="roster-groups" role="group" aria-label="불러올 곳">'+[['file','엑셀·붙여넣기'],['placement','배치상담 명단']].map(([k,label])=>
       '<button type="button" data-source="'+k+'" aria-pressed="'+(k===tab)+'">'+label+'</button>').join('')+'</div><div id="roster-source"></div>'+datalist('import-rooms',rooms(b)));
-    if(tab==='file')$('roster-source').innerHTML='<p class="note">첫 시트의 이름·학생 휴대폰·반 열을 읽습니다. 전화번호는 뒷 4자리만 저장하고, 파일은 이 PC 밖으로 보내지 않습니다.</p>'+
-      '<label>엑셀·CSV 파일<input type="file" id="import-file" accept=".xlsx,.csv,.txt"></label>'+
-      '<label>또는 붙여넣기 <small>한 줄에 한 명: 이름 전화번호 반</small><textarea id="import-text" rows="5" placeholder="가상하나 000-0000-0001 오전A반&#10;가상두리 0002 오전A반"></textarea></label>'+
+    if(tab==='file')$('roster-source').innerHTML='<p class="note">이름·학생 휴대폰·반 열을 읽습니다. 전적대학교, 학과, 수강기간, 토익, 수능 열이 있으면 함께 읽습니다. 전화번호는 뒷 4자리만 저장하고, 파일은 이 PC 밖으로 보내지 않습니다.</p>'+
+      '<label>엑셀·CSV 파일<input type="file" id="import-file" accept=".xlsx,.csv,.txt"></label><div id="import-sheets"></div>'+
+      '<label>또는 붙여넣기 <small>한 줄에 한 명: 이름 전화번호 반. 엑셀에서 머리글까지 복사해도 됩니다.</small><textarea id="import-text" rows="5" placeholder="가상하나 000-0000-0001 오전A반&#10;가상두리 0002 오전A반"></textarea></label>'+
       '<label>반이 적혀 있지 않은 학생의 반<input id="import-room" list="import-rooms" maxlength="60" autocomplete="off"></label>'+note+act('저장 전에 확인하기','check','primary');
     else directoryStep(b);
   }
@@ -136,10 +144,12 @@ window.RosterView=(()=>{
   }
   const LABEL={new:'새 학생',enroll:'상담 → 등록',back:'다시 등록',move:'반 이동',update:'정보 추가',same:'그대로',ask:'확인 필요',skip:'건너뜀'};
   function drawPreview(){
+    const also=Object.keys(C.LABEL).filter(k=>draft.items.some(x=>x.info?.[k]!==undefined)).map(k=>C.LABEL[k]);
     const n=k=>draft.items.filter(x=>x.kind===k).length,ready=P.toSave(draft.items).length,ask=n('ask');
     const order=['ask','new','enroll','back','move','update','skip','same'];
     const list=[...draft.items].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)||a.row-b.row);
     dialog('<h2>저장 전 확인 <small>'+esc(draft.branch)+'</small></h2><p class="roster-sum">'+order.filter(n).map(k=>'<span data-kind="'+k+'">'+LABEL[k]+' <b>'+n(k)+'</b></span>').join('')+'</p>'+
+      (also.length?'<p class="note">엑셀에서 함께 읽은 상담 정보: '+esc(also.join(', '))+'. 이미 적혀 있는 칸은 바꾸지 않습니다.</p>':'')+
       '<div class="scroll roster-preview"><table><thead><tr><th>학생</th><th>반</th><th>할 일</th></tr></thead><tbody>'+list.map(x=>{
         const first=draft.origin[x.row-1],pick=first.options.length?'<select data-choose="'+x.row+'" aria-label="'+esc(x.name)+' 처리 방법">'+
           (first.kind==='ask'?'<option value="">고르세요</option>':'')+[...first.options.map(o=>[o.id,'같은 학생: '+o.label]),['new','새 학생으로 등록'],['skip','건너뛰기']].map(([v,t])=>
@@ -157,17 +167,24 @@ window.RosterView=(()=>{
       msg((did?did+'을 저장했습니다. ':'이미 모두 저장된 명단입니다. ')+(r.gone?.length?'다른 분원으로 이관된 학생은 건너뛰었습니다: '+r.gone.join(', ')+'(다른 사람이면 신규상담 접수로 등록하세요). ':'')+nowText(r.today));
     });
   }
+  // 시트가 여러 장이면 고르게 한다. '재원생 현황' 같은 이름을 먼저 골라 두고, 바꿀 수 있다.
+  let sheets=Promise.resolve();
+  async function askSheet(file){
+    const at=$('import-sheets');at.innerHTML='';
+    const names=file?await readSheet.sheets(file).catch(()=>[]):[];  // 읽지 못하는 파일은 확인을 누를 때 이유를 알린다
+    if(names.length>1&&$('import-file')?.files[0]===file)at.innerHTML='<label>읽을 시트<select id="import-sheet">'+options(names,P.rosterSheet(names))+'</select></label>';
+  }
   const readRows=async()=>{
     const file=$('import-file').files[0],text=$('import-text').value.trim();
     if(text)return rosterText(text);
     if(!file)throw Error('엑셀 파일을 고르거나 명단을 붙여 넣으세요.');
-    const r=rosterRows(await readSheet(file));
-    return r.list;
+    await sheets;
+    return rosterRows(await readSheet(file,$('import-sheet')?.value)).list;
   };
 
   document.addEventListener('click',async e=>{
     const b=e.target.closest('button');if(!b)return;
-    if(b.dataset.groupOf){group=b.dataset.groupOf;room='';draw();return;}
+    if(b.dataset.groupOf){open(b.dataset.groupOf);draw();return;}
     if(b.dataset.source){source(b.dataset.source);return;}
     const go=b.dataset.roster;if(!go||pending)return;
     try{
@@ -180,13 +197,17 @@ window.RosterView=(()=>{
         await preview(directory.list.filter(m=>ids.has(m.id)).map(m=>({name:m.name,tail:m.tail,classroom:'',placement:m.id})));
       }
       else if(go==='save')await saveDraft();
-      else if(go==='missing'){picked=new Set(draft.missing.map(p=>p.id));group='재원';room='';$('dialog').close();draw();}
+      else if(go==='missing'){picked=new Set(draft.missing.map(p=>p.id));open('재원');$('dialog').close();draw();}
       else if(go==='clear'){picked.clear();draw();}
       else if(go==='move'){
         const ids=[...picked],to=$('roster-to').value.trim();
         if(!to){msg('옮길 반을 고르거나 적어 주세요.');$('roster-to').focus();return;}
         const b1=branch();
         await run(()=>api('roster-move',{branch:b1,ids,classroom:to}),r=>{picked.clear();draw();openRooms(b1);msg((r.count?r.count+'명을 '+to+'으로 옮겼습니다. ':'이미 '+to+' 학생입니다. ')+nowText(r.today));});
+      }
+      else if(go==='lead'){
+        const ids=[...picked],state=$('roster-state').value,b1=branch();
+        await run(()=>api('roster-lead',{branch:b1,ids,state}),r=>{picked.clear();draw();msg(r.count?r.count+'명의 진행 상태를 바꿨습니다: '+state:'이미 '+state+' 상태입니다.');});
       }
       else if(go==='regrade-go'||go==='regrade-del')await sendGrade(go==='regrade-del');
       else if(go==='leave')askLeave([...picked],b.dataset.state);
@@ -203,6 +224,8 @@ window.RosterView=(()=>{
   document.addEventListener('change',e=>{
     const t=e.target;
     if(t.id==='roster-room'){room=t.value;draw();}
+    else if(t.id==='roster-phase'){phase=t.value;draw();}
+    else if(t.id==='import-file')sheets=askSheet(t.files[0]);
     else if(t.id==='directory-all'){for(const x of $('roster-source').querySelectorAll('.roster-directory label:not([hidden]) input'))x.checked=t.checked;}
     else if(t.id==='roster-all'){for(const p of visible())t.checked?picked.add(p.id):picked.delete(p.id);draw();}
     else if(t.dataset.pick){t.checked?picked.add(t.dataset.pick):picked.delete(t.dataset.pick);drawPick();}
@@ -233,7 +256,7 @@ window.RosterView=(()=>{
       table(['수업일','수업','출결','분원'],sorted.map(a=>[esc(a.date),esc(a.lesson),esc(a.state)+(a.reason?' · '+esc(a.reason):'')+(a.arrived?' <small>'+esc(a.arrived.slice(11,16))+'</small>':'')+(a.auto?' <small>자동 기록</small>':''),esc(a.branch)]))+'</section>'+
       (can?'<section><form id="note"><label>다음 상담자에게 남길 메모<textarea name="note" required></textarea></label><button>메모 기록</button></form>'+
       '<details><summary>이름·전형 고치기</summary><form id="basic"><div class="grid">'+input('학생 이름','name','text',s.name,'required maxlength="50"')+select('지원 전형','track',['미정','일반','학사'],s.track)+input('희망 대학·학과','target','text',s.target||'','maxlength="200"')+'</div><button>고친 내용 저장</button></form></details>'+
-      (s.status!=='퇴원'?'<details><summary>휴원 · 퇴원</summary><p class="note">기록은 남기고 출석부와 시험 명단에서만 뺍니다.</p><div class="buttons">'+(left?'':act('휴원 처리','leave-one','','data-id="'+esc(s.id)+'" data-state="휴원"'))+act('퇴원 처리','leave-one','','data-id="'+esc(s.id)+'" data-state="퇴원"')+'</div></details>':'')+
+      (!['퇴원','상담'].includes(s.status)?'<details><summary>휴원 · 퇴원</summary><p class="note">기록은 남기고 출석부와 시험 명단에서만 뺍니다.</p><div class="buttons">'+(left?'':act('휴원 처리','leave-one','','data-id="'+esc(s.id)+'" data-state="휴원"'))+act('퇴원 처리','leave-one','','data-id="'+esc(s.id)+'" data-state="퇴원"')+'</div></details>':'')+
       (hq()?'<details><summary>다른 분원으로 이관</summary><form id="transfer"><div class="grid">'+select('인계 분원','branch',session.branches.filter(b=>b!==s.branch))+input('새 반','classroom')+input('인계 사유','note','text','','required')+'</div><button>이관 저장</button></form></details>':'')+'</section>':'')+logView();
   }
   // 저장 뒤 안내. 새 반에 등록하거나 이관했으면 태블릿 분원은 오늘 출석도 연다.
@@ -253,5 +276,6 @@ window.RosterView=(()=>{
     const id=s.id,values=Object.fromEntries([...$('regrade').querySelectorAll('input')].map(x=>[x.name,x.value]));
     await run(()=>api('regrade',{student:id,...grading,...values,...(remove?{remove:true}:{})}),async()=>{$('dialog').close();msg(remove?'성적을 지웠습니다.':'성적을 고쳤습니다.');await openStudent(id);});
   }
-  return {show,refresh,student,saved,regrade,sendGrade};
+  function open(name){group=name;room='';phase='';}
+  return {show,refresh,open,student,saved,regrade,sendGrade};
 })();

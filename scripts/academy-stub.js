@@ -17,6 +17,10 @@
   // 배치상담 명단(가상): 하나는 명부의 가상하나와 이름·뒷자리가 같고, 나머지는 아직 없는 학생
   people[0].tail='0001';people[2].tail='0003';
   const directory=[['1','가상하나','0001'],['2','가상넷','0004'],['3','가상다섯','0005'],['4','가상여섯','']].map(([k,name,tail])=>({id:k.repeat(64),name,tail}));
+  // 상담 학생('stub:leads'가 있을 때만): 이틀 지난 약속, 오늘 약속, 연락일 없는 최근 접수, 넉 달 전 접수, 미등록
+  if(localStorage.getItem('stub:leads'))for(const [id,name,days,lead,more] of [['L1','가상봄',12,{state:'등록 예정',next:ago(2)},{target:'가상대 경영',base:{school:'가상대학교',major:'경영학과',toeic:620,english:3}}],['L2','가상여름',5,{state:'상담 중',next:today},{target:'가상을대 영문'}],
+    ['L3','가상가을',3,{state:'상담 중'},{}],['L4','가상겨울',120,undefined,{}],['L5','가상안개',40,{state:'미등록'},{}]])
+    people.push({...mk(id,name,[]),classroom:'',status:'상담',created:ago(days)+'T10:00:00',intake:'가상 최초 상담',events:[{category:'신규상담',note:'가상 최초 상담',actor:'stub',day:ago(days)+'T10:00:00',branch:'시연'}],...(lead?{lead}:{}),...more});
   const find=id=>people.find(p=>p.id===id),note=(p,category,text)=>p.events.unshift({category,note:text,actor:'stub',day:today+'T10:00:00',branch:p.branch});
   // 대학 일정(가상 시트 저장본)과 배치상담 지원 확정: 가상하나는 오늘 마감과 모레 겹치는 시험 두 건, 가상넷은 발표
   const plus=n=>new Date(Date.parse(today+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
@@ -83,7 +87,10 @@
           if(!p){p=mk('N'+String(people.length+1).padStart(4,'0'),x.name,[]);people.push(p);}
           Object.assign(p,{classroom:x.classroom,status:'등록'});if(x.tail)p.tail=x.tail;if(x.placement)p.placement=x.placement;delete p.leave;r[kind]++;names.push(p.name);note(p,'수강반',x.classroom);}
         return {...r,today:settled(names)};}
-      case 'roster-move':{log(route,body);const list=body.ids.map(find).filter(p=>p.classroom!==body.classroom);for(const p of list){p.classroom=body.classroom;note(p,'수강반',body.classroom);}return {count:list.length,today:settled(list.map(p=>p.name))};}
+      case 'roster-move':{log(route,body);const list=body.ids.map(find).filter(p=>p.classroom!==body.classroom||p.status!=='등록');for(const p of list){if(p.status!=='등록')delete p.lead;Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;note(p,'수강반',body.classroom);}return {count:list.length,today:settled(list.map(p=>p.name))};}
+      case 'roster-lead':log(route,body);for(const id of body.ids){const p=find(id);p.lead={...p.lead,state:body.state};if(body.state==='미등록')delete p.lead.next;}return {count:body.ids.length};
+      case 'intake':{log(route,body);const id='I'+String(people.length+1).padStart(4,'0'),info=ConsultPlan.clean(body),base=Object.fromEntries(Object.entries(info).filter(([,v])=>v!==''));
+        people.push({...mk(id,body.name,[]),classroom:'',status:'상담',created:today+'T10:00:00',track:body.track,target:body.target,tail:body.tail.slice(-4),intake:body.note,lead:{state:'상담 중',...(body.next?{next:body.next}:{})},...(Object.keys(base).length?{base}:{})});note(find(id),'신규상담',body.note||'접수');return {id};}
       case 'roster-leave':{log(route,body);for(const id of body.ids){const p=find(id);p.status=body.state;p.leave={state:body.state,date:today,reason:body.reason};note(p,body.state,body.reason);}return {count:body.ids.length};}
       case 'regrade':{log(route,body);const p=find(body.student),i=p.grades.findIndex(x=>x.title===body.title&&x.date===body.date);
         if(p.grades[i].score+'/'+p.grades[i].maximum!==body.was)throw Error('성적 기록이 바뀌었습니다. 학생을 다시 열어 확인하세요.');
@@ -102,13 +109,19 @@
           const at=p.attendance.findIndex(a=>a.date===body.date);if(at>=0)p.attendance.splice(at,1);
           p.attendance.push({date:body.date,lesson:body.lesson,branch:'시연',state:body.state,...(body.reason?{reason:body.reason}:{})});  // 지운 출결은 state가 빈 기록으로 남는다
         }else if(body.action==='profile'){Object.assign(p,{name:body.name,track:body.track,target:body.target});note(p,'정보 수정','이름');return {today:settled([],[p.name])};}
-        else if(body.action==='enroll'){Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;return {today:settled([p.name])};}
+        else if(body.action==='enroll'){Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;delete p.lead;return {today:settled([p.name])};}
+        else if(body.action==='consult'){
+          if(body.info)ConsultPlan.apply(p,body.info);  // 잘못된 값이면 여기서 멈춘다(실제처럼 아무것도 저장하지 않는다)
+          const c=body.talk;if(c){const was=p.lead?.next||'',next=c.next!==undefined?c.next:c.note&&was<=today?'':was;p.lead={...(p.status==='상담'?{state:c.state||p.lead?.state||'상담 중'}:{}),...(next&&c.state!=='미등록'?{next}:{})};note(p,'상담',c.note||'변경');}
+        }
         else if(body.action==='link'){if(body.placement)p.placement=body.placement;else delete p.placement;}
         else if(body.action==='tail')p.tail=String(body.tail).replace(/\D/g,'').slice(-4);
         return {};
       }
       case 'materials':return {groups:['입시정보','수업자료'],tools:[],rows:[]};
-      case 'admissions':return {schools:['가상대학교'],totals:{'가상대학교':{general:10,bachelor:5}}};
+      case 'admissions':{const ask=new URLSearchParams(query);
+        if(ask.get('q'))return {year:Number(ask.get('year')),track:ask.get('track'),total:1,rows:[{school:'가상대',major:'가상경영학과',division:'',field:'',seats:5,apps:50,rate:10,asof:'가상 기준',guide:'',note:''}]};
+        return {schools:['가상대학교'],totals:{'가상대학교':{general:10,bachelor:5}}};}
       case 'class/rooms':return ['오전반'];
       case 'class/board':{const on=new URLSearchParams(query).get('date');return {people:people.filter(p=>p.status==='등록'&&p.classroom==='오전반').map((p,i)=>{
           const a=on===today&&!localStorage.getItem('stub:absent')&&!p.attendance.some(x=>x.date===on)?{state:'출석',arrived:today+'T08:5'+i+':00'}:p.attendance.find(x=>x.date===on);
@@ -129,6 +142,6 @@
     watch:(branch,render,fail,tablet)=>{const gone=localStorage.getItem('stub:gone')==='1',silent=localStorage.getItem('stub:silent')==='1';
       setTimeout(()=>gone?fail?.(Object.assign(Error('denied'),{code:'permission-denied'})):silent||render(day));window.__watched={branch,tablet};window.__kioskFail=fail;return ()=>{};},
     rotate:async(branch,tablet)=>{window.__rotated=(window.__rotated||0)+1;window.__rotatedWith=tablet;}};
-  window.Academy={api,qr:()=>fakeQr,kiosk,generator:()=>'#',diary:{roster:async()=>directory.map(p=>({...p,branch:'시연'})),watch:(id,render)=>{setTimeout(()=>render(picks[id]||[]));return ()=>{};},share:async()=>'',
+  window.Academy={calm:()=>Promise.resolve(),api,qr:()=>fakeQr,kiosk,generator:()=>'#',diary:{roster:async()=>directory.map(p=>({...p,branch:'시연'})),watch:(id,render)=>{setTimeout(()=>render(picks[id]||[]));return ()=>{};},share:async()=>'',
     choices:async(ids,progress)=>{window.__choices=(window.__choices||0)+ids.length;progress?.(ids.length,ids.length);return Object.fromEntries(ids.map(id=>[id,picks[id]||[]]));}}};
 })();

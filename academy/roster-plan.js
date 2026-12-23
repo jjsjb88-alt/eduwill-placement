@@ -3,6 +3,7 @@
 // 이름만으로는 같은 학생이라고도, 다른 학생이라고도 보지 않는다. 이름+뒷자리가 같거나, 같은 반에 이름이 같고 뒷자리가 비어 있는 학생이
 // 한 명일 때만 잇고, 이름이 같은 학생이 있으면 나머지는 직원이 고르게 한다(ask).
 (function(root){
+  const C=typeof module==='object'&&module.exports?require('./consult-plan.js'):root.ConsultPlan;
   const norm=s=>String(s||'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
   const clean=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ');
   const tailOf=v=>{const d=String(v??'').replace(/\D/g,'');return d.length>=4?d.slice(-4):'';};
@@ -13,7 +14,8 @@
     item.id=p.id;
     const tail=item.tail&&item.tail!==p.tail,joined=item.placement&&!p.placement;
     if(p.placement)item.placement='';
-    const extra=[tail?(p.tail?'뒷자리 '+p.tail+' → '+item.tail:'뒷자리 등록'):'',joined?'배치상담 연결':''].filter(Boolean);
+    const more=item.info?C.changes(p,item.info,true).map(([k])=>C.LABEL[k]):[];  // 비어 있는 상담 정보만 채운다
+    const extra=[tail?(p.tail?'뒷자리 '+p.tail+' → '+item.tail:'뒷자리 등록'):'',joined?'배치상담 연결':'',more.length?more.join('·')+' 추가':''].filter(Boolean);
     if(p.status!=='등록'){item.kind=p.status==='상담'?'enroll':'back';item.note=[p.status+' → 등록',...extra].join(' · ');}
     else if(norm(p.classroom)!==norm(item.classroom)){item.kind='move';item.note=[p.classroom+' → '+item.classroom,...extra].join(' · ');}
     else{item.kind=extra.length?'update':'same';item.note=extra.join(' · ');}
@@ -23,6 +25,8 @@
     rows.forEach((r,i)=>{
       const item={row:i+1,name:clean(r.name),tail:tailOf(r.tail),classroom:clean(r.classroom),placement:r.placement||'',id:'',kind:'new',note:'',options:[]};
       items.push(item);
+      const got=r.info?C.read(r.info):null;
+      if(got&&Object.keys(got.info).length)item.info=got.info;
       const skip=note=>{item.kind='skip';item.note=note;};
       if(!item.name)return skip('이름 없음');
       if(!item.classroom)return skip('반 없음');
@@ -69,6 +73,8 @@
       if(item.kind==='ask'&&item.apart?.every(id=>taken.has(id)))Object.assign(item,{kind:'new',note:'이름이 같은 다른 학생 있음'});
       else delete item.apart;
     }
+    // 읽지 못한 상담 정보 칸은 줄마다 알려 준다(그 칸만 비워 두고 저장한다).
+    rows.forEach((r,i)=>{const bad=r.info&&items[i].kind!=='skip'?C.read(r.info).bad:[];if(bad.length)items[i].note=[items[i].note,'읽지 못한 칸: '+bad.join('·')].filter(Boolean).join(' · ');});
     const rooms=new Set(items.filter(x=>x.kind!=='skip').map(x=>norm(x.classroom))),named=new Set(items.map(x=>norm(x.name)));
     // 명단에 나온 반의 재원생 중 명단에 이름이 없는 학생: 그만둔 학생인지 직원이 확인한다.
     const missing=people.filter(p=>p.status==='등록'&&rooms.has(norm(p.classroom))&&!taken.has(p.id)&&!named.has(norm(p.name)));
@@ -83,9 +89,14 @@
     return next;
   }
   const DOING=['new','enroll','back','move','update'];
-  const toSave=items=>items.filter(x=>DOING.includes(x.kind)).map(({row,id,name,tail,classroom,placement,fresh,apart})=>
-    ({row,...(id?{id}:{}),name,tail,classroom,...(placement?{placement}:{}),...(id?{}:fresh?{fresh:true}:apart?{apart}:{})}));
-  const api={norm,tailOf,plan,choose,toSave,describe,DOING};
+  const toSave=items=>items.filter(x=>DOING.includes(x.kind)).map(({row,id,name,tail,classroom,placement,info,fresh,apart})=>
+    ({row,...(id?{id}:{}),name,tail,classroom,...(placement?{placement}:{}),...(info?{info}:{}),...(id?{}:fresh?{fresh:true}:apart?{apart}:{})}));
+  // 시트가 여러 장인 엑셀에서 먼저 골라 둘 시트: 재원생 현황·명단·명부. 연도별로 여럿이면 가장 최근 것, 없으면 첫 시트.
+  function rosterSheet(names){
+    const year=n=>Number(/\d{2,4}/.exec(n)?.[0]||0)%100;
+    return names.filter(n=>/재원|명단|명부/.test(n)&&!/퇴원|휴원|합격|상담|대기/.test(n)).sort((a,b)=>year(b)-year(a))[0]||names[0];
+  }
+  const api={norm,tailOf,plan,choose,toSave,describe,rosterSheet,DOING};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.RosterPlan=api;
 })(this);

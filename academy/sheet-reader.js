@@ -1,6 +1,6 @@
 'use strict';
-// 엑셀(.xlsx)·CSV 첫 시트를 표(문자열 2차원 배열)로 읽는다. 브라우저 안에서만 처리하고 어디에도 보내지 않는다.
-// .xlsx는 zip 안의 XML이므로 DecompressionStream으로 풀어 첫 시트와 공유 문자열만 읽는다.
+// 엑셀(.xlsx)·CSV 한 시트(따로 고르지 않으면 첫 시트)를 표(문자열 2차원 배열)로 읽는다. 브라우저 안에서만 처리하고 어디에도 보내지 않는다.
+// .xlsx는 zip 안의 XML이므로 DecompressionStream으로 풀어 고른 시트와 공유 문자열만 읽는다.
 window.readSheet=(()=>{
   const u16=(b,o)=>b[o]|b[o+1]<<8, u32=(b,o)=>(b[o]|b[o+1]<<8|b[o+2]<<16|b[o+3]<<24)>>>0;
   function entries(b){
@@ -26,19 +26,22 @@ window.readSheet=(()=>{
   const xml=t=>new DOMParser().parseFromString(t,'application/xml');
   const col=ref=>{let n=0;for(const c of ref.replace(/[0-9]/g,''))n=n*26+c.charCodeAt(0)-64;return n-1;};
   const text=node=>[...node.getElementsByTagName('t')].map(t=>t.textContent).join('');
-  async function xlsx(file){
+  // 통합 문서의 표 시트들: [{name, hidden, target}]
+  async function book(file){
     const b=new Uint8Array(await file.arrayBuffer()),map=entries(b);
-    const book=xml(await read(b,map,'xl/workbook.xml')||'<x/>');
-    const first=book.getElementsByTagName('sheet')[0];
-    let target='xl/worksheets/sheet1.xml';
-    if(first){
-      const id=first.getAttribute('r:id')||first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
-      const rels=xml(await read(b,map,'xl/_rels/workbook.xml.rels')||'<x/>');
-      const rel=[...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===id);
-      if(rel){const t=rel.getAttribute('Target');target=t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'');}
-    }
-    const sheet=await read(b,map,target);
-    if(!sheet)throw Error('엑셀 첫 시트를 찾지 못했습니다.');
+    const rels=[...xml(await read(b,map,'xl/_rels/workbook.xml.rels')||'<x/>').getElementsByTagName('Relationship')];
+    const sheets=[...xml(await read(b,map,'xl/workbook.xml')||'<x/>').getElementsByTagName('sheet')].map(el=>{
+      const id=el.getAttribute('r:id')||el.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+      const t=rels.find(r=>r.getAttribute('Id')===id)?.getAttribute('Target')||'';
+      return {name:el.getAttribute('name')||'',hidden:/hidden/i.test(el.getAttribute('state')||''),target:!t?'':t.startsWith('/')?t.slice(1):'xl/'+t.replace(/^\.\//,'')};
+    }).filter(s=>!/chartsheets\//.test(s.target));
+    return {b,map,sheets};
+  }
+  async function xlsx(file,name){
+    const {b,map,sheets}=await book(file),pick=name?sheets.find(s=>s.name===name):sheets[0];
+    if(name&&!pick)throw Error('고른 시트를 찾지 못했습니다. 파일을 다시 선택하세요.');
+    const sheet=await read(b,map,pick?.target||'xl/worksheets/sheet1.xml');
+    if(!sheet)throw Error('엑셀 시트를 찾지 못했습니다.');
     const shared=[...xml(await read(b,map,'xl/sharedStrings.xml')||'<x/>').getElementsByTagName('si')].map(text);
     const rows=[];
     for(const row of xml(sheet).getElementsByTagName('row')){
@@ -68,13 +71,16 @@ window.readSheet=(()=>{
     if(cell||row.length){row.push(cell.trim());rows.push(row);}
     return rows.map(r=>r.map(v=>v.replace(/^\uFEFF/,'')));
   }
-  return async file=>{
+  const readSheet=async(file,sheet)=>{
     const name=file.name.toLowerCase();
     if(file.size>5000000)throw Error('5MB 이하 파일을 선택하세요.');
     if(/\.(csv|txt)$/.test(name))return csv(file);
-    if(/\.xlsx$/.test(name))return xlsx(file);
+    if(/\.xlsx$/.test(name))return xlsx(file,sheet);
     throw Error('엑셀(.xlsx) 또는 CSV 파일을 선택하세요. 오래된 .xls 파일은 엑셀에서 "다른 이름으로 저장 → .xlsx"로 바꿔 주세요.');
   };
+  // 고를 수 있는 시트 이름(숨긴 시트 제외). 엑셀이 아니면 없음
+  readSheet.sheets=async file=>/\.xlsx$/i.test(file.name)&&file.size<=5000000?(await book(file)).sheets.filter(s=>!s.hidden).map(s=>s.name):[];
+  return readSheet;
 })();
 
 // 표에서 이름·전화번호 열을 찾는다. 머리글(이름/성명, 휴대폰/전화/연락처/뒷자리)이 있으면 그 열을 쓰고,
@@ -94,6 +100,19 @@ window.readSheet=(()=>{
   const family=v=>/부모|보호자|어머니|아버지|엄마|아빠|모친|부친|가족|가정|자택|집\s*전화|긴급|비상|parent|guardian|mother|father|[(（\s]?[부모][)）]|^\s*[부모]\s*(연락처|휴대|핸드폰|전화)/i.test(v);
   const own=v=>/학생|본인|student/i.test(v);
   const classHead=v=>/^(현재\s*|수강\s*|소속\s*)?(반|클래스|class)\s*(명|이름|name)?$/i.test(v.trim());
+  // 함께 읽을 상담 정보 열(머리글이 있을 때만). '학과'는 전적대 열이 있을 때만 전적대 학과로 본다(희망 학과와 섞이지 않게).
+  const INFO=[['school',/^(전적|출신)\s*대(학교?)?\s*명?$/],['major',/^(전적|출신)\s*대(학교?)?\s*(학과|전공)\s*명?$/],['major',/^(학과|전공|학부)\s*명?$/],['path',/^(최종\s*)?학력$|^학적$/],['gpa',/^(전적대\s*)?(평점|학점|성적\s*평점)(\s*평균)?$|gpa/i],
+    ['toeic',/토익|toeic/i],['english',/수능.*영어|영어.*수능/],['math',/수능.*수학|수학.*수능/],['csat',/^수능(\s*등급|\s*성적)?$/],['other',/베이스/],['started',/수강\s*(기간|시작)|개강\s*(일|월)?$|첫\s*수강/]];
+  function infoColumns(row,used){
+    const cols={};
+    for(const [key,test] of INFO){
+      if(key in cols)continue;
+      let hits=row.map((v,c)=>[String(v||'').trim(),c]).filter(([v,c])=>v&&!used.includes(c)&&!/희망|지원|목표|현재|최근/.test(v)&&test.test(v));
+      if(hits.length>1)hits=hits.filter(([v])=>/시작|입학|최초|초기/.test(v));  // 같은 칸이 여럿이면 시작할 때 것이 분명할 때만 쓴다
+      if(hits.length===1&&!(key==='major'&&/^(학과|전공|학부)/.test(hits[0][0])&&!('school' in cols)))cols[key]=hits[0][1];
+    }
+    return cols;
+  }
   const ask='학생 번호 열의 첫 줄을 "학생 휴대폰"처럼 바꾸거나 다른 번호 열을 지운 뒤 다시 선택하세요.';
   // needPhone: 전화번호 열이 꼭 있어야 하는지(명단 등록은 없어도 된다)
   function columns(rows,needPhone){
@@ -136,11 +155,12 @@ window.readSheet=(()=>{
   };
   // 명단 등록용: [{name,tail,classroom}]. 반 열이 없으면 classroom은 비워 두고 화면에서 고른 반을 쓴다.
   window.rosterRows=rows=>{
-    const {head,nameCol,phoneCol,column}=columns(rows,false),classCol=head>=0?rows[head].findIndex((v,c)=>c!==nameCol&&classHead(v||'')):-1,list=[];
+    const {head,nameCol,phoneCol,column}=columns(rows,false),classCol=head>=0?rows[head].findIndex((v,c)=>c!==nameCol&&classHead(v||'')):-1,list=[],more=head>=0?infoColumns(rows[head],[nameCol,phoneCol,classCol]):{};
     for(const r of rows.slice(head+1)){
       const name=(r[nameCol]||'').trim(),classroom=classCol<0?'':(r[classCol]||'').trim();
       const tail=phoneCol<0?'':tailIn(r[phoneCol],head<0?'':rows[head][phoneCol]);
-      if(name||tail||classroom)list.push({name,tail,classroom});  // 이름이 빈 줄도 저장 전 확인에서 '이름 없음'으로 보여 준다
+      const info=Object.fromEntries(Object.entries(more).map(([k,c])=>[k,(r[c]||'').trim()]).filter(([,v])=>v));
+      if(name||tail||classroom)list.push({name,tail,classroom,...(Object.keys(info).length?{info}:{})});  // 이름이 빈 줄도 저장 전 확인에서 '이름 없음'으로 보여 준다
     }
     return {list,column,classColumn:classCol<0?'':rows[head][classCol]};
   };
@@ -158,7 +178,9 @@ window.readSheet=(()=>{
   }
   window.rosterText=text=>{
     const lines=text.split(/\r?\n/).filter(l=>l.trim()),table=lines.map(l=>l.split('\t').map(v=>v.trim()));
-    if(table[0]?.length>1&&table[0].some(nameHead))return window.rosterRows(table).list;
+    // 머리글 위에 제목·합계 줄이 있어도 된다. 그 위에 전화번호가 적힌 줄이 있으면 학생을 빠뜨리지 않게 한 줄씩 읽는다.
+    const at=table.slice(0,10).findIndex(r=>r.length>1&&r.some(nameHead));
+    if(at>=0&&!lines.slice(0,at).some(l=>PHONE.test(half(l))||EIGHT.test(half(l))))return window.rosterRows(table).list;
     return lines.map(raw=>{
       const tidy=/[\t,]/.test(raw),line=raw.includes('\t')?raw:raw.replace(/,/g,'\t'),cut=s=>s.split(tidy?/\t/:/\s+/).map(v=>v.trim()).filter(Boolean);
       const cells=cut(line),even=half(line),n=numberIn(even,tidy),order=v=>/^\d{1,3}[.)]?$/.test(v||'');
