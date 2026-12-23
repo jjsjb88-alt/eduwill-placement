@@ -124,7 +124,7 @@
         if(ask.get('q'))return {year:Number(ask.get('year')),track:ask.get('track'),total:1,rows:[{school:'가상대',major:'가상경영학과',division:'',field:'',seats:5,apps:50,rate:10,asof:'가상 기준',guide:'',note:''}]};
         return {schools:['가상대학교'],totals:{'가상대학교':{general:10,bachelor:5}}};}
       case 'class/rooms':return ['오전반'];
-      case 'class/board':{const on=new URLSearchParams(query).get('date');return {people:people.filter(p=>p.status==='등록'&&p.classroom==='오전반').map((p,i)=>{
+      case 'class/board':{await new Promise(r=>setTimeout(r,Number(localStorage.getItem('stub:boardMs')||0)));const on=new URLSearchParams(query).get('date');return {people:people.filter(p=>p.status==='등록'&&p.classroom==='오전반').map((p,i)=>{
           const a=on===today&&!localStorage.getItem('stub:absent')&&!p.attendance.some(x=>x.date===on)?{state:'출석',arrived:today+'T08:5'+i+':00'}:p.attendance.find(x=>x.date===on);
           return {id:p.id,name:p.name,attendance:a?.state,reason:a?.reason||'',arrived:a?.arrived||'',auto:!!a?.auto,since:ago(30),elsewhere:localStorage.getItem('stub:elsewhere')===p.id?'새벽반':'',state:['재시험','통과','미응시'][i]||'미응시',scores:i>=2?[]:[70+i*20],tail:i!==1,entry:i===0?'name':'pin',dup:i===2};}),
         opened:localStorage.getItem('stub:opened')==='1',started:false,kiosk:false,today,entry:'',code:null,legacy:false,published:true,ranges:['가상 교재 1~30'],cutoff:80};}
@@ -143,6 +143,9 @@
     watch:(branch,render,fail,tablet)=>{const gone=localStorage.getItem('stub:gone')==='1',silent=localStorage.getItem('stub:silent')==='1';
       setTimeout(()=>gone?fail?.(Object.assign(Error('denied'),{code:'permission-denied'})):silent||render(day));window.__watched={branch,tablet};window.__kioskFail=fail;return ()=>{};},
     rotate:async(branch,tablet)=>{window.__rotated=(window.__rotated||0)+1;window.__rotatedWith=tablet;}};
-  window.Academy={calm:()=>Promise.resolve(),api,qr:()=>fakeQr,kiosk,generator:()=>'#',diary:{roster:async()=>directory.map(p=>({...p,branch:'시연'})),watch:(id,render)=>{setTimeout(()=>render(picks[id]||[]));return ()=>{};},share:async()=>'',
+  // 실제 store.js처럼 버튼을 누르고 있는 동안에는 화면을 다시 그리지 않게 기다린다
+  let press=null;
+  document.addEventListener('pointerdown',()=>{let free;press=new Promise(r=>{free=r;});document.addEventListener('pointerup',()=>setTimeout(()=>{press=null;free();}),{once:true,capture:true});},true);
+  window.Academy={calm:()=>press||Promise.resolve(),api,qr:()=>fakeQr,kiosk,generator:()=>'#',diary:{roster:async()=>directory.map(p=>({...p,branch:'시연'})),watch:(id,render)=>{setTimeout(()=>render(picks[id]||[]));return ()=>{};},share:async()=>'',
     choices:async(ids,progress)=>{window.__choices=(window.__choices||0)+ids.length;progress?.(ids.length,ids.length);return Object.fromEntries(ids.map(id=>[id,picks[id]||[]]));}}};
 })();

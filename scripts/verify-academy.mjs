@@ -618,6 +618,11 @@ async function run(width,height,tag){
     check(t('출결 칸: 고르는 동안 표를 다시 그리지 않음'),await page.evaluate(()=>window.__cell.isConnected&&document.activeElement===window.__cell));
     await page.evaluate(()=>document.activeElement.blur());await page.waitForFunction(()=>!window.__cell.isConnected);
     check(t('출결 칸: 벗어나면 새로 그림'),(await page.locator('#rows select').count())===3);
+    // 서버 응답을 기다리는 사이에 누른 버튼: 누르고 있는 동안에는 표를 바꾸지 않고, 뗀 뒤에 그린다
+    await page.evaluate(()=>{localStorage.setItem('stub:boardMs','250');const b=window.__pressed=document.querySelector('#rows button');window.__hits=0;b.addEventListener('click',e=>{window.__hits++;e.stopPropagation();e.preventDefault();});b.scrollIntoView({block:'center'});window.dispatchEvent(new Event('academy-changed'));});
+    const spot=await page.locator('#rows button').first().boundingBox();await page.mouse.move(spot.x+spot.width/2,spot.y+spot.height/2);await page.mouse.down();await page.waitForTimeout(450);await page.mouse.up();
+    await page.waitForFunction(()=>!window.__pressed.isConnected);check(t('표를 새로 그리는 사이에 누른 버튼도 눌림'),(await page.evaluate(()=>window.__hits))===1);
+    await page.evaluate(()=>localStorage.removeItem('stub:boardMs'));
     await page.click('[data-filter="미입실"]');check(t('미입실 학생만 보기'),(await page.locator('#rows tr:visible').count())===1);
     await page.click('#close');await page.waitForFunction(()=>/마감했습니다/.test(document.getElementById('notice').textContent));
     check(t('마감: 결석 자동 기록 안내'),/가상세찌 학생을 결석으로 기록/.test(await page.textContent('#notice')));
