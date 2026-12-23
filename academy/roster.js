@@ -67,20 +67,22 @@ window.RosterView=(()=>{
   // 대화상자가 열려 있으면 아래쪽 알림이 가려지므로 그 안에 적는다.
   const note='<p class="note" id="import-note" role="status"></p>';
   function tell(text){const at=$('dialog').open&&$('import-note');if(at)at.textContent=text;else msg(text);}
-  // 저장하고 나서 명단을 다시 읽는다. 태블릿 분원에 새 반이 생기면 오늘 출석도 연다.
+  // 저장하고 나서 명단을 다시 읽는다. 앞의 오류 문구는 지우고, 1초 넘게 걸리면 저장 중이라고 알린다.
   async function run(work,done){
     if(pending)return;
-    pending=true;
-    try{const r=await work();await reloadList();done(r);}
-    catch(e){tell(e.message);}
+    pending=true;tell('');
+    const slow=setTimeout(()=>tell('저장하고 있습니다. 이 창을 닫지 마세요.'),1000);
+    try{const r=await work();await reloadList();clearTimeout(slow);done(r);}
+    catch(e){clearTimeout(slow);tell(e.message);}
     finally{pending=false;}
   }
-  // 본부가 분원 학생을 등록한 경우에도 그 분원의 새 반을 연다.
+  // 본부가 분원 학생을 등록하거나 이관한 경우에도 그 분원의 새 반을 연다. 결과는 앞의 저장 안내 뒤에 이어 붙인다.
   function openRooms(b){
+    const more=text=>msg([$('feedback').textContent.trim(),text].filter(Boolean).join(' '));
     window.autoOpenAttendance?.({staff:{branch:b}},{force:true}).then(r=>{
       const text=[r?.opened.length?'오늘 출석도 열었습니다: '+r.opened.join(', '):'',r?.failed.length?'오늘 출석을 열지 못한 반: '+r.failed.join(' / '):''].filter(Boolean).join(' · ');
-      if(text)msg(text);
-    }).catch(e=>msg('오늘 출석을 열지 못했습니다. '+e.message));
+      if(text)more(text+'.');
+    }).catch(e=>more('오늘 출석을 열지 못했습니다. '+e.message));
   }
   const nowText=t=>!t?'':[t.added.length+t.changed.length?'오늘 이미 연 수업에도 바로 입실할 수 있습니다('+(t.added.length+t.changed.length)+'명).':'',
     t.failed.length?'오늘 연 수업에는 반영하지 못했습니다: '+t.failed.join(' / '):''].filter(Boolean).join(' ');
@@ -152,7 +154,7 @@ window.RosterView=(()=>{
     await run(()=>api('roster-save',{branch:b,rows,request}),r=>{
       $('dialog').close();directory=null;group='재원';draw();openRooms(b);
       const did=[[r.added,'새 학생'],[r.moved,'반 이동·등록'],[r.updated,'정보 추가']].filter(([n])=>n).map(([n,t])=>t+' '+n+'명').join(' · ');
-      msg((did?did+'을 저장했습니다. ':'이미 모두 저장된 명단입니다. ')+(r.gone?.length?'다른 분원으로 이관된 학생은 건너뛰었습니다: '+r.gone.join(', ')+'. ':'')+nowText(r.today));
+      msg((did?did+'을 저장했습니다. ':'이미 모두 저장된 명단입니다. ')+(r.gone?.length?'다른 분원으로 이관된 학생은 건너뛰었습니다: '+r.gone.join(', ')+'(다른 사람이면 신규상담 접수로 등록하세요). ':'')+nowText(r.today));
     });
   }
   const readRows=async()=>{
@@ -225,7 +227,7 @@ window.RosterView=(()=>{
     return '<section><h2>수강 · 출결</h2>'+(left?'<p class="readonly"><b>'+esc(s.status)+'</b> '+esc([s.leave?.date,s.leave?.reason,s.classroom?'마지막 반 '+s.classroom:''].filter(Boolean).join(' · '))+'</p>':'')+
       (can?'<form id="enroll"><div class="grid">'+input('수강반','classroom','text',s.classroom,'required maxlength="60" list="student-rooms" autocomplete="off"')+'</div><button>'+(on?'수강반 저장':left?'다시 등록':'이 반에 등록')+'</button></form>'+datalist('student-rooms',rooms(s.branch))+
       '<form id="tail"><div class="grid">'+input('전화번호 뒷 4자리 <small>학생은 이름과 이 4자리로 입실</small>','tail','text',s.tail||'','inputmode="numeric" maxlength="13" autocomplete="off"')+'</div><button>입실 확인 저장</button></form>':'')+
-      (can&&on?'<form id="att"><div class="grid">'+input('수업일','date','date',day(),'required')+input('수업','lesson','text',s.classroom,'required')+select('출결','state',['출석','지각','결석','보강'])+
+      (can&&on?'<form id="att"><div class="grid">'+input('수업일','date','date',day(),'required')+input('수업','lesson','text',s.classroom,'required')+'<label>출결<select name="state">'+options(['출석','지각','결석','보강'])+'<option value="">미확인(기록 지우기)</option></select></label>'+
         '<label>결석 사유<select name="reason"><option value="">없음</option>'+options(A.REASONS)+'</select></label></div><button>출결 기록</button></form>':'')+
       (n.days?'<p class="note">이번 달 출석률 <b>'+(n.rate==null?'—':n.rate+'%')+'</b> · 출석 '+(n.present+n.makeup)+' · 지각 '+n.late+' · 결석 '+n.absent+(n.excused?' · 사유 있는 결석 '+n.excused:'')+'</p>':'')+
       table(['수업일','수업','출결','분원'],sorted.map(a=>[esc(a.date),esc(a.lesson),esc(a.state)+(a.reason?' · '+esc(a.reason):'')+(a.arrived?' <small>'+esc(a.arrived.slice(11,16))+'</small>':'')+(a.auto?' <small>자동 기록</small>':''),esc(a.branch)]))+'</section>'+
@@ -234,8 +236,8 @@ window.RosterView=(()=>{
       (s.status!=='퇴원'?'<details><summary>휴원 · 퇴원</summary><p class="note">기록은 남기고 출석부와 시험 명단에서만 뺍니다.</p><div class="buttons">'+(left?'':act('휴원 처리','leave-one','','data-id="'+esc(s.id)+'" data-state="휴원"'))+act('퇴원 처리','leave-one','','data-id="'+esc(s.id)+'" data-state="퇴원"')+'</div></details>':'')+
       (hq()?'<details><summary>다른 분원으로 이관</summary><form id="transfer"><div class="grid">'+select('인계 분원','branch',session.branches.filter(b=>b!==s.branch))+input('새 반','classroom')+input('인계 사유','note','text','','required')+'</div><button>이관 저장</button></form></details>':'')+'</section>':'')+logView();
   }
-  // 저장 뒤 안내. 새 반에 등록했으면 태블릿 분원은 오늘 출석도 연다.
-  function saved(r,form){if(form==='enroll')openRooms(s.branch);return nowText(r?.today);}
+  // 저장 뒤 안내. 새 반에 등록하거나 이관했으면 태블릿 분원은 오늘 출석도 연다.
+  function saved(r,form){if(form==='enroll'||form==='transfer'&&s.classroom)openRooms(s.branch);return nowText(r?.today);}
 
   // ── 성적 고치기
   function regrade(g){

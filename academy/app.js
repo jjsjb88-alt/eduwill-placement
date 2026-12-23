@@ -36,16 +36,24 @@ async function boot(){session=await api('session');if(!session.staff){bootForm()
  autoOpen();
 }
 // 입구 태블릿 분원: 업무 홈을 열 때, 켜 둔 화면으로 돌아올 때, 밤새 켜 둔 화면의 날짜가 바뀔 때 오늘 출석을 연다(같은 날은 한 번만).
-let autoOpening=null,autoNote='';
+let autoOpening=null,autoTold={day:'',texts:new Set()},checkedSeats=false;
 function autoOpen(){
  if(!window.autoOpenAttendance||!session?.staff||autoOpening)return;
- const say=t=>{if(t&&t!==autoNote)msg(t);autoNote=t||autoNote;};  // 같은 실패를 5분마다 반복해 띄우지 않는다
+ // 같은 안내를 5분마다 반복해 띄우지 않는다. 날짜가 바뀌면 다시 알린다.
+ const say=(...texts)=>{
+  const day=new Date().toDateString(),list=texts.filter(Boolean);
+  if(autoTold.day!==day)autoTold={day,texts:new Set()};
+  if(list.some(t=>!autoTold.texts.has(t)))msg(list.join(' · '));
+  for(const t of list)autoTold.texts.add(t);
+ };
  // 학생이 기다리지 않게 오늘 출석을 먼저 열고, 이어서 지난 수업의 결석을 정리한다.
  autoOpening=(async()=>{
   const now=await autoOpenAttendance(session).then(autoOpenSummary,e=>'오늘 출석 자동 열기를 하지 못했습니다. '+e.message);
-  if(now)say(now);
+  say(now);
+  // 화면을 열 때 한 번, 앞서 끊긴 저장 때문에 오늘 자리가 어긋난 반을 맞춘다.
+  if(!checkedSeats&&window.Academy&&session.staff.branch!=='본부'){checkedSeats=true;await api('class/settle',{branch:session.staff.branch}).catch(()=>{});}
   const past=await sweepAttendance(session).catch(e=>now.includes(e.message)?'':'지난 수업의 결석을 정리하지 못했습니다. '+e.message);
-  say([now,past].filter(Boolean).join(' · '));
+  say(now,past);
  })().finally(()=>{autoOpening=null;});
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoOpen();});

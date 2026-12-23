@@ -486,7 +486,10 @@ async function run(width,height,tag){
     check(t('불러오기: 새 반까지 표에 보임'),/새벽반/.test(await page.textContent('.roster tbody')));
     // 옛 명단에 이관한 학생이 남아 있으면 건너뛰고 알린다
     await page.click('#profile [data-roster=import]');await page.fill('#import-text','가상이관 000-0000-0088 오전반');await page.click('[data-roster=check]');await page.waitForSelector('.roster-preview');
-    await page.click('[data-roster=save]');await said('이관된 학생은 건너뛰었습니다: 가상이관');
+    await page.evaluate(()=>localStorage.setItem('stub:kiosk','1'));   // 태블릿 분원은 저장한 뒤 오늘 출석도 연다
+    await page.click('[data-roster=save]');await said('오늘 출석도 열었습니다: 오전반');
+    check(t('불러오기: 이관한 학생을 건너뛴 안내가 출석 안내에 덮이지 않음'),/이관된 학생은 건너뛰었습니다: 가상이관/.test(await page.textContent('#feedback')));
+    await page.evaluate(()=>localStorage.setItem('stub:kiosk','0'));
     // 이름만 같은 학생은 직원이 고른다
     await page.click('#profile [data-roster=import]');await page.fill('#import-text','가상두리\t\t오후반\n가상하나 000-0000-0099 오전반');await page.click('[data-roster=check]');await page.waitForSelector('.roster-preview');
     check(t('불러오기: 이름만 같으면 확인 필요'),/확인 필요 1/.test(await page.textContent('.roster-sum'))&&/뒷자리가 다른 학생이 있습니다/.test(await page.textContent('.roster-preview')),await page.textContent('.roster-sum'));
@@ -512,6 +515,10 @@ async function run(width,height,tag){
     await said('오늘 이미 연 수업에도');check(t('이름·전형 고치기'),(await page.textContent('#profile h1'))==='가상한나');
     await page.fill('#att [name=date]',new Date(Date.now()+9*36e5-5*864e5).toISOString().slice(0,10));await page.selectOption('#att [name=state]','결석');await page.selectOption('#att [name=reason]','병결');await page.click('#att button');await said('학생 기록을 저장했습니다');
     check(t('학생 상세 출결 사유'),(await last('student')).reason==='병결'&&/결석 · 병결/.test(await page.textContent('#panel table')));
+    // 잘못 남은 출결을 학생 상세에서 지운다(반을 옮겨 앞 반 출석부에 보이지 않는 학생)
+    const fifth=new Date(Date.now()+9*36e5-5*864e5).toISOString().slice(0,10);
+    await page.fill('#att [name=date]',fifth);await page.selectOption('#att [name=state]','');await page.click('#att button');await page.waitForFunction(()=>!/결석 · 병결/.test(document.querySelector('#panel table')?.textContent||''));
+    check(t('학생 상세: 출결 기록 지우기'),(await last('student')).state===''&&(await last('student')).date===fifth);
 
     // ── 반 출석부: 출결 칸·결석 일괄·마감 안내·월간 출석표
     const kday=n=>new Date(Date.now()+9*36e5-n*864e5).toISOString().slice(0,10);
@@ -531,6 +538,12 @@ async function run(width,height,tag){
     check(t('마감: 결석 자동 기록 안내'),/가상세찌 학생을 결석으로 기록/.test(await page.textContent('#notice')));
     await page.evaluate(()=>localStorage.setItem('stub:waiting','1'));await page.click('#close');await page.waitForFunction(()=>/기록하지 않았습니다/.test(document.getElementById('notice').textContent));
     check(t('마감: 판단이 안 되면 직원에게 맡김'),/\[모두 결석으로 기록\]/.test(await page.textContent('#notice')));
+    // 마감 처리가 끝나기 전에 누른 단추도 이어서 처리한다(두 번 누른 것은 한 번만)
+    await page.evaluate(()=>{localStorage.setItem('stub:closeMs','400');localStorage.setItem('stub:calls','[]');document.getElementById('close').click();document.getElementById('close').click();document.getElementById('open').click();});
+    await page.waitForFunction(()=>/이어서 처리합니다/.test(document.getElementById('notice').textContent));
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('stub:calls')).some(c=>c.route==='class/open'));
+    check(t('마감이 끝나기 전에 누른 열기도 처리 · 두 번 누른 마감은 한 번'),(await calls()).filter(c=>/class\/(open|close)/.test(c.route)).map(c=>c.route).join()==='class/close,class/open');
+    await page.evaluate(()=>localStorage.removeItem('stub:closeMs'));await page.waitForFunction(()=>/출석을 열었습니다/.test(document.getElementById('notice').textContent));
     // 수업이 있던 날의 빈 출결
     await page.evaluate(()=>{const p=Academy;return p.api('student',{student:'S0003',action:'attendance',date:new Date(Date.now()+9*36e5-2*864e5).toISOString().slice(0,10),lesson:'오전반',state:''});});
     await page.fill('#date',kday(2));await page.dispatchEvent('#date','change');await page.waitForSelector('#absent-rest:not([hidden])');

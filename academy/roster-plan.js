@@ -6,7 +6,7 @@
   const norm=s=>String(s||'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
   const clean=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ');
   const tailOf=v=>{const d=String(v??'').replace(/\D/g,'');return d.length>=4?d.slice(-4):'';};
-  const digits=s=>String(s).replace(/\D/g,'').length;
+  const half=s=>String(s).normalize('NFKC'),digits=s=>(half(s).match(/\p{Nd}/gu)||[]).length,hide=s=>s.replace(/\p{Nd}/gu,'*');  // 전각 숫자도 센다
   const describe=p=>[p.name,p.tail?'끝 '+p.tail:'뒷자리 없음',p.status==='등록'?p.classroom:p.status].filter(Boolean).join(' · ');
   // 이미 있는 학생에게 할 일
   function against(item,p){
@@ -27,11 +27,15 @@
       if(!item.name)return skip('이름 없음');
       if(!item.classroom)return skip('반 없음');
       // 칸이 밀려 전화번호가 이름이나 반에 들어간 줄은 저장하지 않는다(전체 번호가 남지 않게).
-      if(digits(item.name)>3||digits(item.classroom)>6){for(const k of ['name','classroom'])item[k]=item[k].replace(/\d/g,'*');return skip('이름이나 반 칸에 전화번호가 섞여 있음');}
+      if(digits(item.name)>3||digits(item.classroom)>6){for(const k of ['name','classroom'])item[k]=hide(item[k]);return skip('이름이나 반 칸에 전화번호가 섞여 있음');}
+      if(r.odd)return skip('숫자가 둘이라 번호와 반을 구별할 수 없음 · 전화번호를 붙여 쓰거나 칸을 탭으로 나눠 주세요');
+      if((half(item.classroom).match(/\d{4,}/g)||[]).some(n=>!/^20\d\d$/.test(n))&&!people.some(p=>norm(p.classroom)===norm(item.classroom))){
+        item.classroom=hide(item.classroom);return skip('반 이름에 네 자리 숫자가 있음 · 번호 일부가 섞였는지 확인하세요');}
       const key=norm(item.name),dup=used.get(key+'|'+item.tail);
       if(dup)return skip(norm(dup.classroom)===norm(item.classroom)?'명단에 두 번 있음':
         item.tail?'한 학생은 한 반만 등록됩니다('+dup.row+'번째 줄 '+dup.classroom+')':'이름이 같은 줄이 또 있음 · 뒷자리를 넣어 구별하세요');
       used.set(key+'|'+item.tail,item);
+      if(r.theirs)item.note='보호자 번호로 적혀 있어 뒷자리는 넣지 않음';
       if(!item.placement&&item.tail){
         const found=directory.filter(m=>norm(m.name)===key&&m.tail===item.tail);
         if(found.length===1&&!linked.has(found[0].id))item.placement=found[0].id;
@@ -50,6 +54,9 @@
         item.kind='ask';item.note=sure.length||unsure.length?'이름이 같은 학생이 있습니다. 같은 학생인지 골라 주세요.':'이름이 같고 뒷자리가 다른 학생이 있습니다. 번호가 바뀐 같은 학생인지 골라 주세요.';}
       else if(typo.length){item.kind='ask';item.note='같은 반에 뒷자리가 같은 학생이 있습니다. 이름을 잘못 적은 같은 학생인지 골라 주세요.';}
     });
+    // 이름이 같은 줄이 둘인데 한 줄에만 뒷자리가 있으면 같은 학생인지 알 수 없다. 뒷자리 없는 새 학생 줄은 저장하지 않는다.
+    for(const item of items)if(item.kind==='new'&&!item.tail&&!item.placement&&items.some(x=>x!==item&&x.kind!=='skip'&&norm(x.name)===norm(item.name)))
+      Object.assign(item,{kind:'skip',note:'이름이 같은 줄이 또 있음 · 뒷자리를 넣어 구별하세요',options:[]});
     // 두 줄이 같은 기존 학생을 가리키면 뒤의 줄은 직원이 고르게 한다.
     const taken=new Set();
     for(const item of items){

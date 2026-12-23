@@ -82,12 +82,15 @@ window.readSheet=(()=>{
 // 학생 번호 열을 확실히 고를 수 없으면(전화번호 열이 여럿) 추측하지 않고 머리글을 고쳐 달라고 안내한다.
 (()=>{
   const isName=v=>/^[가-힣]{2,6}$/.test(v.replace(/\s/g,''))||/^[A-Za-z][A-Za-z .'-]{1,40}$/.test(v);
-  const digits=v=>String(v).replace(/\D/g,'');
+  // 번호를 찾을 때만 전각 숫자·기호는 반각으로, 긴 줄표·'ㅡ'·가운뎃점은 하이픈으로 바꿔 본다. 글자 수가 그대로라 찾은 자리로 원래 글을 자를 수 있다.
+  const half=v=>String(v??'').replace(/[０-９（）＋．－]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[‐-―−ㅡ~·]/g,'-');
+  const digits=v=>half(v).replace(/\D/g,'');
   const nameHead=v=>/^(학생\s*)?(이름|성명)$|학생명/.test(v);
-  const tailHead=v=>/[뒷끝]\s*(번호\s*)?(자리|4|네)/.test(v);
+  const tailHead=v=>/[뒤뒷끝]\s*(번호\s*)?(자리|4|네)/.test(v);
   const phoneHead=v=>tailHead(v)||/휴대|핸드폰|전화|연락처|phone|mobile/i.test(v);
   // 뒷자리 열이 숫자 서식이면 엑셀이 앞의 0을 지운다(0012 → 12). 네 자리로 채운다.
-  const tailIn=(v,head)=>{const d=digits(v||'');return d.length>=4?d.slice(-4):d&&tailHead(head)?d.padStart(4,'0'):'';};
+  // 보호자 번호로 표시했거나 번호가 둘 이상인 칸은 쓰지 않는다.
+  const tailIn=(v,head)=>{const d=digits(v||'');return d.length>13||family(v||'')?'':d.length>=4?d.slice(-4):d&&tailHead(head)?d.padStart(4,'0'):'';};
   const family=v=>/부모|보호자|어머니|아버지|엄마|아빠|모친|부친|가족|가정|자택|집\s*전화|긴급|비상|parent|guardian|mother|father|[(（\s]?[부모][)）]|^\s*[부모]\s*(연락처|휴대|핸드폰|전화)/i.test(v);
   const own=v=>/학생|본인|student/i.test(v);
   const classHead=v=>/^(현재\s*|수강\s*|소속\s*)?(반|클래스|class)\s*(명|이름|name)?$/i.test(v.trim());
@@ -136,32 +139,41 @@ window.readSheet=(()=>{
     const {head,nameCol,phoneCol,column}=columns(rows,false),classCol=head>=0?rows[head].findIndex((v,c)=>c!==nameCol&&classHead(v||'')):-1,list=[];
     for(const r of rows.slice(head+1)){
       const name=(r[nameCol]||'').trim(),classroom=classCol<0?'':(r[classCol]||'').trim();
-      if(!name)continue;
-      list.push({name,tail:phoneCol<0?'':tailIn(r[phoneCol],head<0?'':rows[head][phoneCol]),classroom});
+      const tail=phoneCol<0?'':tailIn(r[phoneCol],head<0?'':rows[head][phoneCol]);
+      if(name||tail||classroom)list.push({name,tail,classroom});  // 이름이 빈 줄도 저장 전 확인에서 '이름 없음'으로 보여 준다
     }
     return {list,column,classColumn:classCol<0?'':rows[head][classCol]};
   };
-  // 붙여넣기: 한 줄에 '이름 전화번호 반'(탭·쉼표·공백). 숫자가 4자리 이상인 칸이 번호, 그 앞이 이름, 뒤가 반이다. 맨 앞의 순번은 뺀다.
+  // 붙여넣기: 한 줄에 '이름 전화번호 반'(탭·쉼표·공백). 번호 앞이 이름, 뒤가 반이다. 맨 앞의 순번은 뺀다.
   // 엑셀 표를 머리글까지 복사했으면 파일과 같은 방식으로 열을 찾는다(보호자 번호 열을 쓰지 않도록).
+  const PHONE=/(^|[^\d])(\+?82[\s.-]*0?\d{2}|\(?0\d{1,2}\)?)[\s.-]*\d{3,4}[\s.-]*\d{4}(?!\d)/;      // 010·02 같은 앞자리부터 이어지는 번호(띄어 써도 하나로 본다)
+  const EIGHT=/(^|[^\d])(?!(?:19|20)\d{6}(?!\d))\d{4}[.-]?\d{4}(?!\d)/;                                  // 앞자리 없이 쓴 여덟 자리(생년월일은 아님)
+  const LABEL=/^(모|부|어머니|아버지|엄마|아빠|보호자|부모님?|본인|학생|휴대폰|핸드폰|전화|연락처)$/;
+  function numberIn(line,tidy){
+    const m=PHONE.exec(line)||EIGHT.exec(line)||(tidy?/(^|\t)\s*\d{4}(?=\s*(?:\t|\(|$))/:/(^|\s)\d{4}(?=\s|\(|$)/).exec(line);
+    if(!m)return null;
+    const at=m.index+m[1].length,end=m.index+m[0].length,all=digits(m[0]);
+    // '1111 0003 A반': 번호를 띄어 쓴 것인지 뒷자리와 반인지 알 수 없다.
+    return {at,end,tail:all.slice(-4),odd:!tidy&&all.length===4&&/^\s+\d{4}(?!\d)/.test(line.slice(end))};
+  }
   window.rosterText=text=>{
     const lines=text.split(/\r?\n/).filter(l=>l.trim()),table=lines.map(l=>l.split('\t').map(v=>v.trim()));
     if(table[0]?.length>1&&table[0].some(nameHead))return window.rosterRows(table).list;
-    const number=v=>/^[0-9+() .-]+$/.test(v)&&!!digits(v);
-    return lines.map(line=>{
-      const cells=(/[\t,]/.test(line)?line.split(/[\t,]/):line.trim().split(/\s+/)).map(v=>v.trim()).filter(Boolean),tidy=/[\t,]/.test(line);
-      if(cells.some(nameHead)&&!cells.some(number))return null;  // 머리글 줄
-      if(cells.length>1&&/^\d{1,3}[.)]?$/.test(cells[0])&&!number(cells[1]))cells.shift();
-      for(let at=0;at<cells.length;at++){
-        if(!number(cells[at]))continue;
-        // '000 0000 0000'처럼 띄어 쓴 번호는 이어 붙여 전화번호 길이(10~12자리)가 될 때만 하나로 본다(번호 조각이 이름이나 반에 들어가지 않게).
-        let end=at,all='';
-        if(digits(cells[at]).length!==4)for(let n=at,joined='';n<cells.length&&number(cells[n])&&joined.length<12;n++){joined+=digits(cells[n]);if(joined.length>=10&&joined.length<=12){end=n;all=joined;break;}}
-        if(!all&&digits(cells[at]).length>=4)all=digits(cells[at]);
-        if(!all)continue;
-        const rest=cells.slice(end+1),name=at?cells.slice(0,at).join(' '):rest.shift()||'';  // 번호가 맨 앞이면 다음 칸이 이름
-        return {name,tail:all.slice(-4),classroom:rest.join(' ')};
+    return lines.map(raw=>{
+      const tidy=/[\t,]/.test(raw),line=raw.includes('\t')?raw:raw.replace(/,/g,'\t'),cut=s=>s.split(tidy?/\t/:/\s+/).map(v=>v.trim()).filter(Boolean);
+      const cells=cut(line),even=half(line),n=numberIn(even,tidy),order=v=>/^\d{1,3}[.)]?$/.test(v||'');
+      if(!n){
+        if(cells.some(nameHead))return null;  // 머리글 줄
+        if(cells.length>1&&order(cells[0]))cells.shift();
+        // 번호 없이 띄어 쓴 줄은 '…반'으로 끝날 때만 첫 칸을 이름, 나머지를 반으로 나눈다.
+        return tidy||cells.length>1&&/반$/.test(cells.at(-1))?{name:cells[0]||'',tail:'',classroom:cells.slice(1).join(' ')}:{name:cells.join(' '),tail:'',classroom:''};
       }
-      return tidy?{name:cells[0]||'',tail:'',classroom:cells.slice(1).join(' ')}:{name:cells.join(' '),tail:'',classroom:''};
+      const before=cut(line.slice(0,n.at)),note=/^\s*\(([^)]*)\)/.exec(even.slice(n.end)),after=cut(line.slice(n.end+(note?note[0].length:0))),marks=[note?.[1]||''];
+      if(order(before[0]))before.shift();
+      if(before.length>1&&LABEL.test(before.at(-1)))marks.push(before.pop());
+      if(LABEL.test(after[0]||''))marks.push(after.shift());
+      const name=before.length?before.join(' '):after.shift()||'',theirs=marks.some(v=>v&&family('('+v+')'));  // 보호자 번호로 표시한 번호는 쓰지 않는다
+      return {name,tail:theirs||n.odd?'':n.tail,classroom:n.odd?after.join(' ').replace(/\p{Nd}/gu,'*'):after.join(' '),...(n.odd?{odd:true}:{}),...(theirs?{theirs:true}:{})};
     }).filter(Boolean);
   };
 })();

@@ -47,9 +47,20 @@ test('고른 대로 바뀐다',()=>{
   assert.deepEqual(toSave([choose(item,'skip',people),item]),[]);
 });
 test('이름이나 반 칸에 전화번호가 섞인 줄은 저장하지 않고 숫자를 가린다',()=>{
-  const {items}=plan([{name:'가상하나 000',tail:'0000',classroom:'0001 A반'},{name:'가상둘 010-0000',tail:'',classroom:'A반'},{name:'가상셋',tail:'0003',classroom:'000-0000-0003'},{name:'가상넷',tail:'0004',classroom:'2027 정규반 1'}],[]);
+  const {items}=plan([{name:'가상하나 000',tail:'0000',classroom:'301 A반'},{name:'가상둘 010-0000',tail:'',classroom:'A반'},{name:'가상셋',tail:'0003',classroom:'000-0000-0003'},{name:'가상넷',tail:'0004',classroom:'2027 정규반 1'}],[]);
   assert.deepEqual(items.map(x=>x.kind),['new','skip','skip','new']);
   assert.ok(!/\d/.test(items[1].name)&&!/\d/.test(items[2].classroom));
+});
+test('구별할 수 없는 숫자와 전각 번호는 저장하지 않는다 · 이미 있는 반이면 네 자리 숫자도 받는다',()=>{
+  const {items}=plan([{name:'가상하나',tail:'',classroom:'**** A반',odd:true},{name:'가상둘 ０００１１１１',tail:'',classroom:'A반'},{name:'가상셋',tail:'0003',classroom:'0005 A반'},{name:'가상넷',tail:'0004',classroom:'2027 정규반'},{name:'가상다섯',tail:'',classroom:'A반',theirs:true}],[]);
+  assert.deepEqual(items.map(x=>x.kind),['skip','skip','skip','new','new']);assert.match(items[0].note,/구별할 수 없음/);assert.match(items[4].note,/보호자 번호/);
+  assert.ok(items.slice(1,3).every(x=>!/[0-9０-９]/.test(x.name+x.classroom)),'숫자를 가린다');
+  assert.deepEqual(kinds([{name:'가상셋',tail:'0003',classroom:'0900반'}],[p('S1','가상하나','0001','0900반')]),['new']);
+});
+test('이름이 같은 줄이 둘인데 한 줄에만 뒷자리가 있으면 뒷자리 없는 줄은 저장하지 않는다',()=>{
+  for(const rows of [[{name:'가상하나',tail:'0001',classroom:'A반'},{name:'가상하나',tail:'',classroom:'특강반'}],[{name:'가상하나',tail:'',classroom:'특강반'},{name:'가상하나',tail:'0001',classroom:'A반'}]]){
+    const {items}=plan(rows,[]);assert.deepEqual(items.map(x=>x.kind).sort(),['new','skip']);assert.equal(toSave(items)[0].tail,'0001');assert.match(items.find(x=>x.kind==='skip').note,/뒷자리를 넣어/);
+  }
 });
 test('명단 안의 중복과 빈 줄은 건너뛴다',()=>{
   const {items}=plan([{name:'가상하나',tail:'0001',classroom:'A반'},{name:'가상 하나',tail:'0001',classroom:'A반'},{name:'가상하나',tail:'0001',classroom:'B반'},{name:'',tail:'0002',classroom:'A반'},{name:'가상둘',tail:'0002',classroom:''}],[]);

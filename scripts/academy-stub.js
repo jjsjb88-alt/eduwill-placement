@@ -60,9 +60,10 @@
         return {enabled:localStorage.getItem('stub:kiosk')==='1'};
       case 'class/open':case 'class/sync':log(route,body);return {};
       case 'class/auto':log(route,body);return {opened:true};
+      case 'class/settle':return;
       case 'class/day':return {day:localStorage.getItem('stub:day')||today};  // 서버 날짜('stub:day'로 PC 시계가 틀린 경우를 흉내)
       case 'class/sweep':log(route,body);return localStorage.getItem('stub:sweep')?JSON.parse(localStorage.getItem('stub:sweep')):[];
-      case 'class/close':log(route,body);return localStorage.getItem('stub:waiting')?{absent:[],waiting:2}:{absent:['가상세찌'],waiting:0};
+      case 'class/close':log(route,body);await new Promise(r=>setTimeout(r,Number(localStorage.getItem('stub:closeMs')||0)));return localStorage.getItem('stub:waiting')?{absent:[],waiting:2}:{absent:['가상세찌'],waiting:0};
       case 'class/absent':{log(route,body);const names=people.filter(p=>!p.attendance.some(a=>a.date===body.date&&a.state)).map(p=>{p.attendance=[...p.attendance.filter(a=>a.date!==body.date),{date:body.date,lesson:'오전반',branch:'시연',state:'결석'}];return p.name;});return {absent:names,waiting:0};}
       case 'diary':return calendar();
       case 'application':{log(route,body);const p=find(body.student),old=p.applications.find(a=>a.school===body.school&&a.department===body.department);if(old)Object.assign(old,body);else p.applications.unshift({...body,year:Number(body.year),revision:1,band:'배치상담'});return;}

@@ -317,10 +317,20 @@ $('copy-retest').onclick=async()=>{
     ...rows.map(p=>'· '+p.name+' ('+p.id+') '+p.state+(p.scores.length?' · 최근 '+p.scores.at(-1)+'점':''))].join('\n');
   notice(await ReviewView.copy(text)?'재시험·미응시 명단을 복사했습니다.':'복사하지 못했습니다.');
 };
-async function change(action,extra={}){
-  if(busy)return;
-  busy=true;
+// 앞의 작업(마감 뒤 결석 정리 등)이 끝나기 전에 누른 단추도 버리지 않고 이어서 한다. 같은 단추를 두 번 누른 것은 한 번만 하고,
+// 기다리는 동안 다른 반이나 날짜로 바꿨으면 하지 않는다.
+const queued=new Set();let running=Promise.resolve();
+function change(action,extra={}){
+  if(queued.has(action))return Promise.resolve();
   const selected=key();
+  if(queued.size)notice('앞의 작업을 마치는 대로 이어서 처리합니다.');
+  queued.add(action);
+  const work=running.then(()=>query(selected)===query(key())?perform(action,extra,selected):undefined).finally(()=>queued.delete(action));
+  running=work.catch(()=>{});
+  return work;
+}
+async function perform(action,extra,selected){
+  busy=true;
   try{
     if(action==='open'||action==='publish'){
       await refreshProgress();
