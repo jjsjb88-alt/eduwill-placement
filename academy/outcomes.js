@@ -12,6 +12,7 @@ if(window.Academy){
         <label>학생·대학·모집단위<input type="search" id="outQuery" placeholder="이름 또는 대학 검색"></label>
         <label>결과<select id="outFilter">${options(['전체','1차 합격','1차 불합격','최종 합격','추가합격','예비','최종 불합격','결과 미입력'])}</select></label>
         <button id="outExport">조회 목록 CSV</button>
+        <button id="outRecords" title="기존 합격자 로데이터와 같은 칸으로 저장합니다">합격자 자료 양식</button>
         <button id="outOpen" class="primary" aria-expanded="false">명단 붙여넣기</button>
       </div>
       <div id="outImport" hidden>
@@ -86,6 +87,16 @@ if(window.Academy){
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}));
       a.download=year()+'_전형결과.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    };
+    // 고른 학년도·분원의 합격(추가합격 포함)을 기존 합격자 로데이터의 건별 양식으로 저장한다. 칸 정의는 consult-plan.js.
+    $('outRecords').onclick=()=>{
+      const list=people.filter(p=>branch()==='전 분원'||p.branch===branch()),rows=ConsultPlan.results(list,year(),day());
+      if(rows.length===1)return message(year()+'학년도에 최종 합격이나 추가합격으로 기록된 원서가 없습니다.');
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([ConsultPlan.csv(rows)],{type:'text/csv;charset=utf-8;'}));
+      a.download=year()+'_합격자_자료.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+      const won=list.filter(p=>p.applications.some(x=>x.year===year()&&pass(x))),bare=won.filter(p=>!p.base);
+      message('합격 '+(rows.length-1)+'건을 저장했습니다. 이름과 전화 뒷자리가 들어 있으니 외부로 보내지 마세요.'+(bare.length?' 시작할 때 실력·학력이 비어 있는 합격자 '+bare.length+'명: '+bare.slice(0,5).map(p=>p.name).join(', ')+(bare.length>5?' 외':''):''));
     };
     function reset(){preview=[];$('outReview').replaceChildren();message('');}
     for(const id of ['outQuery','outFilter'])$(id).oninput=refresh;

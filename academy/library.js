@@ -143,10 +143,13 @@ async function showHome(){
   $('branchTitle').textContent=session.staff.branch+' 학사운영실';
   $('today').textContent=new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'}).format(new Date());
   showRosterLinks();
+  // 연락할 학생과 입시 일정은 자료실을 기다리지 않는다. 기다리는 동안 지난번에 보던 옛 내용이 남고, 누르던 단추가 바뀌어 클릭이 사라진다.
+  window.ConsultView?.card();
+  window.SeasonView?.card();
   $('results').textContent='자료를 불러오고 있습니다.';
   try{library=await api('materials');}catch(err){msg(err.message);}
+  if(window.Academy)await Academy.calm();  // 바로가기를 누르고 있으면 뗀 뒤에 그린다
   if($('home').hidden)return;
-  window.SeasonView?.card();
   populateShelf();
   await searchLibrary();
 }
@@ -226,13 +229,15 @@ async function searchLibrary(){
   visible=20;expanded=false;admissions=[];
   drawLibrary();
   const years=admissionYears.filter(year=>!period||year===period);
+  // 업무 홈에서 부르던 자료가 늦게 실패해도, 그사이 옮겨 간 화면의 저장 알림을 덮지 않는다.
+  const tell=err=>{if(seq===searchSeq&&!$('home').hidden)msg(err.message);};
   if(!q&&(!period||period===currentYear)&&category==='전체'){
     if(!$('universities').childElementCount)$('examples').hidden=true;
     try{
       const {schools,totals}=await api('admissions?'+new URLSearchParams({q,year:currentYear,track,directory:1}));
       if(seq!==searchSeq)return;
       showDirectory(schools,totals,track);
-    }catch(err){if(seq===searchSeq)msg(err.message);}
+    }catch(err){tell(err);}
     return;
   }
   if(!['입시정보','전체'].includes(category))return;
@@ -242,14 +247,14 @@ async function searchLibrary(){
     const results=await Promise.allSettled(years.map(year=>api('admissions?'+new URLSearchParams({q,track,year}))));
     if(seq!==searchSeq)return;
     for(const result of results){
-      if(result.status==='rejected'){msg(result.reason.message);continue;}
+      if(result.status==='rejected'){tell(result.reason);continue;}
       const {rows,year}=result.value;
       const units=year===currentYear&&q===directorySchool&&q?rows.filter(r=>r.school===q):rows;
       admissions.push(...units.map(row=>admissionRow(row,year,track)));
     }
     admissionTrack=track;
     drawLibrary();
-  }catch(err){if(seq===searchSeq)msg(err.message);}
+  }catch(err){tell(err);}
 }
 function addMaterial(){
   openDialog('<h2>공통 자료 등록</h2><p class="note">'+(session.demo?'시연용 자료실':'전 분원 교직원 공유')+'</p>'+

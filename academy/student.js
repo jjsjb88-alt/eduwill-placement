@@ -18,16 +18,16 @@ if(!sessionStorage.getItem(storeKey)&&sessionStorage.getItem(legacyKey))sessionS
 sessionStorage.removeItem(legacyKey);
 let token=sessionStorage.getItem(storeKey)||'', current=null, busy=false;
 function intro(label,title){return '<p class="over">'+esc(label)+'</p><h1>'+esc(title)+'</h1>';}
-// 입실 확인: 기본은 이름 + 전화번호 뒷 4자리(학사운영실 store.js의 credentials와 같은 'n:이름:뒷자리').
+// 입실 확인: 기본은 이름 + 전화번호 뒷 4자리('n:이름:뒷자리'. 학사운영실과 같은 계산을 쓴다).
 // 뒷자리가 등록되지 않았거나 반에 같은 이름·뒷자리가 있으면 선생님이 알려 준 개인 입실번호로 입실한다.
-const credential=(name,tail)=>'n:'+name.normalize('NFC').replace(/\s+/g,'').toLowerCase()+':'+tail;
+const credential=(name,tail)=>Academy.entryKey(name,tail);
 let byPin=!window.Academy;  // 로컬 server.py는 기존 입실번호 방식
 // 기억하기: 다른 학생으로 기억된 폰이면 바꾸기 전에 묻는다(친구 폰을 빌려 입실한 경우).
 // label: 입실 기록의 이름(입실번호로 기억한 폰도 '○○ 학생으로 입실' 버튼에 이름이 보이게).
 const shown=v=>v?.label||v?.name||'';
 function rememberDevice(link,ident,keep,label){
   let cur=null;try{cur=JSON.parse(localStorage.getItem(deviceKey)||'null');}catch{}
-  const same=cur&&cur.pin===ident.pin;
+  const same=cur&&(cur.pin===ident.pin||!!cur.name&&!!ident.name&&credential(cur.name,cur.tail)===ident.pin);
   if(!keep){if(same)localStorage.removeItem(deviceKey);return;}
   if(cur&&!same&&!confirm('이 폰은 '+(shown(cur)||'다른 학생')+' 학생으로 기억되어 있습니다. '+(label||ident.name||'지금 입실한 학생')+' 학생으로 바꿀까요?\n친구 폰을 빌렸다면 [취소]를 누르세요.'))return;
   localStorage.setItem(deviceKey,JSON.stringify({room:link,...ident,...(label?{label}:{})}));
@@ -51,7 +51,7 @@ function login(){
   const ask=byPin?'개인 입실번호':'이름과 전화번호 뒷 4자리';
   $('content').innerHTML=intro('출석 확인','오늘 수업 입실')+'<p class="lead">'+ask+'를 입력하세요.</p><form class="studentcard" id="login">'+who+
     (fixed?'<label class="remember"><input type="checkbox" id="remember" checked> 이 폰 기억하기 <small>내 폰일 때만 · 다음부터 QR 스캔 후 버튼 한 번</small></label>':'')+
-    '<button type="submit" class="primary">입실하고 출석 기록</button><button type="button" class="link-button" id="switch-mode">'+(byPin?'이름과 전화번호 뒷자리로 입실':'선생님께 받은 입실번호로 입실')+'</button></form>';
+    '<button type="submit" class="primary">입실하고 출석 기록</button><button type="button" class="link-button" id="switch-mode"'+(window.Academy?'':' hidden')+'>'+(byPin?'이름과 전화번호 뒷자리로 입실':'선생님께 받은 입실번호로 입실')+'</button></form>';
   $('switch-mode').onclick=()=>{byPin=!byPin;const code=$('attendance-code')?.value;scanned=code||scanned;login();};
   if(saved){if(byPin){if(!saved.pin.startsWith('n:'))$('pin').value=saved.pin;}else if(saved.name){$('name').value=saved.name;$('tail').value=saved.tail||'';}}
   if(saved&&saved===draft&&$('remember'))$('remember').checked=!!draft.keep;

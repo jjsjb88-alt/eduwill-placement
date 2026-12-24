@@ -17,6 +17,12 @@
   // 배치상담 명단(가상): 하나는 명부의 가상하나와 이름·뒷자리가 같고, 나머지는 아직 없는 학생
   people[0].tail='0001';people[2].tail='0003';
   const directory=[['1','가상하나','0001'],['2','가상넷','0004'],['3','가상다섯','0005'],['4','가상여섯','']].map(([k,name,tail])=>({id:k.repeat(64),name,tail}));
+  // 상담 학생('stub:leads'가 있을 때만): 이틀 지난 약속, 오늘 약속, 연락일 없는 최근 접수, 넉 달 전 접수, 미등록.
+  // 재원생 가상세찌에는 예전 화면에서 등록해 지워지지 않은 상담 때의 약속이 남아 있다(연락할 학생으로 보이면 안 된다).
+  if(localStorage.getItem('stub:leads'))people[2].lead={state:'등록 예정',next:ago(9)};
+  if(localStorage.getItem('stub:leads'))for(const [id,name,days,lead,more] of [['L1','가상봄',12,{state:'등록 예정',next:ago(2)},{target:'가상대 경영',base:{school:'가상대학교',major:'경영학과',toeic:620,english:3}}],['L2','가상여름',5,{state:'상담 중',next:today},{target:'가상을대 영문'}],
+    ['L3','가상가을',3,{state:'상담 중'},{}],['L4','가상겨울',120,undefined,{}],['L5','가상안개',40,{state:'미등록'},{}]])
+    people.push({...mk(id,name,[]),classroom:'',status:'상담',created:ago(days)+'T10:00:00',intake:'가상 최초 상담',events:[{category:'신규상담',note:'가상 최초 상담',actor:'stub',day:ago(days)+'T10:00:00',branch:'시연'}],...(lead?{lead}:{}),...more});
   const find=id=>people.find(p=>p.id===id),note=(p,category,text)=>p.events.unshift({category,note:text,actor:'stub',day:today+'T10:00:00',branch:p.branch});
   // 대학 일정(가상 시트 저장본)과 배치상담 지원 확정: 가상하나는 오늘 마감과 모레 겹치는 시험 두 건, 가상넷은 발표
   const plus=n=>new Date(Date.parse(today+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
@@ -34,6 +40,10 @@
   };
   const picks={['1'.repeat(64)]:['가상갑대||가상경영|인문|일반','가상을대||가상영문|인문|일반'],['2'.repeat(64)]:['가상병대||가상전자|자연|학사']};
   const settled=(added=[],changed=[])=>({added,changed,failed:[]});
+  // 반 출석부의 입실 방식: 가상세찌(0003)는 이름·뒷자리가 같은 학생이 또 있는 것으로 보고, late는 오늘 입실번호로 들어온 뒤 뒷자리를 넣은 학생이다.
+  // 뒷자리를 읽고 찾는 규칙은 진짜(roster-plan.js)를 쓴다. 반 출석부는 이 파일을 싣지 않으므로 필요할 때 부른다.
+  const rosterPlan=async()=>{if(!window.RosterPlan)await new Promise((done,fail)=>{const s=document.createElement('script');s.src='./roster-plan.js';s.onload=done;s.onerror=fail;document.head.append(s);});return window.RosterPlan;};
+  const entryOf=p=>{const dup=p.id==='S0003'&&p.tail==='0003';return {tail:!!p.tail,dup,entry:p.tail&&!dup&&!p.late?'name':'pin'};};
   const exam={id:1,number:1,questions:[{word:'abate',choices:['줄다','늘다','막다','열다']},{word:'vivid',choices:['선명한','흐린','작은','느린']}]};
   const state=mode=>({id:'S0001',name:'가상하나',day:today,classLabel:'시연 오전반',title:'어휘 데일리',room:'r',opened:true,
     count:mode==='exam'?2:30,arrived:today+'T09:00:00',submitted:mode==='exam'?null:today+'T09:20:00',
@@ -76,6 +86,10 @@
           if(!a){a={year:x.year,school:x.school,campus:'',department:x.department,track:x.track,field:'',state:'접수 완료',band:'직접 등록',revision:0};p.applications.unshift(a);}
           if(body.stage==='1차')a.firstResult=x.result;else a.state=x.result;a.revision++;saved++;}
         return {saved};}
+      case 'roster-tails':{
+        if(localStorage.getItem('stub:directory')==='down')throw Error('지원 명단이 아직 준비되지 않았습니다.');
+        const plan=await rosterPlan(),branch=people.filter(p=>p.branch===body.branch),mine=branch.filter(p=>p.classroom===body.classroom),typed=plan.readTails(body.text,mine).found;
+        const r=plan.findTails(mine.filter(p=>!p.tail),branch,[...directory,{id:'7'.repeat(64),name:'가상 두리',tail:'0002'}]);return {...r,found:r.found.map(p=>({...p,typed:typed.has(p.id)}))};}
       case 'roster-directory':if(localStorage.getItem('stub:directory')==='down')throw Error('지원 명단이 아직 준비되지 않았습니다.');return directory;
       case 'roster-save':{log(route,body);const r={added:0,moved:0,updated:0,same:0,gone:[]},names=[];
         for(const x of body.rows){if(x.name==='가상이관'){r.gone.push(x.name);continue;}  // 다른 분원으로 이관한 학생이 옛 명단에 남은 경우
@@ -83,14 +97,16 @@
           if(!p){p=mk('N'+String(people.length+1).padStart(4,'0'),x.name,[]);people.push(p);}
           Object.assign(p,{classroom:x.classroom,status:'등록'});if(x.tail)p.tail=x.tail;if(x.placement)p.placement=x.placement;delete p.leave;r[kind]++;names.push(p.name);note(p,'수강반',x.classroom);}
         return {...r,today:settled(names)};}
-      case 'roster-move':{log(route,body);const list=body.ids.map(find).filter(p=>p.classroom!==body.classroom);for(const p of list){p.classroom=body.classroom;note(p,'수강반',body.classroom);}return {count:list.length,today:settled(list.map(p=>p.name))};}
+      case 'roster-move':{log(route,body);const list=body.ids.map(find).filter(p=>p.classroom!==body.classroom||p.status!=='등록');for(const p of list){if(p.status!=='등록')delete p.lead;Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;note(p,'수강반',body.classroom);}return {count:list.length,today:settled(list.map(p=>p.name))};}
+      case 'roster-lead':{log(route,body);let count=0;for(const p of body.ids.map(find)){const text=ConsultPlan.turn(p,body.state);if(text){note(p,'상담',text);count++;}}return {count};}
+      case 'intake':{log(route,body);const id='I'+String(people.length+1).padStart(4,'0'),info=ConsultPlan.clean(body),base=Object.fromEntries(Object.entries(info).filter(([,v])=>v!==''));
+        people.push({...mk(id,body.name,[]),classroom:'',status:'상담',created:today+'T10:00:00',track:body.track,target:body.target,tail:body.tail.slice(-4),intake:body.note,lead:{state:'상담 중',...(body.next?{next:body.next}:{})},...(Object.keys(base).length?{base}:{})});note(find(id),'신규상담',body.note||'접수');return {id};}
       case 'roster-leave':{log(route,body);for(const id of body.ids){const p=find(id);p.status=body.state;p.leave={state:body.state,date:today,reason:body.reason};note(p,body.state,body.reason);}return {count:body.ids.length};}
       case 'regrade':{log(route,body);const p=find(body.student),i=p.grades.findIndex(x=>x.title===body.title&&x.date===body.date);
         if(p.grades[i].score+'/'+p.grades[i].maximum!==body.was)throw Error('성적 기록이 바뀌었습니다. 학생을 다시 열어 확인하세요.');
         if(body.remove)p.grades.splice(i,1);else Object.assign(p.grades[i],{score:Number(body.score),maximum:Number(body.maximum)});return;}
       case 'tails':{localStorage.setItem('stub:tails',JSON.stringify(body));
-        const names=people.map(p=>p.name),lines=body.text.split('\n');
-        return {saved:lines.filter(l=>names.includes(l.split(' ')[0])&&/\d{4}/.test(l)).length,missing:lines.map(l=>l.split(' ')[0]).filter(n=>!names.includes(n)),ambiguous:[],invalid:lines.filter(l=>!/\d{4}/.test(l)),dup:['가상세찌']};}
+        const {found,...rest}=(await rosterPlan()).readTails(body.text,people.filter(p=>p.branch===body.branch&&p.classroom===body.classroom));return {saved:found.size,...rest,dup:['가상세찌']};}
       case 'join':
         if(body.nonce==='eeeeeeeeeeeeeeee')throw Error('QR 유효 시간이 지났습니다. 입구 태블릿의 QR을 한 번 더 스캔하면 방금 입력한 내용으로 바로 입실됩니다.');  // 시간이 지난 QR
         sessionStorage.setItem('stub:join',JSON.stringify(body));return {token:'stub-token',state:{...state('done'),name:/^n:/.test(body.pin)?body.pin.split(':')[1]:'가상하나',room:body.room||'a'.repeat(40)}};  // 태블릿 QR 입실은 입실 기록이 반 주소를 알려 준다
@@ -102,19 +118,33 @@
           const at=p.attendance.findIndex(a=>a.date===body.date);if(at>=0)p.attendance.splice(at,1);
           p.attendance.push({date:body.date,lesson:body.lesson,branch:'시연',state:body.state,...(body.reason?{reason:body.reason}:{})});  // 지운 출결은 state가 빈 기록으로 남는다
         }else if(body.action==='profile'){Object.assign(p,{name:body.name,track:body.track,target:body.target});note(p,'정보 수정','이름');return {today:settled([],[p.name])};}
-        else if(body.action==='enroll'){Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;return {today:settled([p.name])};}
+        else if(body.action==='enroll'){Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;delete p.lead;return {today:settled([p.name])};}
+        else if(body.action==='consult'||body.action==='note'){  // 연락 규칙은 실제 저장과 같은 함수를 쓴다
+          if(body.info)ConsultPlan.clean(body.info);  // 잘못된 값이면 여기서 멈춘다(실제처럼 아무것도 저장하지 않는다)
+          const data=body.action==='note'?{note:body.note}:body.talk,text=data?ConsultPlan.talk(p,data,today):'';
+          if(!text&&!body.info)throw Error('바뀐 내용이 없습니다.');
+          if(text)note(p,'상담',text);
+          if(body.info){const labels=ConsultPlan.apply(p,body.info);if(labels.length)note(p,'정보 수정','상담 정보 · '+labels.join(', '));}
+        }
         else if(body.action==='link'){if(body.placement)p.placement=body.placement;else delete p.placement;}
-        else if(body.action==='tail')p.tail=String(body.tail).replace(/\D/g,'').slice(-4);
+        else if(body.action==='tail'){
+          const digits=String(body.tail).replace(/\D/g,'');if(digits&&digits.length<4)throw Error('전화번호 뒷 4자리를 확인하세요.');
+          p.late=!p.tail&&!localStorage.getItem('stub:absent');p.tail=digits.slice(-4);
+          return {today:{...settled([],[p.name]),failed:localStorage.getItem('stub:today-fail')?['오전반 · 가상 사유']:[]}};
+        }
         return {};
       }
       case 'materials':return {groups:['입시정보','수업자료'],tools:[],rows:[]};
-      case 'admissions':return {schools:['가상대학교'],totals:{'가상대학교':{general:10,bachelor:5}}};
+      case 'admissions':{const ask=new URLSearchParams(query),late=localStorage.getItem('stub:rates-fail');
+        if(late){await new Promise(r=>setTimeout(r,+late));throw Error('경쟁률 자료를 불러오지 못했습니다.');}
+        if(ask.get('q'))return {year:Number(ask.get('year')),track:ask.get('track'),total:1,rows:[{school:'가상대',major:'가상경영학과',division:'',field:'',seats:5,apps:50,rate:10,asof:'가상 기준',guide:'',note:''}]};
+        return {schools:['가상대학교'],totals:{'가상대학교':{general:10,bachelor:5}}};}
       case 'class/rooms':return ['오전반'];
-      case 'class/board':{const on=new URLSearchParams(query).get('date');return {people:people.filter(p=>p.status==='등록'&&p.classroom==='오전반').map((p,i)=>{
+      case 'class/board':{await new Promise(r=>setTimeout(r,Number(localStorage.getItem('stub:boardMs')||0)));const on=new URLSearchParams(query).get('date');return {people:people.filter(p=>p.status==='등록'&&p.classroom==='오전반').map((p,i)=>{
           const a=on===today&&!localStorage.getItem('stub:absent')&&!p.attendance.some(x=>x.date===on)?{state:'출석',arrived:today+'T08:5'+i+':00'}:p.attendance.find(x=>x.date===on);
-          return {id:p.id,name:p.name,attendance:a?.state,reason:a?.reason||'',arrived:a?.arrived||'',auto:!!a?.auto,since:ago(30),elsewhere:localStorage.getItem('stub:elsewhere')===p.id?'새벽반':'',state:['재시험','통과','미응시'][i]||'미응시',scores:i>=2?[]:[70+i*20],tail:i!==1,entry:i===0?'name':'pin',dup:i===2};}),
+          return {id:p.id,name:p.name,attendance:a?.state,reason:a?.reason||'',arrived:a?.arrived||'',auto:!!a?.auto,since:ago(30),elsewhere:localStorage.getItem('stub:elsewhere')===p.id?'새벽반':'',state:['재시험','통과','미응시'][i]||'미응시',scores:i>=2?[]:[70+i*20],...entryOf(p)};}),
         opened:localStorage.getItem('stub:opened')==='1',started:false,kiosk:false,today,entry:'',code:null,legacy:false,published:true,ranges:['가상 교재 1~30'],cutoff:80};}
-      case 'class/pin':{const i=people.findIndex(p=>p.id===body.student);return {pin:'p0000000000'+i,tail:['0000','','0003'][i],entry:i===0?'name':'pin',dup:i===2};}
+      case 'class/pin':{const p=find(body.student);return {...entryOf(p),pin:'p0000000000'+people.indexOf(p),tail:p.tail||''};}
       case 'student/state':return state(sessionStorage.getItem('class:r'));
       case 'student/submit':return state('done');
     }
@@ -129,6 +159,10 @@
     watch:(branch,render,fail,tablet)=>{const gone=localStorage.getItem('stub:gone')==='1',silent=localStorage.getItem('stub:silent')==='1';
       setTimeout(()=>gone?fail?.(Object.assign(Error('denied'),{code:'permission-denied'})):silent||render(day));window.__watched={branch,tablet};window.__kioskFail=fail;return ()=>{};},
     rotate:async(branch,tablet)=>{window.__rotated=(window.__rotated||0)+1;window.__rotatedWith=tablet;}};
-  window.Academy={api,qr:()=>fakeQr,kiosk,generator:()=>'#',diary:{roster:async()=>directory.map(p=>({...p,branch:'시연'})),watch:(id,render)=>{setTimeout(()=>render(picks[id]||[]));return ()=>{};},share:async()=>'',
+  // 실제 store.js처럼 버튼을 누르고 있는 동안에는 화면을 다시 그리지 않게 기다린다
+  let press=null,free,timer;
+  document.addEventListener('pointerdown',()=>{clearTimeout(timer);press||=new Promise(r=>{free=()=>{press=null;r();};});},true);
+  document.addEventListener('pointerup',()=>{clearTimeout(timer);timer=setTimeout(free);},true);
+  window.Academy={entryKey:(name,tail)=>'n:'+name.normalize('NFC').replace(/\s+/g,'').toLowerCase()+':'+tail,calm:()=>press||Promise.resolve(),signedIn:()=>sessionStorage.getItem('stub:role')!=='none',api,qr:()=>fakeQr,kiosk,generator:()=>'#',diary:{roster:async()=>directory.map(p=>({...p,branch:'시연'})),watch:(id,render)=>{setTimeout(()=>render(picks[id]||[]));return ()=>{};},share:async()=>'',
     choices:async(ids,progress)=>{window.__choices=(window.__choices||0)+ids.length;progress?.(ids.length,ids.length);return Object.fromEntries(ids.map(id=>[id,picks[id]||[]]));}}};
 })();

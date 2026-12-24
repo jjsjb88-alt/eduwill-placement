@@ -78,6 +78,7 @@ window.SeasonView=(()=>{
       const {entries}=await window.diaryEvents(),to=P.addDays(day(),6);
       if(!entries.some(e=>e.date>=day()&&e.date<=to&&P.labels(e.tags).length)){box.hidden=true;return;}
       const {students,events}=await load(session.staff.branch);
+      await Academy.calm();
       shown=day();
       const days=P.board(students,events,{from:day(),to}),items=days.flatMap(d=>d.items),busy=items.filter(i=>i.people.length);
       box.hidden=false;
