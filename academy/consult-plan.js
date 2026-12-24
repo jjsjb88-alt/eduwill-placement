@@ -70,8 +70,9 @@
   // 한 줄 요약: 전적대 · 토익 · 수능
   const summary=b=>!b?'':[[b.school,b.major].filter(Boolean).join(' '),b.path,b.gpa&&'평점 '+b.gpa,b.toeic&&'토익 '+b.toeic,csat(b)&&'수능 '+csat(b),b.other].filter(Boolean).join(' · ');
   // 숨긴 학생(hidden: 숨긴 날): 그만둔 학생을 명부·검색·연락할 학생에서 뺀 것이다. 기록은 그대로 있다.
-  // 재원생이면 표시가 남아 있어도 숨긴 것이 아니다(숨김을 모르는 예전 화면에서 다시 등록한 경우).
-  const hidden=p=>!!p.hidden&&p.status!=='등록';
+  // 재원생이면 표시가 남아 있어도 숨긴 것이 아니다(숨김을 모르는 예전 화면에서 다시 등록한 경우). 그 학생이 다시 휴원·퇴원해도 마찬가지다:
+  // 숨긴 뒤에 반을 정한 기록(수강반)이 있으면 옛 표시로 본다(이력은 새 것이 앞에 있다).
+  const hidden=p=>!!p.hidden&&p.status!=='등록'&&(p.events||[]).find(e=>e.category==='숨김'||e.category==='수강반')?.category!=='수강반';
   const stateOf=p=>p.status==='상담'?p.lead?.state||'상담 중':'';
   const open=p=>!hidden(p)&&p.status==='상담'&&stateOf(p)!=='미등록';
   // 다음 연락일. 상담 학생이 아닌데 진행 상태(state)가 남아 있으면, 예전 화면에서 등록해 지워지지 않은 상담 때의 약속이므로 없는 것으로 본다.

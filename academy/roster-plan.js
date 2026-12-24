@@ -9,6 +9,8 @@
   const ownName=s=>norm(s).replace(/^([가-힣]{2,})[^가-힣].*$/,'$1');
   // 입실 확인값. 교직원 쪽(academic/store.js credentials)과 학생 화면(classroom/student.js)이 함께 쓴다.
   const entryKey=(name,tail)=>'n:'+ownName(name)+':'+tail;
+  // 이름과 뒷자리가 모두 같으면 같은 사람으로 본다(배치상담 명단과 명부, 또는 명부의 두 기록).
+  const samePerson=(a,b)=>!!a.tail&&a.tail===b.tail&&ownName(a.name)===ownName(b.name);
   const clean=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ');
   const tailOf=v=>{const d=String(v??'').replace(/\D/g,'');return d.length>=4?d.slice(-4):'';};
   const half=s=>String(s).normalize('NFKC'),digits=s=>(half(s).match(/\p{Nd}/gu)||[]).length,hide=s=>s.replace(/\p{Nd}/gu,'*');  // 전각 숫자도 센다
@@ -134,12 +136,18 @@
     }
     return result;
   }
+  // 배치상담 명단에서 그만둔 학생(명부에서 숨겼거나 완전히 삭제한 학생)을 뺀다. 연결된 학생, 또는 이름과 뒷자리가 같은 학생을 그 사람으로 본다.
+  // 한 사람의 기록이 둘이어서 하나만 숨겼으면 다니는 기록이 있으므로 남긴다. 그 기록에 뒷자리가 없어도 이름이 같으면 남긴다(다니는 학생의 일정을 놓치지 않게).
+  function present(directory,people){
+    const away=people.filter(C.hidden),here=people.filter(p=>!C.hidden(p)),among=(list,m)=>list.some(p=>p.placement===m.id||samePerson(p,m));
+    return directory.filter(m=>!m.erased&&!among(away,m)||among(here,m)||here.some(p=>!p.tail&&!p.placement&&ownName(p.name)===ownName(m.name)));
+  }
   // 시트가 여러 장인 엑셀에서 먼저 골라 둘 시트: 재원생 현황·명단·명부. 연도별로 여럿이면 가장 최근 것, 없으면 첫 시트.
   function rosterSheet(names){
     const year=n=>Number(/\d{2,4}/.exec(n)?.[0]||0)%100;
     return names.filter(n=>/재원|명단|명부/.test(n)&&!/퇴원|휴원|합격|상담|대기/.test(n)).sort((a,b)=>year(b)-year(a))[0]||names[0];
   }
-  const api={norm,ownName,entryKey,tailOf,plan,choose,toSave,describe,readTails,findTails,rosterSheet,DOING};
+  const api={norm,ownName,entryKey,samePerson,tailOf,plan,choose,toSave,describe,readTails,findTails,present,rosterSheet,DOING};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.RosterPlan=api;
 })(this);

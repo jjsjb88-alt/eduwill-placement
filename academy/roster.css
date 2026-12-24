@@ -49,7 +49,7 @@ tr[data-kind=new] .roster-kind{background:#e1f4e9}
 tr[data-kind=ask] .roster-kind{background:#ffe8dd;color:#a54121}
 tr:is([data-kind=move],[data-kind=back],[data-kind=enroll],[data-kind=update]) .roster-kind{background:var(--light);color:var(--green)}
 tr:is([data-kind=same],[data-kind=skip]) td{color:var(--muted)}
-.roster-missing{padding:10px 14px;background:var(--tint);border-radius:6px}
+:is(.roster-missing,.roster-quit){padding:10px 14px;background:var(--tint);border-radius:6px}
 .roster-go{align-items:center;margin-top:14px}
 @media(max-width:740px){
   #profile .roster-import{margin-left:0;padding:9px 12px;font-size:13px}

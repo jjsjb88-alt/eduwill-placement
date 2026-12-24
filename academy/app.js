@@ -60,7 +60,8 @@ function autoOpen(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoOpen();});
 setInterval(()=>{if(!document.hidden)autoOpen();},5*60*1000);
 async function reloadList(){people=await api('students');renderList();
- if(!$('home').hidden){showRosterLinks();quickMatches();window.ConsultView?.card();}}
+ if(!$('home').hidden){showRosterLinks();quickMatches();window.ConsultView?.card();}
+ window.SeasonView?.refresh();}
 // 같은 내용이면 다시 그리지 않는다. 명단은 학생이 입실할 때마다 바뀌는데, 다시 그리면 키보드 위치와 스크롤을 잃는다.
 const painted=new WeakMap();
 function paint(box,html){if(painted.get(box)===html)return;painted.set(box,html);box.innerHTML=html;}

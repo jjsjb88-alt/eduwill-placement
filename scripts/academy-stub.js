@@ -17,6 +17,7 @@
   // 배치상담 명단(가상): 하나는 명부의 가상하나와 이름·뒷자리가 같고, 나머지는 아직 없는 학생
   people[0].tail='0001';people[2].tail='0003';
   const directory=[['1','가상하나','0001'],['2','가상넷','0004'],['3','가상다섯','0005'],['4','가상여섯','']].map(([k,name,tail])=>({id:k.repeat(64),name,tail}));
+  const erased=new Set();  // 완전히 삭제한 학생의 배치상담 번호
   // 상담 학생('stub:leads'가 있을 때만): 이틀 지난 약속, 오늘 약속, 연락일 없는 최근 접수, 넉 달 전 접수, 미등록.
   // 재원생 가상세찌에는 예전 화면에서 등록해 지워지지 않은 상담 때의 약속이 남아 있다(연락할 학생으로 보이면 안 된다).
   if(localStorage.getItem('stub:leads'))people[2].lead={state:'등록 예정',next:ago(9)};
@@ -92,7 +93,7 @@
         if(localStorage.getItem('stub:directory')==='down')throw Error('지원 명단이 아직 준비되지 않았습니다.');
         const plan=await rosterPlan(),branch=people.filter(p=>p.branch===body.branch),mine=branch.filter(p=>p.classroom===body.classroom),typed=plan.readTails(body.text,mine).found;
         const r=plan.findTails(mine.filter(p=>!p.tail),branch,[...directory,{id:'7'.repeat(64),name:'가상 두리',tail:'0002'}]);return {...r,found:r.found.map(p=>({...p,typed:typed.has(p.id)}))};}
-      case 'roster-directory':if(localStorage.getItem('stub:directory')==='down')throw Error('지원 명단이 아직 준비되지 않았습니다.');return directory;
+      case 'roster-directory':if(localStorage.getItem('stub:directory')==='down')throw Error('지원 명단이 아직 준비되지 않았습니다.');return directory.map(p=>({...p,...(erased.has(p.id)?{erased:true}:{})}));
       case 'roster-save':{log(route,body);const r={added:0,moved:0,updated:0,same:0,gone:[]},names=[];
         for(const x of body.rows){if(x.name==='가상이관'){r.gone.push(x.name);continue;}  // 다른 분원으로 이관한 학생이 옛 명단에 남은 경우
           let p=x.id&&find(x.id);const kind=!p?'added':p.classroom!==x.classroom||p.status!=='등록'?'moved':'updated';
@@ -104,13 +105,17 @@
       case 'intake':{log(route,body);const id='I'+String(people.length+1).padStart(4,'0'),info=ConsultPlan.clean(body),base=Object.fromEntries(Object.entries(info).filter(([,v])=>v!==''));
         people.push({...mk(id,body.name,[]),classroom:'',status:'상담',created:today+'T10:00:00',track:body.track,target:body.target,tail:body.tail.slice(-4),intake:body.note,lead:{state:'상담 중',...(body.next?{next:body.next}:{})},...(Object.keys(base).length?{base}:{})});note(find(id),'신규상담',body.note||'접수');return {id};}
       case 'roster-leave':{log(route,body);for(const id of body.ids){const p=find(id);p.status=body.state;p.leave={state:body.state,date:today,reason:body.reason};note(p,body.state,body.reason);}return {count:body.ids.length};}
-      case 'roster-hide':{log(route,body);let count=0;for(const p of body.ids.map(find)){if(ConsultPlan.hidden(p))continue;
+      case 'roster-hide':{log(route,body);let count=0;  // 실제와 같이, 퇴원 처리한다고 알리지 않은 재원·휴원 학생이 있으면 아무도 숨기지 않는다
+        const untold=body.ids.map(find).find(p=>['등록','휴원'].includes(p.status)&&!body.quitting?.includes(p.id));if(untold)throw Error(untold.name+' 학생은 지금 재원 중이라 숨기면 퇴원 처리도 함께 됩니다. 숨기기를 다시 눌러 확인해 주세요.');
+        for(const p of body.ids.map(find)){if(ConsultPlan.hidden(p))continue;
         if(['등록','휴원'].includes(p.status)){p.status='퇴원';p.leave={state:'퇴원',date:today,reason:body.reason};note(p,'퇴원',body.reason);}p.hidden=today;note(p,'숨김','명단에서 숨김');count++;}return {count};}
       case 'roster-unhide':{log(route,body);let count=0;for(const p of body.ids.map(find))if(p.hidden){delete p.hidden;note(p,'숨김 해제','명단에 다시 표시');count++;}return {count};}
       case 'roster-erase':{log(route,body);  // 실제와 같이 본부 계정과 숨긴 학생만
         if(sessionStorage.getItem('stub:role')!=='hq')throw Error('학생 기록 삭제는 본부 계정만 할 수 있습니다.');
-        if(!body.ids.every(id=>ConsultPlan.hidden(find(id))))throw Error('숨긴 학생이 아닙니다.');
-        for(const id of body.ids)people.splice(people.indexOf(find(id)),1);return {count:body.ids.length};}
+        const list=body.ids.map(find).filter(Boolean);if(!list.every(ConsultPlan.hidden))throw Error('숨긴 학생이 아닙니다.');
+        const stop=localStorage.getItem('stub:erase'),rows=stop?list.slice(0,Number(stop)):list;localStorage.removeItem('stub:erase');  // 'stub:erase': 이만큼만 지우고 멈춘 경우
+        for(const p of rows){people.splice(people.indexOf(p),1);for(const m of directory)if(m.id===p.placement||m.tail&&m.tail===p.tail&&m.name===p.name)erased.add(m.id);}
+        if(stop)throw Error((rows.length?'앞의 '+rows.length+'명은 삭제했고 나머지는 삭제하지 못했습니다. ':'')+'가상: 연결이 끊겼습니다.');return {count:rows.length};}
       case 'regrade':{log(route,body);const p=find(body.student),i=p.grades.findIndex(x=>x.title===body.title&&x.date===body.date);
         if(p.grades[i].score+'/'+p.grades[i].maximum!==body.was)throw Error('성적 기록이 바뀌었습니다. 학생을 다시 열어 확인하세요.');
         if(body.remove)p.grades.splice(i,1);else Object.assign(p.grades[i],{score:Number(body.score),maximum:Number(body.maximum)});return;}
@@ -136,7 +141,7 @@
           if(data?.next||data?.state)delete p.hidden;
           if(body.info){const labels=ConsultPlan.apply(p,body.info);if(labels.length)note(p,'정보 수정','상담 정보 · '+labels.join(', '));}
         }
-        else if(body.action==='link'){if(body.placement)p.placement=body.placement;else delete p.placement;}
+        else if(body.action==='link'){if(body.placement){for(const x of people)if(x!==p&&x.placement===body.placement){if(!ConsultPlan.hidden(x))throw Error('이미 연결된 배치상담 기록입니다.');delete x.placement;}p.placement=body.placement;}else delete p.placement;}
         else if(body.action==='tail'){
           const digits=String(body.tail).replace(/\D/g,'');if(digits&&digits.length<4)throw Error('전화번호 뒷 4자리를 확인하세요.');
           p.late=!p.tail&&!localStorage.getItem('stub:absent');p.tail=digits.slice(-4);

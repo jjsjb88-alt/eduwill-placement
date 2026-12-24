@@ -130,7 +130,7 @@ if(window.Academy){
         const rows=preview.map(({name,department,result,choices,issue,ambiguous},i)=>{
           const auto=!ambiguous&&choices.length===1&&choices[0].revision>0;
           const opts=choices.map((a,j)=>{
-            const info=[a.name,a.classroom,a.student,a.campus,a.track,a.revision?'기존 원서':'새 원서',a.firstResult&&'1차 '+a.firstResult,last(a)&&'최종 '+a.state];
+            const info=[a.name,ConsultPlan.hidden(people.find(p=>p.id===a.student)||{})&&'숨긴 학생',a.classroom,a.student,a.campus,a.track,a.revision?'기존 원서':'새 원서',a.firstResult&&'1차 '+a.firstResult,last(a)&&'최종 '+a.state];
             return '<option value="'+j+'" '+(auto?'selected':'')+'>'+esc(info.filter(Boolean).join(' · '))+'</option>';
           });
           const menu='<select aria-label="'+(i+1)+'행 원서 선택"><option value="">보류'+(ambiguous?' · 동명이인 확인':'')+'</option>'+opts.join('')+'</select>';

@@ -569,7 +569,7 @@ async function run(width,height,tag){
     await page.check('[data-pick=S0003]');await page.click('.roster-pick [data-roster=hide]');
     check(t('숨기기: 다니는 학생이면 퇴원 처리까지 한다고 먼저 알림'),/기록은 그대로 남고/.test(await page.textContent('#dialogbody'))&&/퇴원 처리도 함께 합니다: 가상세찌/.test(await page.textContent('#dialogbody'))&&!(await calls()).some(c=>c.route==='roster-hide'));
     await page.fill('#hide-reason','가상 진로 변경');await shot('명부-숨기기');await page.click('[data-roster=hide-go]');await said('1명을 숨겼습니다');
-    check(t('숨기기: 재원·퇴원·전체 어디에도 나오지 않고 숨김에만'),/재원 2[^]*휴원·퇴원 0[^]*전체 2[^]*숨김 1/.test(await bar())&&JSON.stringify((await last('roster-hide')))===JSON.stringify({branch:'시연',ids:['S0003'],reason:'가상 진로 변경'}),await bar());
+    check(t('숨기기: 재원·퇴원·전체 어디에도 나오지 않고 숨김에만'),/재원 2[^]*휴원·퇴원 0[^]*전체 2[^]*숨김 1/.test(await bar())&&JSON.stringify((await last('roster-hide')))===JSON.stringify({branch:'시연',ids:['S0003'],reason:'가상 진로 변경',quitting:['S0003']}),await bar());
     check(t('숨기기: 저장 뒤 선택 해제 · 창 닫힘'),!(await page.isVisible('.roster-pick'))&&!(await page.evaluate(()=>document.getElementById('dialog').open)));
     await page.fill('#search','세찌');check(t('숨긴 학생을 찾으면 목록에는 없고 어디 있는지 알려 줌'),!(await page.locator('#list [data-person]').count())&&/숨긴 학생 중에 1명/.test(await page.textContent('#list')));
     await page.click('#list [data-roster=hidden]');await page.waitForSelector('.roster[data-group="숨김"] table');
@@ -608,7 +608,40 @@ async function run(width,height,tag){
     await page.evaluate(()=>people.find(p=>p.id==='S0002').applications.push({id:'a',school:'가상갑대',department:'가상경영',track:'일반',year:2027,state:'합격',revision:1}));
     await page.click('.roster-name');await page.click('[data-roster=erase-one]');check(t('완전히 삭제: 합격 기록이 있으면 취합에서도 빠진다고 알림'),/합격 기록이 있는 학생이 있습니다: 가상두리/.test(await page.textContent('#dialogbody')));
     await page.fill('#erase-word','삭제');await page.click('[data-roster=erase-go]');await said('완전히 삭제했습니다');await page.waitForSelector('.roster');check(t('완전히 삭제: 열어 둔 학생을 지우면 명부로 돌아감'),!(await page.locator('.hidden-student').count())&&!/가상두리/.test(await page.textContent('#list')));
+    // 여러 명을 지우다 멈추면 무엇이 지워졌는지 알리고, 같은 창에서 남은 학생만 다시 지운다
+    await openRoster();await page.selectOption('#scope','시연');await page.click('[data-group-of="숨김"]');await page.check('#roster-all');await page.click('.roster-pick [data-roster=erase]');
+    const word=async()=>{await page.fill('#erase-word','삭제');await page.click('[data-roster=erase-go]');},stop=n=>page.evaluate(n=>localStorage.setItem('stub:erase',n),n),inDialog=text=>page.waitForFunction(t=>document.getElementById('import-note')?.textContent.includes(t),text);
+    await stop('0');await word();await inDialog('연결이 끊겼습니다');
+    check(t('완전히 삭제: 한 명도 지우지 못했으면 그대로 두고 이유만 알림'),!/삭제했고/.test(await page.textContent('#dialogbody'))&&/2명 완전히 삭제/.test(await page.textContent('[data-roster=erase-go]'))&&(await page.inputValue('#erase-word'))==='삭제'&&await page.isEnabled('[data-roster=erase-go]'));
+    await stop('1');await page.click('[data-roster=erase-go]');await inDialog('앞의 1명은 삭제했고');
+    check(t('완전히 삭제: 일부만 지웠으면 남은 학생으로 다시 물음'),/가상세찌/.test(await page.textContent('#dialogbody'))&&!/가상두리/.test(await page.textContent('#dialogbody'))&&/1명 완전히 삭제/.test(await page.textContent('[data-roster=erase-go]'))&&await page.isDisabled('[data-roster=erase-go]'));
+    await word();await said('1명의 기록을 완전히 삭제했습니다');check(t('완전히 삭제: 이어서 남은 학생만'),JSON.stringify((await last('roster-erase')).ids)==='["S0003"]'&&!(await page.evaluate(()=>document.getElementById('dialog').open)));
     await page.evaluate(()=>{sessionStorage.removeItem('stub:role');localStorage.removeItem('stub:hidden');});
+    // 숨기려는 사이 다른 PC가 다시 등록한 학생을 알리지 않고 퇴원시키지 않는다
+    const other=(steps,tell=true)=>page.evaluate(async([steps,tell])=>{  // 다른 PC의 저장. tell이 거짓이면 이 PC의 명단에는 아직 오지 않는다
+      const role=sessionStorage.getItem('stub:role')||'staff';if(!tell)people=structuredClone(people);
+      for(const [route,body] of steps){if(route==='roster-erase')sessionStorage.setItem('stub:role','hq');await api(route,{branch:'시연',...body});sessionStorage.setItem('stub:role',role);}
+      if(tell)window.dispatchEvent(new Event('academy-changed'));},[steps,tell]);
+    const left=['roster-leave',{ids:['S0003'],state:'퇴원',reason:''}],back=['roster-move',{ids:['S0003'],classroom:'오전반'}],hides=async()=>(await calls()).filter(c=>c.route==='roster-hide').length;
+    await openRoster();await other([left]);await page.click('[data-group-of="전체"]');await page.waitForSelector('[data-pick=S0003]');await page.check('[data-pick=S0002]');await page.check('[data-pick=S0003]');await page.click('.roster-pick [data-roster=hide]');
+    const first=await page.textContent('#dialogbody'),before=await hides();await page.fill('#hide-reason','가상 사유');await other([back]);await page.click('[data-roster=hide-go]');await inDialog('명단이 바뀌었습니다');
+    check(t('숨기기: 그사이 다시 등록한 학생이 있으면 저장하지 않고 다시 물음'),/1명은 퇴원 처리도 함께 합니다: 가상두리/.test(first)&&/2명은 퇴원 처리도 함께 합니다: 가상두리, 가상세찌/.test(await page.textContent('#dialogbody'))&&(await page.inputValue('#hide-reason'))==='가상 사유'&&await hides()===before);
+    await page.click('[data-roster=hide-go]');await said('2명을 숨겼습니다');check(t('숨기기: 다시 확인하면 두 명 모두'),JSON.stringify(await last('roster-hide'))===JSON.stringify({branch:'시연',ids:['S0002','S0003'],reason:'가상 사유',quitting:['S0002','S0003']}));
+    await openRoster();await other([left]);await page.click('[data-group-of="전체"]');await page.waitForSelector('[data-pick=S0003]');await page.check('[data-pick=S0003]');await other([back],false);await page.click('.roster-pick [data-roster=hide]');await inDialog('지금 재원 중이라');
+    check(t('숨기기: 이 PC의 명단이 늦었으면 서버가 막고 다시 물음'),/1명은 퇴원 처리도 함께 합니다: 가상세찌/.test(await page.textContent('#dialogbody'))&&await page.evaluate(async()=>(await api('students')).every(p=>p.status==='등록')));
+    await page.click('#dialog .cross');
+    // 배치상담 명단: 그만둔 학생은 접어 두고, 모두 고르기에 넣지 않는다
+    const placement=async()=>{await page.click('#profile [data-roster=import]');await page.click('[data-source=placement]');await page.waitForSelector('.roster-directory');};
+    await page.evaluate(()=>localStorage.setItem('stub:hidden','S0001'));await openRoster();await placement();await page.check('#directory-all');
+    check(t('배치상담 명단: 숨긴 학생은 따로 · 모두 고르기에 들어가지 않음'),/그만둔 학생 1명/.test(await page.textContent('.roster-quit'))&&/명부와 연결되지 않은 3명/.test(await page.textContent('#roster-source'))&&(await page.locator('#roster-source input[type=checkbox][value]:checked').count())===3&&!(await page.isChecked('.roster-quit input')));
+    await page.fill('#directory-find','하나');check(t('배치상담 명단: 접힌 학생도 찾으면 펼쳐 보여 줌'),await page.isVisible('.roster-quit label')&&/숨긴 학생/.test(await page.textContent('.roster-quit label'))&&!(await page.isVisible('#roster-source>.roster-directory label')));await shot('명부-배치상담-그만둔학생');
+    await page.click('#dialog .cross');await other([['roster-erase',{ids:['S0001']}]]);await placement();check(t('배치상담 명단: 완전히 삭제한 학생도 따로 표시'),/가상하나[^]*완전히 삭제한 학생/.test(await page.textContent('.roster-quit'))&&!/가상하나/.test(await page.textContent('#roster-source>.roster-directory')));
+    await page.click('#dialog .cross');
+    // 업무 홈 찾기: 배치상담 명단에서 같은 이름이 나와도 숨긴 학생 안내는 남는다
+    await page.goto(base);await page.waitForSelector('#classLinks a');await page.fill('#quickStudent','가상하나');await page.waitForFunction(()=>/지원 일정/.test(document.getElementById('quickMatches').textContent));
+    check(t('업무 홈 찾기: 배치상담 학생이 함께 나와도 숨긴 학생 안내가 남음'),/숨긴 학생 중에 1명/.test(await page.textContent('#quickMatches')));
+    await page.fill('#quickStudent','가상넷');await page.waitForFunction(()=>/지원 일정/.test(document.getElementById('quickMatches').textContent));check(t('업무 홈 찾기: 배치상담 명단에만 있으면 없다는 문구를 지움'),!/일치하는 학생이 없습니다/.test(await page.textContent('#quickMatches')));
+    await page.evaluate(()=>localStorage.removeItem('stub:hidden'));
     }
 
     // ── 상담: 업무 홈의 연락할 학생 → 상담 기록과 실력·학력을 한 번에 저장 → 명부의 상담 목록
@@ -825,17 +858,33 @@ async function run(width,height,tag){
     check(t('저장해 둔 지원 확정에 이름 없음'),await page.evaluate(()=>{const v=localStorage.getItem('season:시연');return !!v&&!/가상하나|가상넷/.test(v);}));
     check(t('업무 홈 가로 넘침 없음(입시 일정)'),await overflow()<=0);
     await shot('업무홈-입시');
+    // 명부가 바뀌면(다른 PC의 저장도) 보고 있는 일정에 바로 반영한다
+    const elsewhere=(...steps)=>page.evaluate(async steps=>{const role=sessionStorage.getItem('stub:role')||'staff';
+      for(const [route,body] of steps){if(route==='roster-erase')sessionStorage.setItem('stub:role','hq');await api(route,{branch:'시연',...body});sessionStorage.setItem('stub:role',role);}window.dispatchEvent(new Event('academy-changed'));},steps);
+    const one='1'.repeat(64),shows=(sel,re,yes=true)=>page.waitForFunction(([sel,re,yes])=>new RegExp(re).test(document.querySelector(sel)?.textContent||'')===yes,[sel,re,yes],{timeout:4000}).then(()=>true,()=>false);
+    const joinOne=['student',{student:'S0001',action:'link',placement:one}],hideOne=['roster-hide',{ids:['S0001'],reason:'',quitting:['S0001']}],backOne=['roster-move',{ids:['S0001'],classroom:'오전반'}];
+    await elsewhere(joinOne,hideOne);check(t('업무 홈: 숨긴 학생은 이번 주 입시 일정에서 바로 빠짐'),await shows('#seasonCard','가상하나',false)&&await page.isVisible('#seasonCard'));
+    await elsewhere(backOne);check(t('업무 홈: 다시 등록하면 일정에 다시 나옴'),await shows('#seasonCard','가상하나'));
     await page.click('[data-season=all]');await page.waitForSelector('#season-days section');
     const season=await page.textContent('#season-days');
     check(t('우리 분원 학생: 날짜별 일정과 겹치는 시험'),/오늘/.test(season)&&(season.match(/시간 겹침/g)||[]).length===2&&!/추가 합격/.test(season),season.slice(0,200));
     check(t('우리 분원 학생: 지원 확정 인원'),/2 \/ 4명/.test(await page.textContent('#season')));
     await page.selectOption('#season-span','30');check(t('우리 분원 학생: 기간 넓히기'),/추가 합격/.test(await page.textContent('#season-days')));
     await page.click('[data-season-kind=발표]');check(t('우리 분원 학생: 종류로 거르기'),(await page.locator('#season-days tr').count())===2);
-    // 명부에서 숨긴 학생과 연결된 배치상담 학생은 빼고, 몇 명을 뺐는지 알린다
-    const redraw=async()=>{await page.click('[data-season-kind=시험]');await page.click('[data-season-kind=""]');};
-    await page.evaluate(async()=>{await api('student',{student:'S0001',action:'link',placement:'1'.repeat(64)});await api('roster-hide',{branch:'시연',ids:['S0001'],reason:''});});await redraw();
-    check(t('우리 분원 학생: 숨긴 학생은 제외'),/1 \/ 3명/.test(await page.textContent('#season'))&&/숨긴 학생 1명 제외/.test(await page.textContent('#season'))&&!/가상하나/.test(await page.textContent('#season-days')),(await page.textContent('#season')).slice(0,160));
-    await page.evaluate(async()=>{await api('roster-move',{branch:'시연',ids:['S0001'],classroom:'오전반'});await api('student',{student:'S0001',action:'link',placement:''});});await redraw();await page.click('[data-season-kind=발표]');
+    // 명부에서 숨긴 학생은 빼고, 몇 명을 뺐는지 알린다. 적고 있던 검색 칸은 그대로 둔다
+    await page.click('[data-season-kind=""]');await page.click('#season-find');await page.keyboard.type('가상');await elsewhere(hideOne);
+    check(t('우리 분원 학생: 숨긴 학생은 바로 제외'),await shows('#season-count','1 / 3명[^]*숨기거나 삭제한 학생 1명 제외')&&!/가상하나/.test(await page.textContent('#season-days')),(await page.textContent('#season')).slice(0,160));
+    check(t('우리 분원 학생: 명단이 바뀌어도 검색 칸의 글과 커서가 그대로'),await page.evaluate(()=>document.activeElement?.id==='season-find'&&document.activeElement.value==='가상'));
+    await elsewhere(['roster-erase',{ids:['S0001']}]);await page.waitForTimeout(150);
+    check(t('우리 분원 학생: 완전히 삭제한 학생이 일정에 다시 나오지 않음'),await shows('#season-count','1 / 3명[^]*숨기거나 삭제한 학생 1명 제외')&&!/가상하나/.test(await page.textContent('#season')));
+    await page.click('#goHome');await page.waitForSelector('#seasonCard:not([hidden])');check(t('업무 홈: 완전히 삭제한 학생도 나오지 않음'),await shows('#seasonCard','가상하나',false));
+    // 한 사람의 기록이 둘이어서 숨긴 쪽에 연결돼 있으면, 일정에는 남고 누르면 다니는 쪽이 열린다
+    await page.goto(base);await page.waitForSelector('#seasonCard li');await elsewhere(['student',{student:'S0002',action:'link',placement:one}],['roster-hide',{ids:['S0002'],reason:'',quitting:['S0002']}]);
+    await page.click('[data-season=all]');await page.waitForSelector('#season-days section');await page.click('[data-season-person="'+one+'"]');await page.waitForSelector('[data-tab="5"]');
+    check(t('우리 분원 학생: 숨긴 기록에 연결돼 있어도 다니는 학생의 기록을 엶'),/가상하나/.test(await page.textContent('#profile'))&&!(await page.locator('.hidden-student').count()));
+    await page.waitForSelector('[data-season-link]');check(t('원서: 숨긴 기록에 연결된 배치상담 학생을 옮겨 올 수 있음'),/가상하나 · 끝 0001 \(뒷자리 같음\) · 숨긴 기록에서 옮겨 오기/.test(await page.textContent('.season-link')));
+    await page.click('[data-season-link]');await page.waitForSelector('#confirmed table');check(t('원서: 옮기면 숨긴 기록의 연결은 풀림'),await page.evaluate(one=>people.filter(p=>p.placement===one).map(p=>p.id).join()==='S0001',one));
+    await page.goto(base);await page.waitForSelector('#seasonCard li');await page.click('[data-season=all]');await page.waitForSelector('#season-days section');await page.selectOption('#season-span','30');await page.click('[data-season-kind=발표]');
     await page.click('[data-season=copy]');await said('일정을 복사했습니다');
     check(t('우리 분원 학생: 글로 복사'),/가상병대 최초 합격 발표 — 가상넷/.test(await page.evaluate(()=>navigator.clipboard.readText())));
     check(t('우리 분원 학생 가로 넘침 없음'),await overflow()<=0);
@@ -858,7 +907,9 @@ async function run(width,height,tag){
     await page.click('#goOutcomes');await page.waitForSelector('#outcomes');
     check(t('합격자 취합: 기록한 원서가 보임'),/가상갑대/.test(await page.textContent('#outRows')));
     await page.click('#outOpen');await page.fill('#outSchool','가상을대학교');await page.fill('#outPaste','가상하나\t가상영문\t합격\n가상두리\t가상영문\t불합격\n가상없음\t가상영문\t합격');
+    await page.evaluate(()=>api('roster-hide',{branch:'시연',ids:['S0002'],reason:'',quitting:['S0002']}));
     await page.click('#outPreview');await page.waitForSelector('#outSave');
+    check(t('합격자 취합: 고를 학생이 숨긴 학생이면 알려 줌'),/숨긴 학생/.test(await page.locator('#outReview select').nth(1).textContent())&&!/숨긴 학생/.test(await page.locator('#outReview select').nth(0).textContent()));
     check(t('합격자 취합: 새 원서는 직원이 고를 때까지 보류'),await page.isDisabled('#outSave')&&/학생 미등록/.test(await page.textContent('#outReview')));
     for(const i of [0,1])await page.locator('#outReview select').nth(i).selectOption('0');
     await page.click('#outSave');await page.waitForFunction(()=>/1차 결과 2건 저장/.test(document.getElementById('outMessage').textContent));

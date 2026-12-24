@@ -89,7 +89,7 @@
       if(!home&&exact.length===1){
         openRecord(exact[0]);return;
       }
-      if(home&&found.length)box.querySelector('.note')?.remove();
+      if(home&&found.length)box.querySelector('[data-none]')?.remove();  // 숨긴 학생이 있다는 안내는 남긴다
       for(const p of found.slice(0,12)){
         const button=document.createElement('button');button.type='button';
         button.innerHTML='<b>'+esc(p.name)+'</b><span>'+esc(labelStudent(p))+' · 지원 일정</span>';

@@ -43,6 +43,8 @@ test('오늘 연락할 학생: 늦은 것부터, 미등록은 제외 · 연락�
 test('숨긴 학생: 연락할 학생과 상담 목록에서 빠지지만 약속은 남고, 다시 등록하면 숨긴 것이 아니다',()=>{
   const away=p('1','가상하나',{hidden:'2026-12-20',lead:{state:'상담 중',next:'2026-12-22'}}),bare=p('2','가상둘',{hidden:'2026-12-20'}),left=p('3','가상셋',{hidden:'2026-12-20',status:'퇴원'}),back=p('4','가상넷',{hidden:'2026-12-20',status:'등록',lead:{next:'2026-12-22'}});
   assert.deepEqual([away,bare,left,back,p('5','가상다섯')].map(C.hidden),[true,true,true,false,false],'예전 화면에서 다시 등록하면 표시가 남아도 재원생이다');
+  const later=(...list)=>C.hidden(p('8','가상여덟',{hidden:'2026-12-20',status:'휴원',events:list.map(category=>({category}))}));  // 이력은 새 것이 앞에 있다
+  assert.deepEqual([later('휴원','수강반','숨김'),later('숨김','퇴원','수강반'),later('메모','숨김','수강반'),later('숨김','수강반','숨김')],[false,true,true,true],'예전 화면에서 다시 등록했다가 휴원·퇴원한 학생은 숨긴 학생이 아니다. 그 뒤에 다시 숨기면 숨긴 학생이다');
   assert.deepEqual([away,bare,back].map(C.open),[false,false,false]);assert.deepEqual(C.due([away,back],T).map(x=>x.id),['4']);assert.deepEqual(C.undated([away,bare],T),[]);assert.equal(C.nextOf(away),'');
   assert.equal(C.talk(away,{note:'가상 문의'},'2026-12-21'),'가상 문의');assert.deepEqual(away.lead,{state:'상담 중',next:'2026-12-22'},'숨긴 채로 내용만 남겨도 앞으로의 약속은 지우지 않는다');
   assert.equal(C.turn(away,'보류'),'상담 중 → 보류');assert.deepEqual(away.lead,{state:'보류',next:'2026-12-22'});

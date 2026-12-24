@@ -1,6 +1,6 @@
 // 명단 대조(academy/roster-plan.js). 합성 학생만 사용한다.
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {plan,choose,toSave,tailOf,ownName,entryKey,readTails,findTails}=require('../academy/roster-plan.js');
+const {plan,choose,toSave,tailOf,ownName,entryKey,readTails,findTails,samePerson,present}=require('../academy/roster-plan.js');
 const p=(id,name,tail,classroom,status='등록',more={})=>({id,name,tail,classroom,status,branch:'부평',...more});
 const kinds=(rows,people,dir)=>plan(rows,people,dir).items.map(x=>x.kind);
 const H=c=>c.repeat(64);
@@ -19,6 +19,27 @@ test('숨긴 학생도 같은 학생으로 알아보고, 숨긴 학생이라고 
   const {items,missing}=plan([{name:'가상하나',tail:'0001',classroom:'A반'},{name:'가상둘',tail:'0002',classroom:'A반'}],people);
   assert.deepEqual([items[0].kind,items[0].id],['back','S1']);assert.match(items[0].note,/^숨긴 학생 · 퇴원 → 등록/);
   assert.equal(items[1].kind,'ask');assert.match(items[1].options[0].label,/숨긴 학생/);assert.equal(missing.length,0);
+});
+test('배치상담 명단에서 그만둔 학생만 뺀다: 숨긴 학생과 완전히 삭제한 학생',()=>{
+  const m=(k,name,tail,more={})=>({id:H(k),name,tail,...more}),gone={hidden:'2026-12-20',events:[{category:'숨김'}]},left=(id,name,tail,more={})=>p(id,name,tail,'A반','퇴원',{...gone,...more});
+  const list=[m('1','가상하나','0001'),m('2','가상둘','0002'),m('3','가상셋','0003',{erased:true}),m('4','가상넷','')],ids=people=>present(list,people).map(x=>x.id[0]).join('');
+  assert.equal(ids([]),'124','명부에 없는 학생은 남기고, 완전히 삭제한 학생은 뺀다');
+  assert.equal(ids([left('S1','가상하나','9999',{placement:H('1')}),left('S2','가상 둘','0002')]),'4','연결했거나 이름과 뒷자리가 같은 숨긴 학생');
+  assert.equal(ids([left('S1','가상하나','',{}),left('S4','가상넷','0004')]),'124','이름만 같은 숨긴 학생으로는 빼지 않는다');
+  // 한 사람의 기록이 둘이고 하나만 숨겼으면 다니는 기록이 있으므로 남긴다
+  const twin=left('S1','가상하나','0001',{placement:H('1')});
+  assert.equal(ids([twin,p('S5','가상하나','0001','A반')]),'124','이름과 뒷자리가 같은 재원생');
+  assert.equal(ids([twin,p('S5','가상하나','','A반')]),'124','뒷자리를 아직 넣지 않은 재원생');
+  assert.equal(ids([twin,p('S5','가상하나','0055','A반')]),'24','이름만 같고 뒷자리가 다른 재원생은 다른 사람');
+  assert.equal(ids([twin,p('S5','가상하나','','A반','등록',{placement:H('9')})]),'24','다른 배치상담 기록에 연결된 재원생도 다른 사람');
+  // 완전히 삭제한 뒤 다시 등록하면 돌아온다
+  assert.equal(ids([p('S6','가상셋','0003','A반')]),'1234');assert.equal(ids([p('S6','가상셋이','0077','A반','등록',{placement:H('3')})]),'1234');
+  // 숨김을 모르는 예전 화면에서 다시 등록했다가 휴원한 학생은 숨긴 학생이 아니다
+  assert.equal(ids([p('S1','가상하나','0001','A반','휴원',{hidden:'2026-12-20',events:[{category:'휴원'},{category:'수강반'},{category:'숨김'}]})]),'124');
+});
+test('같은 사람: 이름(이름 뒤 표시는 떼고)과 뒷자리가 모두 같을 때만',()=>{
+  assert.equal(samePerson({name:'가상하나(반수)',tail:'0001'},{name:'가상 하나',tail:'0001'}),true);
+  assert.equal(samePerson({name:'가상하나',tail:'0001'},{name:'가상하나',tail:'0002'}),false);assert.equal(samePerson({name:'가상하나',tail:''},{name:'가상하나',tail:''}),false,'둘 다 뒷자리가 없으면 알 수 없다');
 });
 test('이름만 같으면 직원이 고른다 · 같은 반의 뒷자리 없는 학생 한 명은 이어 준다',()=>{
   assert.deepEqual(kinds([{name:'가상하나',tail:'0001',classroom:'A반'}],[p('S1','가상하나','','A반')]),['update']);
