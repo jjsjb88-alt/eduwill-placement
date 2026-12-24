@@ -114,7 +114,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     strategyDialog.showModal();
     strategyDialog.scrollTop=0;
   };
-  const challengeGaps=new WeakMap();
+  const challengeGaps=new WeakMap(),signals=new WeakMap();
   function gapText(distance){
     if(distance==null)return '차이 미산출';
     if(distance>0&&distance<.01)return '적정까지 0.01점 미만';
@@ -896,7 +896,46 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
       return [e.label,Number.isFinite(e.seats)&&!shown?e.seats+'명':''].filter(Boolean).join(' ')||(shown?'공동 모집':'');
     }).join(' / ')||'2027 모집 확인';
   }
+  const signalTag=label=>{
+    const tag=el('span',label,'signalTag');
+    const index=signalGuide.findIndex(([name])=>name===label);
+    tag.dataset.signal=String(index);
+    tag.title=signalGuide[index][1];
+    return tag;
+  };
+  function signalList(labels){
+    const list=el('div',null,'signalList');
+    list.append(...labels.map(signalTag));return list;
+  }
+  function renderSignals(root,signal){
+    const {labels,hits,months,refs,single,weighted}=signal;
+    const block=el('section',null,'signalEvidence'),head=el('div',null,'signalHead');
+    head.append(el('b','도전 근거'),signalList(labels));block.append(head);
+    const number=n=>Number(n.toFixed(2)).toString();
+    if(months.length){
+      const history=months.map(({month,margin})=>{
+        const value=single?number(margin+refs[0].low):(margin>0?'+':'')+number(margin);
+        return Number(month.slice(-2))+'월 '+value;
+      });
+      block.append(el('p',(single?single+' 월별 백분위':'월별 하한 대비 차이')+'　'+history.join(' → ')));
+      block.append(el('p','적정 하한 도달　'+months.length+'개월 중 '+hits+'개월'+(hits?' · '+months.filter(m=>m.reached).map(m=>Number(m.month.slice(-2))+'월').join(', '):'')));
+    }
+    for(const ref of refs){
+      const name=weighted?'영어 상위 3회 + 최근 수학':ref.subject+' 상위 3회 평균';
+      block.append(el('p',name+'　'+(Number.isFinite(ref.value)?ref.value.toFixed(1):'자료 부족')+' · 적정 하한 '+number(ref.low)));
+    }
+    const note=single?'한 달에 한 번이라도 하한에 닿으면 그 달을 한 번 셉니다.':
+      '같은 날 같은 종류의 시험만 묶어 월별 차이의 중앙값을 봅니다. '+(weighted?'학과 반영 비율을 적용합니다.':'두 과목 중 하한 대비 차이가 낮은 쪽을 씁니다. 고점은 과목별 상위 3회 평균이 모두 하한에 닿아야 합니다.');
+    const missing=[months.length<3?'최근 세 달의 비교 성적':'',refs.some(p=>!Number.isFinite(p.value))?'상위 3회 참고값':''].filter(Boolean);
+    block.append(el('small',labels.length?note:missing.join(' 및 ')+' 부족으로 지표를 보류했습니다.'));
+    root.append(block);
+  }
   function renderAssessment(root,school,row){
+    if(signals.get(row))renderSignals(root,signals.get(row));
+    else if(row.admission.eligible&&row[4]==='도전'){
+      const reason=row.admission.exam==='영어·수학'?'영어와 수학을 모두 비교할 수 없어':'필기 과목과 비교 구간을 확인할 수 없어';
+      root.append(el('p',reason+' 도전 지표를 보류했습니다.','signalEvidence'));
+    }
     const common=sharedBand(row.admission,row[3],reportCatalog.sharedBands);
     if(common){
       if(row.admission.eligible)$('recordGrade').querySelector('small').textContent='학과 참고';
@@ -973,6 +1012,14 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     const commonOnly=new Set(rows.filter(r=>r.admission.guideOnly&&sharedBand(r.admission,r[3],reportCatalog.sharedBands)?.subjects));
     const active=rows.filter(r=>r.admission.eligible),guideOnly=rows.filter(r=>r.admission.guideOnly&&!commonOnly.has(r)),
       review=rows.filter(r=>!r.admission.eligible&&!r.admission.guideOnly&&!r[14]),closed=rows.filter(r=>r[14]);
+    const guide=$('challengeGuide');
+    guide.hidden=!active.some(row=>row[4]==='도전');
+    if(!guide.hidden&&!guide.querySelector('.signalTag')){
+      for(const [label,description] of signalGuide){
+        const line=el('div');line.append(signalTag(label),el('span',description));guide.append(line);
+      }
+      guide.append(el('p','조건이 겹치면 함께 표시합니다. 자료가 부족하면 지표를 보류합니다. 기본 판정과 순위에는 영향이 없습니다.'));
+    }
     const provisional=active.filter(r=>r.admission.provisional).length;
     $('schoolIntegrity').textContent=school?(provisional===active.length&&active.length?'2027 모집표 미연결 · 참고 판정 '+active.length:'판정 '+active.length+(provisional?' (모집표 미연결 '+provisional+')':''))+(commonOnly.size?' · 공동 구간만 '+commonOnly.size:'')+' · 확인 필요 '+review.length+(guideOnly.length?' · 성적 자료 없음 '+guideOnly.length:'')+' · 미선발 '+closed.length:'';
     $('schoolIntegrity').hidden=!school;
@@ -982,7 +1029,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
       const out=[],groups=new Map();
       const compactKau=track==='전체'&&school?.school===kauName&&list.filter(row=>row[0]===airBusiness).length>1;
       for(const row of list){
-        const [name,f,c,t,b,marker,estimate]=row,state=row.admission;
+        const [name,f,c,t,b,,estimate]=row,state=row.admission;
         const compact=compactKau&&name===airBusiness;
         const line=el('div',null,'dept'),title=el('div'),verdict=el('div',null,'verdict');
         lineRows.set(line,row);
@@ -1009,7 +1056,9 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
         verdict.append(verdictBadge);
         if(common?.subjects)quota.append(el('span',' · 공동 구간 보기','sharedLink'));
         if(state.eligible&&estimate)verdict.append(el('small',estimate==='midpoint'?'중위권(예상)':estimate));
-        if(state.eligible&&b==='도전'&&marker==='peak3'){line.classList.add('peakReach');const note=el('small','상위 3회 참고','peakNote');note.title=(state.exam==='수학'?'수학':'영어')+' 상위 3회 성적을 반영하면 적정선에 닿습니다.';verdict.append(note);}
+        if(!signals.has(row)&&state.eligible&&b==='도전')signals.set(row,challengeSignals(row,report));
+        const labels=signals.get(row)?.labels||[];
+        if(labels.length)title.append(signalList(labels));
         line.dataset.admissionStatus=state.status;line.dataset.notOffered=row[14]?'1':'0';line.dataset.blocked=state.canApply?'0':'1';
         line.dataset.unitId=state.id;
         const record={school:school.school,campus:state.currentCampus,department:name,field:f,track:t,verdict:state.eligible?b:state.label};
@@ -1030,7 +1079,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
           }
           group.append(line);
         }else out.push(line);
-        line.setAttribute('aria-label',[name,c,t,examLabel,shownLabel].filter(Boolean).join(' · '));
+        line.setAttribute('aria-label',[name,c,t,examLabel,shownLabel,...labels].filter(Boolean).join(' · '));
       }
       return out;
     }
@@ -1135,3 +1184,4 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     renderSchools();
   };
 })();
+import {challengeSignals,signalGuide} from './challenge-signals.js?v=20261224-signals';
