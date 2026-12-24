@@ -1,4 +1,4 @@
-import {sharedBand,showSharedBand} from './shared-band.js?v=20261217-overview';
+import {sharedBand,showSharedBand} from './shared-band.js?v=20261224-exam';
 import {selectionScope} from './selection-scope.js?v=20261217';
 import {selectionText,pastSelection} from './quotas/selection.js?v=20261217-pools';
 import {floorPanels} from './floor-history.js?v=20261211-school-low';
@@ -462,6 +462,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     let rule;
     if(mixed)rule='영어 '+share+'%와 수학 '+(100-share)+'%를 학생 성적과 비교 구간에 적용합니다. 반올림 전 과목값으로 계산한 최근 가중 백분위는 '+combined.value.toFixed(1)+'입니다.';
     else if(separate)rule='과목별 기준을 적용하는 학과입니다. 영어와 수학을 각각 비교한 뒤 두 판정 중 낮은 쪽을 적용합니다.';
+    else if(['영어','수학'].includes(row.admission?.exam))rule='2027학년도 필기 과목인 '+only+' 백분위만 학과 비교 구간에 대조합니다.';
     else if(row[6]?.includes('만 비교'))rule='두 과목 중 비교 자료가 갖춰진 '+only+' 백분위로 추정한 결과입니다.';
     else if(share===null&&row[1]==='자연'&&only==='영어')
       rule='수학 성적과 학과의 수학 비교 구간이 모두 있어야 수학을 반영합니다. 이번 판정은 영어 백분위를 사용합니다.';
@@ -530,7 +531,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
         const mark=el('span',null,'rangeMark'+(ref?' reference':''));
         if(!ref&&n<low-1e-9)mark.classList.add('belowRange');
         mark.style.left=at(n);
-        mark.title=ref?(weighted?'영어 상위 3회 평균과 최근 수학 성적에 이 학과의 반영 비율을 적용한 참고값입니다.':'영어 백분위가 가장 높았던 세 시험의 평균입니다.'):
+        mark.title=ref?(weighted?'영어 상위 3회 평균과 최근 수학 성적에 이 학과의 반영 비율을 적용한 참고값입니다.':subject+' 백분위가 가장 높았던 세 시험의 평균입니다.'):
           '최근 응시한 최대 세 달의 월별 대표 성적으로 계산한 기본 판정 백분위입니다.';
         const pointText=el('span',null,'pointText');
         if(n>(start+end)/2 || (!ref && n<low && (n-start)/(end-start)>.2))pointText.classList.add('leftValue');
@@ -707,8 +708,8 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     if(access.examRadar&&!radarProfiles)radarProfiles=Promise.all([sign('radar-profiles:path'),sign('radar-profiles:key')])
       .then(([id,key])=>loadFile(hex(id),key)).catch(()=>{radarProfiles=null;return false;});
     const [original,model,catalogModule,historyModule,examFit,pastScores,radar,profiles,strategy]=await Promise.all([
-      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261217-record-fix'),
-      import('./admission-catalog.js?v=20261217-pools'),import('./history-evidence.js?v=20261201-integrity-1'),
+      loadFile(match.id,from64(match.key)),import('./report-units.js?v=20261224-exam'),
+      import('./admission-catalog.js?v=20261224-exam'),import('./history-evidence.js?v=20261201-integrity-1'),
       !access.examRadar&&access.examFit&&loadSupplement(match,'exam-fit'),access.pastScores&&loadSupplement(match,'past-scores'),
       access.examRadar&&loadSupplement(match,'exam-radar'),radarProfiles,
       access.counselingStrategy&&loadSupplement(match,'counseling-strategy')
@@ -916,12 +917,11 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
       ['명칭 연결',state.guideOnly?'2027 모집요강':state.match==='direct'?'현재 명칭 일치':'과거 명칭 연결'],['모집 기준',admissionText(state)]]){
       const pair=el('div');pair.append(el('dt',term),el('dd',value));facts.append(pair);
     }
-    if(state.naturalEnglish){
-      const exam=el('div');exam.append(el('dt','2027 모집요강 필기과목'),el('dd','영어 단독','englishSubject'));facts.append(exam);
+    if(state.exam||state.naturalEnglish){
+      const exam=el('div'),subject=state.exam||'영어';
+      exam.append(el('dt','2027 모집요강 필기과목'),el('dd',subject+(['영어','수학'].includes(subject)?' 단독':''),'englishSubject'));facts.append(exam);
     }
     section.append(facts);
-    if(state.naturalEnglish&&state.eligible&&row[8]?.some(p=>p.subject.includes('수학')))
-      section.append(el('p','올해 필기는 영어 한 과목입니다. 아래 수학 백분위는 과거 합격자와 비교할 때 사용하는 모의고사 성적입니다.','assessmentNote'));
     if(state.sources.length){
       const detail=el('details',null,'evidenceSources');detail.append(el('summary','연결된 학과 자료 '+state.sources.length+'개'));
       for(const source of state.sources){
@@ -990,7 +990,8 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
         const meta=el('small',[state.naturalEnglish&&f!=='이학·사회'?'자연':f,c,track==='전체'?'':t+'편입'].filter(Boolean).join(' · '));
         title.append(el('b',heading));
         if(!compact)title.append(meta);
-        if(state.naturalEnglish)meta.prepend(el('strong','필기 영어만','englishExamBadge'));
+        const examLabel=state.exam==='수학'?'필기 수학만':state.naturalEnglish?'필기 영어만':'';
+        if(examLabel)meta.prepend(el('strong',examLabel,'englishExamBadge'));
         const quote=admissionText(state,shownGroups,t);
         const quota=el('small',quote,'currentSeats');
         if(state.entries[0]?.limit){
@@ -1008,7 +1009,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
         verdict.append(verdictBadge);
         if(common?.subjects)quota.append(el('span',' · 공동 구간 보기','sharedLink'));
         if(state.eligible&&estimate)verdict.append(el('small',estimate==='midpoint'?'중위권(예상)':estimate));
-        if(state.eligible&&b==='도전'&&marker==='peak3'){line.classList.add('peakReach');const note=el('small','상위 3회 참고','peakNote');note.title='영어 상위 3회 성적을 반영하면 적정선에 닿습니다.';verdict.append(note);}
+        if(state.eligible&&b==='도전'&&marker==='peak3'){line.classList.add('peakReach');const note=el('small','상위 3회 참고','peakNote');note.title=(state.exam==='수학'?'수학':'영어')+' 상위 3회 성적을 반영하면 적정선에 닿습니다.';verdict.append(note);}
         line.dataset.admissionStatus=state.status;line.dataset.notOffered=row[14]?'1':'0';line.dataset.blocked=state.canApply?'0':'1';
         line.dataset.unitId=state.id;
         const record={school:school.school,campus:state.currentCampus,department:name,field:f,track:t,verdict:state.eligible?b:state.label};
@@ -1029,7 +1030,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
           }
           group.append(line);
         }else out.push(line);
-        line.setAttribute('aria-label',[name,c,t,state.naturalEnglish?'필기 영어만':'',shownLabel].filter(Boolean).join(' · '));
+        line.setAttribute('aria-label',[name,c,t,examLabel,shownLabel].filter(Boolean).join(' · '));
       }
       return out;
     }
@@ -1059,7 +1060,7 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
     const lines=[...$('rows').querySelectorAll('.dept')],picker=$('analysisUnit');
     picker.replaceChildren(...lines.map((line,i)=>{
       const row=lineRows.get(line),state=row.admission;
-      return new Option([row[0],row[3],state.currentCampus||row[2],state.naturalEnglish?'필기 영어만':'',state.eligible?'':commonOnly.has(row)?'공동 참고':state.label].filter(Boolean).join(' · '),String(i));
+      return new Option([row[0],row[3],state.currentCampus||row[2],state.exam==='수학'?'필기 수학만':state.naturalEnglish?'필기 영어만':'',state.eligible?'':commonOnly.has(row)?'공동 참고':state.label].filter(Boolean).join(' · '),String(i));
     }));
     function show(line){
       analysisRow=lineRows.get(line);
@@ -1067,6 +1068,10 @@ const PRACTICE_REFERENCE={"2022|가천대학교_인문계1교시B형":[[10,33.68
       $('analysisTitle').textContent=school.school+' 성적 비교';
       window.renderReportRadar(report,school.school,analysisRow,analysisRow?.[0],
         isAirBusiness(school.school,analysisRow?.[0])?'인문':analysisRow?.[1]||field);
+      if(analysisRow?.admission.exam==='수학'){
+        $('radarCard').replaceChildren(el('h3','수학 단독 전형'),el('p','영어 기출 궁합은 이 모집단위의 판정에 반영하지 않습니다.'));
+        $('radarFocus').hidden=true;
+      }
     }
     show(lines.find(line=>lineRows.get(line)===analysisRow)||lines[0]);
     picker.onchange=()=>lines[picker.selectedIndex]?.click();

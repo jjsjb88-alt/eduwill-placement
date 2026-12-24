@@ -8,7 +8,8 @@ export function sharedBand(state,track,bands){
   const cohort=bands?.find(([slug,campus,t,label,names])=>slug===state.guideSlug&&
     (!campus||campus===state.currentCampus)&&track===t&&label===group&&names.includes(entry.unit));
   const quota=[current.seats,entry.limit].filter(Boolean).join(' · ');
-  return {group,quota,note:current.note,subjects:cohort?.[5],failed:bands==null,
+  const subjects=cohort?.[5]?.filter(([subject])=>!state.exam||state.exam==='영어·수학'||subject===state.exam);
+  return {group,quota,note:current.note,subjects:subjects?.length===cohort?.[5]?.length?cohort?.[5]:subjects?.length?subjects:undefined,failed:bands==null,
     facultyCount:state.guideSlug==='kw'&&['인문사회과학대학','정책법학대학'].includes(group)};
 }
 
