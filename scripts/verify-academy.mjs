@@ -1,7 +1,7 @@
 // 학사운영실 화면 회귀 검사. 합성 데이터만 사용한다.
 //   node scripts/verify-academy.mjs [--shots 폴더]
 // academy/를 임시 폴더에 복사하고 academy.js를 scripts/academy-stub.js로 바꾼 뒤
-// 업무 홈·학생 상세·반 출석부·학생 응시 화면을 PC(1280)·휴대폰(390) 폭에서 검사한다.
+// 업무 홈·학생 상세·반 출석부·학생 응시 화면을 PC(1280)·휴대폰(390) 폭에서 검사한다. 로그인 없는 체험 화면은 verify-academy-preview.mjs가 검사한다.
 import {createServer} from 'node:http';
 import {cp,mkdtemp,readFile,rm,mkdir} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -9,6 +9,7 @@ import {tmpdir} from 'node:os';
 import {join,extname,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {deflateRawSync} from 'node:zlib';
+import {verifyPreview} from './verify-academy-preview.mjs';
 
 const require=createRequire(import.meta.url);
 let chromium;
@@ -879,6 +880,12 @@ async function run(width,height,tag){
     await page.click('#dialog .cross');
     }
 
+    // 로그인 없이 보는 학생 체험 화면으로 가는 길
+    await page.goto(base);await page.waitForSelector('#shortcuts a[href="./preview.html"]',{state:'attached'});
+    check(t('업무 홈 메뉴에 학생 화면 체험'),await page.getAttribute('#shortcuts a[href="./preview.html"]','target')==='_blank');await shot('업무홈-체험링크');
+    await page.evaluate(()=>{document.getElementById('home').hidden=true;bootForm();});
+    check(t('로그인 화면에 학생 화면 체험'),await page.isVisible('#signin a.try[href="./preview.html"]')&&await overflow()<=0);await shot('로그인-체험링크');
+
     check(t('스크립트 오류 없음'),!errors.length,errors.join(' | '));
     await context.close();
   }catch(e){  // 중간에 멈춰도 그때까지의 결과와 화면 알림을 함께 보여 준다
@@ -886,7 +893,7 @@ async function run(width,height,tag){
     check(tag+' · 검사가 중간에 멈춤',false,String(e.stack||e).split('\n').filter(l=>/Error|exceeded|verify-academy|waiting for/.test(l)).slice(0,4).join(' ').trim()+(said?' | 화면 알림: '+said:''));
   }finally{await browser.close();}
 }
-try{await Promise.all([run(1280,900,'PC'),run(390,844,'휴대폰')]);}
+try{await Promise.all([run(1280,900,'PC'),run(390,844,'휴대폰'),verifyPreview({chromium,base,root,check,shots})]);}
 finally{
   server.close();
   await rm(root,{recursive:true,force:true});

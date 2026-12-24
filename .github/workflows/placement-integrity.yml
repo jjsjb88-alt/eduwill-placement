@@ -8,7 +8,7 @@ on:
       - 'quotas/**'
       - 'academy/**'
       - 'scripts/academy-stub.js'
-      - 'scripts/verify-academy.mjs'
+      - 'scripts/verify-academy*.mjs'
       - 'tests/**'
       - '.github/workflows/placement-integrity.yml'
   push:
@@ -19,7 +19,7 @@ on:
       - 'quotas/**'
       - 'academy/**'
       - 'scripts/academy-stub.js'
-      - 'scripts/verify-academy.mjs'
+      - 'scripts/verify-academy*.mjs'
       - 'tests/**'
       - '.github/workflows/placement-integrity.yml'
 permissions:
@@ -51,7 +51,7 @@ jobs:
           sparse-checkout: |
             /academy/
             /scripts/academy-stub.js
-            /scripts/verify-academy.mjs
+            /scripts/verify-academy*.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

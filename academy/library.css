@@ -23,6 +23,7 @@ body:has(#signin:not(:empty))>header{display:none}
 #login .password,#reveal{grid-column:1;grid-row:2}
 #reveal{align-self:end;justify-self:end;height:49px;width:46px;background:transparent;border:0;color:#66717e;z-index:1}
 #reveal .ico{margin:0;width:20px;height:20px}
+.entry .try{display:inline-flex;align-items:center;gap:5px;margin-top:20px;color:var(--ink);font-size:15px;font-weight:600;text-underline-offset:4px}
 .openTools{margin:0;border:0;background:var(--gold);color:#191a1e;display:grid;place-items:center;padding:52px 5vw}
 .openTools>div{width:min(100%,780px)}
 .openTools h2{font-size:16px;letter-spacing:-.026em;font-weight:640;margin-bottom:24px}

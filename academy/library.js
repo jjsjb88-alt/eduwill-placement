@@ -17,7 +17,8 @@ const toolsByGroup={
     ['데일리 시험지 생성기','/api/daily-generator','file-text'],
     ['반 출석부 · 어휘 데일리','/class','calendar-check-2'],
     ['문제지 · 정답지','수업자료','book-copy'],
-    ['강의운영현황 검증','/api/material-file?key=lectures','clipboard-check']
+    ['강의운영현황 검증','/api/material-file?key=lectures','clipboard-check'],
+    ['학생 화면 체험','./preview.html','eye']
   ],
   '기출·출제':[
     ['학교별 영어 출제분석',analysis+'english.html','book-open-text'],
@@ -51,7 +52,8 @@ function signInView(){
   ];
   return '<div class="entry"><div class="entry-main"><div class="brand"><strong>에듀윌</strong><span>편입</span></div>'+
     '<div class="entry-form"><h1>학사운영실</h1><p>'+(session.demo?'가상 학생 시연':'교직원 계정으로 로그인해 주세요.')+'</p>'+
-    '<form id="login">'+fields+'<button type="submit" class="primary">'+(window.Academy?'로그인':'상담 시작')+'</button>'+reveal+'</form></div>'+
+    '<form id="login">'+fields+'<button type="submit" class="primary">'+(window.Academy?'로그인':'상담 시작')+'</button>'+reveal+'</form>'+
+    (window.Academy?'<a class="try" href="./preview.html" target="_blank" rel="noopener">로그인 없이 학생 화면 체험하기'+icon('arrow-up-right')+'</a>':'')+'</div>'+
     '</div></div><nav class="openTools" aria-label="업무 바로가기"><div><h2>업무 바로가기</h2>'+
     sections.map(([title,links],i)=>'<div class="openShelf">'+
       '<h3><small aria-hidden="true">0'+(i+1)+'</small><span>'+title+'</span></h3><div>'+
@@ -84,12 +86,13 @@ function chooseStudent(stage){
   $('search').focus();
 }
 function available(title,url){
+  if(url==='./preview.html')return !!window.Academy;  // 체험 화면은 웹에만 있다
   return !url.startsWith('/api/material-file')||library.tools.includes(url.split('=')[1]);
 }
 function shortcut([title,url,glyph]){
   const label=(glyph?icon(glyph):'')+esc(title);
   if(window.Academy&&url==='/api/daily-generator')url=Academy.generator();
-  if(url.startsWith('https://')||url.startsWith('/api/'))
+  if(/^(https:\/\/|\/api\/|\.\/)/.test(url))
     return '<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+label+icon('arrow-up-right')+'</a>';
   if(url==='/class')return '<a href="./class.html">'+label+'</a>';
   return '<button data-shortcut="'+esc(url)+'">'+label+'</button>';
