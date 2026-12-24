@@ -390,10 +390,64 @@ async function run(width,height,tag){
     await page.waitForSelector('#tail-setting:not([hidden])');
     check(t('뒷자리 등록 현황'),(await page.textContent('#tail-count')).includes('1 / 3명')&&(await page.locator('.no-tail').count())===2);
     check(t('이름·뒷자리 중복 표시'),(await page.textContent('#rows')).includes('이름·뒷자리 중복'));
-    await page.click('#rows button[data-id=S0001]');
-    await page.waitForSelector('#code[open]');
-    check(t('입실번호 안내: 이름 입실 학생'),(await page.textContent('#pin-tail')).includes('입실번호로는 입실되지 않습니다'));
-    await page.click('#code button');
+    // 입실 확인 칸: 이름으로 입실하는 학생에게는 보낼 번호가 없다. 뒷자리가 없으면 그 자리에서 넣고, 입실번호는 꼭 필요한 학생만 본다.
+    const cell=id=>page.textContent('#rows button[data-id='+id+']'),noted=x=>page.waitForFunction(x=>document.getElementById('notice').textContent.includes(x),x);
+    const ask=async id=>{await page.click('#rows button[data-id='+id+']');await page.waitForSelector('#code[open]');return (await page.innerText('#code')).replace(/\s+/g,' ');};
+    const shut=()=>page.click('#code form[method=dialog] button'),closed=()=>page.waitForFunction(()=>!document.getElementById('code').open);
+    check(t('입실 확인 칸: 상태별 단추'),(await Promise.all(['S0001','S0002','S0003'].map(cell))).join()==='뒷자리 수정,뒷자리 넣기,입실번호 보기');
+    let box=await ask('S0001');
+    check(t('입실 확인: 이름으로 입실하는 학생은 뒷자리만 보이고 보낼 번호가 없음'),(await page.inputValue('#tail-one-value'))==='0001'&&/따로 보낼 번호는 없습니다/.test(box)&&!(await page.isVisible('#pin-box'))&&!(await page.textContent('#pin')),box);
+    await shut();await closed();
+    box=await ask('S0003');
+    check(t('입실 확인: 이름·뒷자리가 겹치면 이유와 입실번호'),/같은 학생이 또 있어/.test(box)&&/이 학생에게만/.test(box)&&await page.isVisible('#pin')&&(await page.textContent('#pin'))==='p00000000002',box);
+    await shut();await closed();
+    box=await ask('S0002');
+    check(t('입실 확인: 뒷자리가 없으면 바로 적음(입실번호는 접어 둠)'),(await page.evaluate(()=>document.activeElement.id))==='tail-one-value'&&!(await page.isVisible('#pin'))&&/따로 보낼 번호는 없습니다/.test(box),box);
+    check(t('입실 확인 창이 화면 안에 들어옴'),await overflow()<=0&&await page.evaluate(()=>{const r=document.getElementById('code').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;}));
+    await shot('반출석부-뒷자리넣기');
+    await page.click('#pin-box summary');check(t('입실 확인: 번호를 알 수 없는 학생은 입실번호를 펼쳐 봄'),await page.isVisible('#pin')&&(await page.textContent('#pin'))==='p00000000001');
+    await page.fill('#tail-one-value','12');await page.keyboard.press('Enter');await page.waitForFunction(()=>/뒷 4자리를 확인/.test(document.getElementById('pin-tail').textContent));
+    check(t('입실 확인: 잘못 적으면 창 안에서 알림'),await page.isVisible('#tail-one-value')&&await page.isEnabled('#tail-one button'));
+    await page.fill('#tail-one-value','000-0000-0002');await page.keyboard.press('Enter');await closed();await noted('다음 출석부터 이름과 이 4자리로');
+    check(t('입실 확인: 이미 입실한 학생은 오늘 기록 그대로, 다음 출석부터'),(await cell('S0002'))==='뒷자리 수정'&&/다음 출석부터 이름/.test(await page.textContent('#rows'))&&(await page.textContent('#tail-count')).includes('1 / 3명')&&!/뒷자리 없음/.test(await page.textContent('#tail-count')));
+    // 아직 입실하지 않은 학생: 넣는 즉시 이름과 뒷자리로 입실
+    await page.evaluate(()=>{localStorage.setItem('stub:absent','1');localStorage.removeItem('stub:calls');});await page.reload();await page.waitForSelector('#tail-setting:not([hidden])');
+    check(t('뒷자리 없는 학생 수'),/1 \/ 3명 · 뒷자리 없음 1명/.test(await page.textContent('#tail-count')),await page.textContent('#tail-count'));
+    await ask('S0002');await page.fill('#tail-one-value','0002');await page.click('#tail-one button');await closed();await noted('이제 이름과 이 4자리로 입실합니다');
+    const put=(await page.evaluate(()=>JSON.parse(localStorage.getItem('stub:calls')||'[]'))).filter(c=>c.route==='student').map(c=>c.body);
+    check(t('입실 확인: 뒷자리를 넣으면 바로 이름으로 입실'),JSON.stringify(put)===JSON.stringify([{student:'S0002',action:'tail',tail:'0002'}])&&(await cell('S0002'))==='뒷자리 수정'&&(await page.textContent('#tail-count')).includes('2 / 3명'),JSON.stringify(put));
+    await ask('S0002');await page.click('#tail-one button');await closed();
+    check(t('입실 확인: 그대로 저장하면 다시 보내지 않음'),(await page.evaluate(()=>JSON.parse(localStorage.getItem('stub:calls')))).filter(c=>c.route==='student').length===1);
+    await page.evaluate(()=>localStorage.setItem('stub:today-fail','1'));await ask('S0003');await page.fill('#tail-one-value','0009');await page.click('#tail-one button');await closed();await noted('오늘 수업에는 적용하지 못했습니다: 오전반 · 가상 사유');
+    check(t('입실 확인: 겹치던 번호를 고치면 입실번호가 필요 없음'),(await cell('S0003'))==='뒷자리 수정'&&(await page.locator('.no-tail').count())===0);
+    await page.evaluate(()=>{localStorage.removeItem('stub:today-fail');localStorage.removeItem('stub:absent');});await page.goto(base+'class.html');await page.waitForSelector('#tail-setting:not([hidden])');
+    // 뒷자리가 없는 학생이 여럿이면 한 명씩 넣지 않는다: 입실 확인 창에서 바로 한 번에 넣기로 이어지고, 배치상담 명단에서 번호를 찾아 채운다(저장은 직원이 보고 한다)
+    const result=x=>page.waitForFunction(x=>document.getElementById('tail-result').textContent.includes(x),x).then(()=>page.textContent('#tail-result'));
+    await ask('S0002');check(t('입실 확인: 한 명만 없으면 한 번에 넣기를 권하지 않음'),!(await page.isVisible('#tail-many')));await shut();await closed();
+    await page.evaluate(async()=>{await Academy.api('/api/student',{student:'S0003',action:'tail',tail:''});dispatchEvent(new Event('academy-changed'));});
+    await page.waitForFunction(()=>/뒷자리 없음 2명/.test(document.getElementById('tail-count').textContent));
+    await ask('S0003');check(t('입실 확인: 여럿이면 한 번에 넣기'),(await page.innerText('#tail-many'))==='뒷자리 없는 2명 한 번에 넣기');
+    await page.click('#tail-many');await closed();let told=await result('1명을 찾아 채웠습니다');
+    check(t('배치상담 명단에서 찾기: 채우고 저장은 하지 않음'),(await page.inputValue('#tail-text'))==='가상두리 0002'&&/맞는지 보고 \[이 명단 저장\]/.test(told)&&/명단에 번호가 없음: 가상세찌/.test(told)&&!(await page.evaluate(()=>localStorage.getItem('stub:tails'))),told);
+    check(t('배치상담 명단에서 찾기: 결과가 화면 안에 보이고 넘치지 않음'),await overflow()<=0&&await page.evaluate(()=>{const r=document.getElementById('tail-result').getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight;}));
+    await shot('반출석부-뒷자리찾기');
+    await page.fill('#tail-text','가상 두리 000-0000-0009');await page.click('#tail-find');await result('이미 위 칸에');
+    check(t('배치상담 명단에서 찾기: 직접 적어 둔 번호를 바꾸지 않음'),(await page.inputValue('#tail-text'))==='가상 두리 000-0000-0009');
+    // 찾는 동안 날짜를 바꿔도(같은 반) 채우고, 저장하는 동안 더 적은 줄은 지우지 않는다
+    const slow=route=>page.evaluate(route=>{const real=window.api;window.api=async(p,d)=>{if(p==='/api/'+route){window.api=real;await new Promise(done=>window.go=done);}return real(p,d);};},route),go=()=>page.evaluate(()=>window.go());
+    await page.fill('#tail-text','');await slow('roster-tails');await page.click('#tail-find');const today=await page.inputValue('#date');await page.fill('#date','2026-01-05');await page.waitForFunction(()=>document.getElementById('open').hidden);await go();await result('1명을 찾아');
+    check(t('배치상담 명단에서 찾기: 찾는 동안 날짜를 바꿔도 멈추지 않음'),(await page.inputValue('#tail-text'))==='가상두리 0002');await page.fill('#date',today);await page.waitForFunction(()=>!document.getElementById('open').hidden);
+    await page.fill('#tail-text','없는이름 0009');await slow('tails');await page.click('#save-tails');await page.fill('#tail-text','없는이름 0009\n가상세찌 0007');await go();await result('입실 확인 0명 저장');
+    check(t('뒷자리 일괄 저장: 저장하는 동안 더 적은 줄은 남음'),(await page.inputValue('#tail-text'))==='없는이름 0009\n가상세찌 0007');
+    // 다른 반으로 옮기면 찾아 채운 줄은 지운다(이름이 같은 다른 학생에게 저장되지 않게). 직접 적은 줄은 남긴다.
+    await page.fill('#tail-text','없는이름 0009');await page.click('#tail-find');await result('1명을 찾아');const both=await page.inputValue('#tail-text');
+    await page.evaluate(()=>{const s=document.getElementById('classroom');s.insertAdjacentHTML('beforeend','<option>가상다른반</option>');s.value='가상다른반';s.dispatchEvent(new Event('change'));});
+    await page.waitForFunction(()=>!document.getElementById('tail-result').textContent);
+    check(t('배치상담 명단에서 찾기: 다른 반으로 옮기면 채운 줄만 지움'),both==='없는이름 0009\n가상두리 0002'&&(await page.inputValue('#tail-text'))==='없는이름 0009',both+' → '+await page.inputValue('#tail-text'));
+    await page.evaluate(()=>{const s=document.getElementById('classroom');s.selectedIndex=0;s.dispatchEvent(new Event('change'));});await page.waitForFunction(()=>/뒷자리 없음 2명/.test(document.getElementById('tail-count').textContent));
+    await page.evaluate(()=>localStorage.setItem('stub:directory','down'));await page.click('#tail-find');await result('준비되지 않았습니다');
+    check(t('배치상담 명단에서 찾기: 실패하면 그 자리에서 알리고 다시 누를 수 있음'),await page.isEnabled('#tail-find'));
+    await page.evaluate(()=>localStorage.removeItem('stub:directory'));await page.reload();await page.waitForSelector('#tail-setting:not([hidden])');
     await page.click('#tail-setting summary');
     // 엑셀 파일로 불러오기: 제목 줄 아래 머리글, 보호자 번호 열은 건너뜀, 숫자 셀(앞자리 0 빠짐)도 끝 4자리
     await page.setInputFiles('#tail-file',{name:'명단.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -401,29 +455,29 @@ async function run(width,height,tag){
     await page.waitForFunction(()=>document.getElementById('tail-text').value);
     const fromXlsx=await page.inputValue('#tail-text');
     check(t('엑셀 파일 불러오기'),fromXlsx==='가상하나 0000\n가상 두리 0001',JSON.stringify(fromXlsx));
-    check(t('엑셀 번호 없는 학생 안내'),/2명을 읽었습니다/.test(await page.textContent('#notice'))&&/건너뜀: 가상세찌/.test(await page.textContent('#notice')));
-    check(t('엑셀: 읽은 열 이름 안내'),/"휴대폰" 열에서/.test(await page.textContent('#notice')));
+    check(t('엑셀 번호 없는 학생 안내'),/2명을 읽었습니다/.test(await page.textContent('#tail-result'))&&/건너뜀: 가상세찌/.test(await page.textContent('#tail-result')));
+    check(t('엑셀: 읽은 열 이름 안내'),/"휴대폰" 열에서/.test(await page.textContent('#tail-result')));
     // 보호자 번호 열만 있거나 번호 열이 여럿이면 추측하지 않는다
     await page.setInputFiles('#tail-file',{name:'보호자.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer:xlsx([['이름','어머니 휴대폰'],['가상하나','000-0000-7777']])});
-    await page.waitForFunction(()=>/학생 본인 전화번호 열/.test(document.getElementById('notice').textContent));
+    await page.waitForFunction(()=>/학생 본인 전화번호 열/.test(document.getElementById('tail-result').textContent));
     check(t('엑셀: 보호자 번호만 있으면 거부'),(await page.inputValue('#tail-text'))===fromXlsx);
     await page.setInputFiles('#tail-file',{name:'여러열.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       buffer:xlsx([['이름','휴대폰','연락처2'],['가상하나','000-0000-7777','000-0000-6666']])});
-    await page.waitForFunction(()=>/전화번호 열이 여러 개/.test(document.getElementById('notice').textContent));
+    await page.waitForFunction(()=>/전화번호 열이 여러 개/.test(document.getElementById('tail-result').textContent));
     check(t('엑셀: 번호 열이 여럿이면 거부'),(await page.inputValue('#tail-text'))===fromXlsx);
     // 머리글 없는 CSV(BOM)
     await page.setInputFiles('#tail-file',{name:'명단.csv',mimeType:'text/csv',buffer:Buffer.from('\uFEFF가상하나,"000-0000-0002"\r\n가상두리,000-0000-0003\r\n')});
     await page.waitForFunction(()=>document.getElementById('tail-text').value.includes('0002'));
     check(t('CSV 파일 불러오기(머리글 없음)'),(await page.inputValue('#tail-text'))==='가상하나 0002\n가상두리 0003');
     await page.setInputFiles('#tail-file',{name:'old.xls',mimeType:'application/vnd.ms-excel',buffer:Buffer.from('x')});
-    await page.waitForFunction(()=>/xlsx/.test(document.getElementById('notice').textContent));
-    check(t('구형 xls 안내'),/다른 이름으로 저장/.test(await page.textContent('#notice')));
+    await page.waitForFunction(()=>/xlsx/.test(document.getElementById('tail-result').textContent));
+    check(t('구형 xls 안내'),/다른 이름으로 저장/.test(await page.textContent('#tail-result')));
     await page.fill('#tail-text','가상두리 000-0000-0001\n없는이름 0002\n가상세찌');
     await page.click('#save-tails');
-    await page.waitForFunction(()=>/입실 확인/.test(document.getElementById('notice').textContent));
-    const tailNote=await page.textContent('#notice');
-    check(t('뒷자리 일괄 저장 결과'),tailNote.includes('반에 없는 이름: 없는이름')&&tailNote.includes('뒷자리 없음: 가상세찌')&&tailNote.includes('이름·뒷자리가 같아 입실번호로 입실: 가상세찌'),tailNote);
+    await page.waitForFunction(()=>/입실 확인/.test(document.getElementById('tail-result').textContent));
+    const tailNote=await page.textContent('#tail-result');
+    check(t('뒷자리 일괄 저장 결과'),tailNote.includes('반에 없는 이름: 없는이름')&&tailNote.includes('번호를 읽지 못한 줄: 가상세찌')&&tailNote.includes('이름·뒷자리가 같아 입실번호로 입실: 가상세찌'),tailNote);
     const sent=await page.evaluate(()=>JSON.parse(localStorage.getItem('stub:tails')||'null'));
     check(t('뒷자리 일괄 요청'),sent?.classroom==='오전반'&&sent.text.includes('가상두리'));
     check(t('반 출석부 가로 넘침 없음(등록 열림)'),await overflow()<=0);

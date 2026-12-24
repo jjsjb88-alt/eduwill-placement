@@ -143,11 +143,13 @@ async function showHome(){
   $('branchTitle').textContent=session.staff.branch+' 학사운영실';
   $('today').textContent=new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long',timeZone:'Asia/Seoul'}).format(new Date());
   showRosterLinks();
-  $('results').textContent='자료를 불러오고 있습니다.';
-  try{library=await api('materials');}catch(err){msg(err.message);}
-  if($('home').hidden)return;
+  // 연락할 학생과 입시 일정은 자료실을 기다리지 않는다. 기다리는 동안 지난번에 보던 옛 내용이 남고, 누르던 단추가 바뀌어 클릭이 사라진다.
   window.ConsultView?.card();
   window.SeasonView?.card();
+  $('results').textContent='자료를 불러오고 있습니다.';
+  try{library=await api('materials');}catch(err){msg(err.message);}
+  if(window.Academy)await Academy.calm();  // 바로가기를 누르고 있으면 뗀 뒤에 그린다
+  if($('home').hidden)return;
   populateShelf();
   await searchLibrary();
 }

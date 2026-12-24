@@ -5,6 +5,10 @@
 (function(root){
   const C=typeof module==='object'&&module.exports?require('./consult-plan.js'):root.ConsultPlan;
   const norm=s=>String(s||'').normalize('NFC').replace(/\s+/g,'').toLowerCase();
+  // 학생이 치는 이름. 명단에는 이름 뒤에 동명이인 구분(2, B)이나 메모((주말))를 붙여 두기도 하지만 학생은 자기 이름만 친다.
+  const ownName=s=>norm(s).replace(/^([가-힣]{2,})[^가-힣].*$/,'$1');
+  // 입실 확인값. 교직원 쪽(academic/store.js credentials)과 학생 화면(classroom/student.js)이 함께 쓴다.
+  const entryKey=(name,tail)=>'n:'+ownName(name)+':'+tail;
   const clean=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ');
   const tailOf=v=>{const d=String(v??'').replace(/\D/g,'');return d.length>=4?d.slice(-4):'';};
   const half=s=>String(s).normalize('NFKC'),digits=s=>(half(s).match(/\p{Nd}/gu)||[]).length,hide=s=>s.replace(/\p{Nd}/gu,'*');  // 전각 숫자도 센다
@@ -90,12 +94,52 @@
   const DOING=['new','enroll','back','move','update'];
   const toSave=items=>items.filter(x=>DOING.includes(x.kind)).map(({row,id,name,tail,classroom,placement,info,fresh,apart})=>
     ({row,...(id?{id}:{}),name,tail,classroom,...(placement?{placement}:{}),...(info?{info}:{}),...(id?{}:fresh?{fresh:true}:apart?{apart}:{})}));
+  // 반 출석부의 뒷자리 명단을 읽는다: 한 줄에 '이름 1234'(또는 이름과 전화번호. 번호나 순번이 앞에 와도 된다). people은 이 반 학생이다.
+  // 이름에 숫자가 든 학생이 있으므로(가상하나, 가상하나2) 숫자를 모두 떼고 남은 글자를 이름으로 보지 않는다. 그러면 가상하나2의 번호가 가상하나에게 간다.
+  // 이 반 학생의 이름을 뺀 나머지가 번호 하나일 때만 그 학생의 줄로 본다. 번호가 둘이거나 생년월일이 적힌 줄은 읽지 않는다.
+  const PHONE='(?:\\+?82[\\s.)-]*0?\\d{1,2}|0\\d{1,2}|1[016789])[\\s.)-]*\\d{3,4}[\\s.-]*\\d{4}|(?!(?:19|20)\\d{6}(?!\\d))\\d{4}[.-]?\\d{4}';  // 엑셀이 앞의 0을 지운 번호(10…)도 받는다
+  const ONE=new RegExp('^(?:'+PHONE+'|\\d{4})$'),INSIDE=new RegExp('(^|\\D)(?:'+PHONE+')(?!\\d)','g');
+  function readTails(text,people){
+    const found=new Map(),missing=[],ambiguous=[],invalid=[];
+    const names=people.map(p=>({id:p.id,name:norm(p.name),at:new RegExp([...norm(p.name)].map(c=>c.replace(/[.*+?^${}()|[\]\\\/]/,'\\$&')).join('\\s*'),'i')}));
+    for(const raw of String(text||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean)){
+      const line=half(raw.replace(/[‐-―−ㅡ]/g,'-')).replace(/^\d{1,3}(?:[.)]\s*|\s+)(?=[^\d\s])/,'');  // 맨 앞의 순번
+      const hits=names.flatMap(p=>{
+        const m=p.at.exec(line);if(!m)return [];
+        const rest=[line.slice(0,m.index),line.slice(m.index+m[0].length)].map(v=>v.replace(/^[\s,:;/|()=-]+|[\s,:;/|()]+$/g,'')).filter(Boolean);
+        return rest.length===1&&ONE.test(rest[0])?[{...p,tail:rest[0].replace(/\D/g,'').slice(-4)}]:[];
+      });
+      const longest=Math.max(0,...hits.map(p=>p.name.length)),match=hits.filter(p=>p.name.length===longest);
+      if(match.length===1){found.set(match[0].id,match[0].tail);continue;}
+      // 읽지 못한 줄은 이름만 알린다(전화번호를 되풀이하지 않는다)
+      const name=line.replace(INSIDE,'$1 ').split(/[\s,]+/).filter(v=>/[^\d+().:;/|=-]/.test(v)).join('').replace(/\d{4,}$/,'');
+      if(match.length)ambiguous.push(name);
+      else if(!name||line.replace(/\D/g,'').length<4||names.some(p=>p.name===norm(name)))invalid.push(name||'(이름 없음)');
+      else missing.push(name);
+    }
+    return {found,missing,ambiguous,invalid};
+  }
+  // 뒷자리가 없는 학생(students)을 배치상담 명단에서 찾는다. people은 분원 학생 모두다. 연결해 둔 학생은 그 기록만 본다.
+  // 연결이 없으면 이름이 같은 기록이 하나뿐이고, 그 번호의 주인일 수 있는 같은 이름의 학생이 분원에 없을 때만 찾은 것으로 본다.
+  // 같은 반에 이름이 같은 학생이 있으면 '이름 뒷자리' 줄로 가릴 수 없으므로 한 명씩 넣게 한다.
+  // 그래도 이름만 같은 다른 사람일 수 있으므로 저장하지 않는다. 직원이 보고 저장한다.
+  function findTails(students,people,directory){
+    const linked=new Set(people.map(p=>p.placement).filter(Boolean)),result={found:[],unsure:[],none:[]};
+    for(const p of students){
+      const key=ownName(p.name),twins=people.filter(x=>x.id!==p.id&&ownName(x.name)===key);
+      const list=directory.filter(m=>p.placement?m.id===p.placement:ownName(m.name)===key&&!linked.has(m.id)&&!twins.some(x=>x.tail&&x.tail===m.tail));
+      if(!list.some(m=>m.tail))result.none.push(p.name);
+      else if(list.length>1||twins.some(x=>!p.placement&&!x.tail&&!x.placement||x.status==='등록'&&x.classroom===p.classroom&&norm(x.name)===norm(p.name)))result.unsure.push(p.name);
+      else result.found.push({id:p.id,name:p.name,tail:list[0].tail});
+    }
+    return result;
+  }
   // 시트가 여러 장인 엑셀에서 먼저 골라 둘 시트: 재원생 현황·명단·명부. 연도별로 여럿이면 가장 최근 것, 없으면 첫 시트.
   function rosterSheet(names){
     const year=n=>Number(/\d{2,4}/.exec(n)?.[0]||0)%100;
     return names.filter(n=>/재원|명단|명부/.test(n)&&!/퇴원|휴원|합격|상담|대기/.test(n)).sort((a,b)=>year(b)-year(a))[0]||names[0];
   }
-  const api={norm,tailOf,plan,choose,toSave,describe,rosterSheet,DOING};
+  const api={norm,ownName,entryKey,tailOf,plan,choose,toSave,describe,readTails,findTails,rosterSheet,DOING};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.RosterPlan=api;
 })(this);
