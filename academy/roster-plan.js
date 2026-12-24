@@ -12,7 +12,7 @@
   const clean=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ');
   const tailOf=v=>{const d=String(v??'').replace(/\D/g,'');return d.length>=4?d.slice(-4):'';};
   const half=s=>String(s).normalize('NFKC'),digits=s=>(half(s).match(/\p{Nd}/gu)||[]).length,hide=s=>s.replace(/\p{Nd}/gu,'*');  // 전각 숫자도 센다
-  const describe=p=>[p.name,p.tail?'끝 '+p.tail:'뒷자리 없음',p.status==='등록'?p.classroom:p.status].filter(Boolean).join(' · ');
+  const describe=p=>[p.name,p.tail?'끝 '+p.tail:'뒷자리 없음',p.status==='등록'?p.classroom:p.status,C.hidden(p)?'숨긴 학생':''].filter(Boolean).join(' · ');
   // 이미 있는 학생에게 할 일
   function against(item,p){
     item.id=p.id;
@@ -20,7 +20,7 @@
     if(p.placement)item.placement='';
     item.adds=item.info?C.changes(p,item.info,true):[];  // 비어 있는 상담 정보만 채운다
     const extra=[tail?(p.tail?'뒷자리 '+p.tail+' → '+item.tail:'뒷자리 등록'):'',joined?'배치상담 연결':'',item.adds.length?'상담 정보 추가':''].filter(Boolean);
-    if(p.status!=='등록'){item.kind=p.status==='상담'?'enroll':'back';item.note=[p.status+' → 등록',...extra].join(' · ');}
+    if(p.status!=='등록'){item.kind=p.status==='상담'?'enroll':'back';item.note=[C.hidden(p)?'숨긴 학생':'',p.status+' → 등록',...extra].filter(Boolean).join(' · ');}
     else if(norm(p.classroom)!==norm(item.classroom)){item.kind='move';item.note=[p.classroom+' → '+item.classroom,...extra].join(' · ');}
     else{item.kind=extra.length?'update':'same';item.note=extra.join(' · ');}
   }

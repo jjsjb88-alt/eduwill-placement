@@ -561,6 +561,55 @@ async function run(width,height,tag){
     await page.click('[data-roster=save]');await said('새 학생 1명을 저장했습니다');
     check(t('배치상담 명단: 찾은 학생만 등록 · 연결 번호'),(await last('roster-save')).rows.length===1&&(await last('roster-save')).rows[0].placement==='3'.repeat(64));
 
+    // ── 숨기기(그만둔 학생 · 모든 직원)와 완전 삭제(본부 계정만)
+    {
+    const names=async()=>(await page.locator('.roster-name b').allTextContents()).join(),bar=()=>page.textContent('.roster-bar'),chip=page.locator('[data-group-of="숨김"]');
+    await openRoster();check(t('숨김: 숨긴 학생이 없으면 목록 단추도 없음'),!(await chip.count()));
+    await page.check('[data-pick=S0003]');await page.click('.roster-pick [data-roster=hide]');
+    check(t('숨기기: 다니는 학생이면 퇴원 처리까지 한다고 먼저 알림'),/기록은 그대로 남고/.test(await page.textContent('#dialogbody'))&&/퇴원 처리도 함께 합니다: 가상세찌/.test(await page.textContent('#dialogbody'))&&!(await calls()).some(c=>c.route==='roster-hide'));
+    await page.fill('#hide-reason','가상 진로 변경');await shot('명부-숨기기');await page.click('[data-roster=hide-go]');await said('1명을 숨겼습니다');
+    check(t('숨기기: 재원·퇴원·전체 어디에도 나오지 않고 숨김에만'),/재원 2[^]*휴원·퇴원 0[^]*전체 2[^]*숨김 1/.test(await bar())&&JSON.stringify((await last('roster-hide')))===JSON.stringify({branch:'시연',ids:['S0003'],reason:'가상 진로 변경'}),await bar());
+    check(t('숨기기: 저장 뒤 선택 해제 · 창 닫힘'),!(await page.isVisible('.roster-pick'))&&!(await page.evaluate(()=>document.getElementById('dialog').open)));
+    await page.fill('#search','세찌');check(t('숨긴 학생을 찾으면 목록에는 없고 어디 있는지 알려 줌'),!(await page.locator('#list [data-person]').count())&&/숨긴 학생 중에 1명/.test(await page.textContent('#list')));
+    await page.click('#list [data-roster=hidden]');await page.waitForSelector('.roster[data-group="숨김"] table');
+    check(t('숨김 목록: 숨긴 날과 사유'),await names()==='가상세찌'&&/퇴원[^]*오전반[^]*가상 진로 변경/.test(await page.textContent('.roster tbody')));
+    await page.check('[data-pick=S0003]');const pick=await page.textContent('.roster-pick');
+    check(t('숨김 목록: 되돌리기와 다시 등록만 · 분원 계정에는 삭제가 없음'),/숨김 해제/.test(pick)&&/다시 등록/.test(pick)&&!/완전히 삭제|숨기기|휴원|퇴원/.test(pick),pick);
+    check(t('숨김 목록 가로 넘침 없음'),await overflow()<=0);await shot('명부-숨김');
+    // 할 일이 다르므로 숨긴 학생과 다니는 학생은 함께 골라지지 않는다(고른 채 목록을 바꿔도 따라오지 않음)
+    await page.click('[data-group-of="재원"]');await page.waitForSelector('.roster[data-group="재원"]');const carried=await page.isVisible('.roster-pick');
+    await page.fill('#search','');await page.locator('[data-pick]').first().check();const chosen=await page.textContent('.roster-pick');await page.click('[data-group-of="숨김"]');await page.waitForSelector('.roster[data-group="숨김"] table');
+    check(t('숨김 목록과 다른 목록을 오가면 앞에서 고른 학생은 풀림'),!carried&&/1명 선택/.test(chosen)&&!(await page.isVisible('.roster-pick')));await page.fill('#search','세찌');
+    await page.click('.roster-name');await page.waitForSelector('.hidden-student');
+    check(t('숨긴 학생 상세: 안내와 되돌리기 · 분원 계정에는 삭제가 없음'),/숨김/.test(await page.textContent('#profile'))&&await page.isVisible('[data-roster=unhide-one]')&&!(await page.locator('[data-roster=erase-one]').count())&&await overflow()<=0);await shot('학생-숨김');
+    await page.click('[data-roster=unhide-one]');await said('숨김을 풀었습니다');await page.waitForSelector('.hidden-student',{state:'detached'});
+    check(t('숨김 해제: 상태는 바꾸지 않음'),/퇴원/.test(await page.textContent('#profile .pill'))&&(await last('roster-unhide')).ids.join()==='S0003');
+    await page.click('summary:has-text("그만둔 학생 숨기기")');await page.click('[data-roster=hide-one]');await said('1명을 숨겼습니다');await page.waitForSelector('.hidden-student');
+    check(t('이미 퇴원한 학생은 묻지 않고 숨김'),!(await page.evaluate(()=>document.getElementById('dialog').open)));
+    // 업무 홈의 학생 찾기에서도 숨김 목록으로 간다
+    await page.click('#goHome');await page.fill('#quickStudent','가상세');check(t('업무 홈 찾기: 숨긴 학생은 안내만'),!(await page.locator('#quickMatches [data-person]').count())&&/숨긴 학생 중에 1명/.test(await page.textContent('#quickMatches')));
+    await page.click('#quickMatches [data-roster=hidden]');await page.waitForSelector('.roster[data-group="숨김"] table');check(t('업무 홈 찾기 → 숨김 목록: 적은 이름 그대로'),await names()==='가상세찌'&&(await page.inputValue('#search'))==='가상세');
+    await page.fill('#search','');await page.check('[data-pick=S0003]');await page.fill('#roster-to','오전반');await page.click('.roster-pick [data-roster=move]');await said('오전반으로 옮겼습니다');
+    await page.click('[data-group-of="재원"]');check(t('숨긴 학생을 다시 등록하면 재원으로 · 숨김 단추도 사라짐'),/재원 3/.test(await bar())&&!(await chip.count()));
+    // 상담만 한 학생: 묻지 않고 숨기고, 연락할 학생에서도 빠진다
+    await page.evaluate(()=>localStorage.setItem('stub:leads','1'));await openRoster();await page.click('[data-group-of="상담"]');await page.check('[data-pick=L1]');await page.click('.roster-pick [data-roster=hide]');await said('1명을 숨겼습니다');
+    check(t('상담 학생 숨기기: 상담 목록에서 빠짐(진행 상태로 걸러도)'),!/가상봄/.test(await names())&&await page.selectOption('#roster-phase','등록 예정').then(async()=>!/가상봄/.test(await page.textContent('.roster-list'))));
+    await page.click('#goHome');await page.waitForSelector('#consultCard li');check(t('상담 학생 숨기기: 연락할 학생에서 빠짐'),(await page.locator('#consultCard li b').allTextContents()).join()==='가상여름');
+    await page.evaluate(()=>localStorage.removeItem('stub:leads'));
+    // 본부: 분원을 고르면 여러 명을, 학생 상세에서 한 명을 지운다. '삭제'라고 적어야 눌린다
+    await page.evaluate(()=>{sessionStorage.setItem('stub:role','hq');localStorage.setItem('stub:hidden','S0002,S0003');});await openRoster();await page.click('[data-group-of="숨김"]');
+    check(t('본부 전 분원: 고르기 대신 분원을 고르라고 안내'),!(await page.locator('.roster [data-pick]').count())&&/되돌리거나 삭제할 수 있습니다/.test(await page.textContent('.roster-list')));
+    await page.selectOption('#scope','시연');await page.check('[data-pick=S0003]');await page.click('.roster-pick [data-roster=erase]');
+    check(t('완전히 삭제: 이름과 되돌릴 수 없음을 알림 · 아직 누를 수 없음'),/가상세찌/.test(await page.textContent('#dialogbody'))&&/되돌릴 수 없습니다/.test(await page.textContent('#dialogbody'))&&await page.isDisabled('[data-roster=erase-go]'));
+    await page.fill('#erase-word','지움');const early=await page.isDisabled('[data-roster=erase-go]');await page.fill('#erase-word','삭제');
+    check(t("완전히 삭제: '삭제'라고 적어야 누를 수 있음"),early&&await page.isEnabled('[data-roster=erase-go]')&&await overflow()<=0);await shot('명부-완전삭제');
+    await page.click('[data-roster=erase-go]');await said('1명의 기록을 완전히 삭제했습니다');check(t('완전히 삭제: 고른 학생만'),await names()==='가상두리'&&JSON.stringify(await last('roster-erase'))===JSON.stringify({branch:'시연',ids:['S0003']}));
+    await page.evaluate(()=>people.find(p=>p.id==='S0002').applications.push({id:'a',school:'가상갑대',department:'가상경영',track:'일반',year:2027,state:'합격',revision:1}));
+    await page.click('.roster-name');await page.click('[data-roster=erase-one]');check(t('완전히 삭제: 합격 기록이 있으면 취합에서도 빠진다고 알림'),/합격 기록이 있는 학생이 있습니다: 가상두리/.test(await page.textContent('#dialogbody')));
+    await page.fill('#erase-word','삭제');await page.click('[data-roster=erase-go]');await said('완전히 삭제했습니다');await page.waitForSelector('.roster');check(t('완전히 삭제: 열어 둔 학생을 지우면 명부로 돌아감'),!(await page.locator('.hidden-student').count())&&!/가상두리/.test(await page.textContent('#list')));
+    await page.evaluate(()=>{sessionStorage.removeItem('stub:role');localStorage.removeItem('stub:hidden');});
+    }
+
     // ── 상담: 업무 홈의 연락할 학생 → 상담 기록과 실력·학력을 한 번에 저장 → 명부의 상담 목록
     await page.evaluate(()=>localStorage.setItem('stub:leads','1'));
     await page.goto(base);await page.waitForSelector('#consultCard li');
@@ -781,6 +830,11 @@ async function run(width,height,tag){
     check(t('우리 분원 학생: 지원 확정 인원'),/2 \/ 4명/.test(await page.textContent('#season')));
     await page.selectOption('#season-span','30');check(t('우리 분원 학생: 기간 넓히기'),/추가 합격/.test(await page.textContent('#season-days')));
     await page.click('[data-season-kind=발표]');check(t('우리 분원 학생: 종류로 거르기'),(await page.locator('#season-days tr').count())===2);
+    // 명부에서 숨긴 학생과 연결된 배치상담 학생은 빼고, 몇 명을 뺐는지 알린다
+    const redraw=async()=>{await page.click('[data-season-kind=시험]');await page.click('[data-season-kind=""]');};
+    await page.evaluate(async()=>{await api('student',{student:'S0001',action:'link',placement:'1'.repeat(64)});await api('roster-hide',{branch:'시연',ids:['S0001'],reason:''});});await redraw();
+    check(t('우리 분원 학생: 숨긴 학생은 제외'),/1 \/ 3명/.test(await page.textContent('#season'))&&/숨긴 학생 1명 제외/.test(await page.textContent('#season'))&&!/가상하나/.test(await page.textContent('#season-days')),(await page.textContent('#season')).slice(0,160));
+    await page.evaluate(async()=>{await api('roster-move',{branch:'시연',ids:['S0001'],classroom:'오전반'});await api('student',{student:'S0001',action:'link',placement:''});});await redraw();await page.click('[data-season-kind=발표]');
     await page.click('[data-season=copy]');await said('일정을 복사했습니다');
     check(t('우리 분원 학생: 글로 복사'),/가상병대 최초 합격 발표 — 가상넷/.test(await page.evaluate(()=>navigator.clipboard.readText())));
     check(t('우리 분원 학생 가로 넘침 없음'),await overflow()<=0);

@@ -40,6 +40,14 @@ test('오늘 연락할 학생: 늦은 것부터, 미등록은 제외 · 연락�
   assert.equal(C.stateOf(people[3]),'상담 중','예전 기록은 상담 중으로 본다');assert.equal(C.stateOf(people[7]),'');
   assert.deepEqual(people.filter(C.open).map(x=>x.id),['1','2','3','4','6','8']);
 });
+test('숨긴 학생: 연락할 학생과 상담 목록에서 빠지지만 약속은 남고, 다시 등록하면 숨긴 것이 아니다',()=>{
+  const away=p('1','가상하나',{hidden:'2026-12-20',lead:{state:'상담 중',next:'2026-12-22'}}),bare=p('2','가상둘',{hidden:'2026-12-20'}),left=p('3','가상셋',{hidden:'2026-12-20',status:'퇴원'}),back=p('4','가상넷',{hidden:'2026-12-20',status:'등록',lead:{next:'2026-12-22'}});
+  assert.deepEqual([away,bare,left,back,p('5','가상다섯')].map(C.hidden),[true,true,true,false,false],'예전 화면에서 다시 등록하면 표시가 남아도 재원생이다');
+  assert.deepEqual([away,bare,back].map(C.open),[false,false,false]);assert.deepEqual(C.due([away,back],T).map(x=>x.id),['4']);assert.deepEqual(C.undated([away,bare],T),[]);assert.equal(C.nextOf(away),'');
+  assert.equal(C.talk(away,{note:'가상 문의'},'2026-12-21'),'가상 문의');assert.deepEqual(away.lead,{state:'상담 중',next:'2026-12-22'},'숨긴 채로 내용만 남겨도 앞으로의 약속은 지우지 않는다');
+  assert.equal(C.turn(away,'보류'),'상담 중 → 보류');assert.deepEqual(away.lead,{state:'보류',next:'2026-12-22'});
+  const won=[{year:2027,school:'가상갑대',department:'가상경영',track:'일반',state:'합격'}];assert.equal(C.results([p('6','가상여섯',{hidden:'2026-12-20',status:'퇴원',applications:won})],2027,T).length,2,'합격자 자료에는 그대로 남는다');
+});
 test('한 줄 요약',()=>{
   assert.equal(C.summary({school:'가상대학교',major:'경영',toeic:620,english:3,math:4,gpa:'3.8/4.5'}),'가상대학교 경영 · 평점 3.8/4.5 · 토익 620 · 수능 영어 3 · 수학 4');assert.equal(C.summary(undefined),'');
 });

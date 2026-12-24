@@ -14,6 +14,12 @@ test('이름과 뒷자리가 같으면 같은 학생: 이동·복귀·등록·�
   assert.deepEqual(items.map(x=>[x.kind,x.id]),[['same','S1'],['move','S2'],['back','S3'],['enroll','S4'],['new','']]);
   assert.match(items[1].note,/B반 → A반/);assert.match(items[2].note,/퇴원 → 등록/);
 });
+test('숨긴 학생도 같은 학생으로 알아보고, 숨긴 학생이라고 알려 준다',()=>{
+  const people=[p('S1','가상하나','0001','A반','퇴원',{hidden:'2026-12-20'}),p('S2','가상둘','','A반','퇴원',{hidden:'2026-12-20'})];
+  const {items,missing}=plan([{name:'가상하나',tail:'0001',classroom:'A반'},{name:'가상둘',tail:'0002',classroom:'A반'}],people);
+  assert.deepEqual([items[0].kind,items[0].id],['back','S1']);assert.match(items[0].note,/^숨긴 학생 · 퇴원 → 등록/);
+  assert.equal(items[1].kind,'ask');assert.match(items[1].options[0].label,/숨긴 학생/);assert.equal(missing.length,0);
+});
 test('이름만 같으면 직원이 고른다 · 같은 반의 뒷자리 없는 학생 한 명은 이어 준다',()=>{
   assert.deepEqual(kinds([{name:'가상하나',tail:'0001',classroom:'A반'}],[p('S1','가상하나','','A반')]),['update']);
   assert.deepEqual(kinds([{name:'가상하나',tail:'0001',classroom:'A반'}],[p('S1','가상하나','','B반')]),['ask']);

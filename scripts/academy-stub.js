@@ -24,6 +24,8 @@
     ['L3','가상가을',3,{state:'상담 중'},{}],['L4','가상겨울',120,undefined,{}],['L5','가상안개',40,{state:'미등록'},{}]])
     people.push({...mk(id,name,[]),classroom:'',status:'상담',created:ago(days)+'T10:00:00',intake:'가상 최초 상담',events:[{category:'신규상담',note:'가상 최초 상담',actor:'stub',day:ago(days)+'T10:00:00',branch:'시연'}],...(lead?{lead}:{}),...more});
   const find=id=>people.find(p=>p.id===id),note=(p,category,text)=>p.events.unshift({category,note:text,actor:'stub',day:today+'T10:00:00',branch:p.branch});
+  // 숨긴 학생('stub:hidden'에 학생번호를 쉼표로): 닷새 전에 그만두어 숨겼다
+  for(const id of (localStorage.getItem('stub:hidden')||'').split(',').filter(Boolean))Object.assign(find(id),{status:'퇴원',hidden:ago(5),leave:{state:'퇴원',date:ago(5),reason:'가상 이사'}});
   // 대학 일정(가상 시트 저장본)과 배치상담 지원 확정: 가상하나는 오늘 마감과 모레 겹치는 시험 두 건, 가상넷은 발표
   const plus=n=>new Date(Date.parse(today+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
   const calendar=()=>{
@@ -55,7 +57,7 @@
   async function api(path,body){
     const [route,query]=path.replace(/^\/api\//,'').split('?');
     switch(route){
-      case 'session':return sessionStorage.getItem('stub:role')==='none'?{staff:null}:{staff:{login:'stub',branch:'시연'},branches:['시연'],dailyBranches:[]};
+      case 'session':return sessionStorage.getItem('stub:role')==='none'?{staff:null}:{staff:{login:'stub',branch:sessionStorage.getItem('stub:role')==='hq'?'본부':'시연'},branches:['시연'],dailyBranches:[]};
       case 'login':sessionStorage.setItem('stub:role','staff');return {};
       case 'logout':sessionStorage.setItem('stub:role','none');return {};
       case 'kiosk-pair':{  // 가상 연결 토큰. 'stub:pairMs'(쉼표 목록)가 있으면 호출마다 앞에서부터 유효 시간을 쓴다.
@@ -95,13 +97,20 @@
         for(const x of body.rows){if(x.name==='가상이관'){r.gone.push(x.name);continue;}  // 다른 분원으로 이관한 학생이 옛 명단에 남은 경우
           let p=x.id&&find(x.id);const kind=!p?'added':p.classroom!==x.classroom||p.status!=='등록'?'moved':'updated';
           if(!p){p=mk('N'+String(people.length+1).padStart(4,'0'),x.name,[]);people.push(p);}
-          Object.assign(p,{classroom:x.classroom,status:'등록'});if(x.tail)p.tail=x.tail;if(x.placement)p.placement=x.placement;delete p.leave;r[kind]++;names.push(p.name);note(p,'수강반',x.classroom);}
+          Object.assign(p,{classroom:x.classroom,status:'등록'});if(x.tail)p.tail=x.tail;if(x.placement)p.placement=x.placement;delete p.leave;delete p.hidden;r[kind]++;names.push(p.name);note(p,'수강반',x.classroom);}
         return {...r,today:settled(names)};}
-      case 'roster-move':{log(route,body);const list=body.ids.map(find).filter(p=>p.classroom!==body.classroom||p.status!=='등록');for(const p of list){if(p.status!=='등록')delete p.lead;Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;note(p,'수강반',body.classroom);}return {count:list.length,today:settled(list.map(p=>p.name))};}
+      case 'roster-move':{log(route,body);const list=body.ids.map(find).filter(p=>p.classroom!==body.classroom||p.status!=='등록');for(const p of list){if(p.status!=='등록')delete p.lead;Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;delete p.hidden;note(p,'수강반',body.classroom);}return {count:list.length,today:settled(list.map(p=>p.name))};}
       case 'roster-lead':{log(route,body);let count=0;for(const p of body.ids.map(find)){const text=ConsultPlan.turn(p,body.state);if(text){note(p,'상담',text);count++;}}return {count};}
       case 'intake':{log(route,body);const id='I'+String(people.length+1).padStart(4,'0'),info=ConsultPlan.clean(body),base=Object.fromEntries(Object.entries(info).filter(([,v])=>v!==''));
         people.push({...mk(id,body.name,[]),classroom:'',status:'상담',created:today+'T10:00:00',track:body.track,target:body.target,tail:body.tail.slice(-4),intake:body.note,lead:{state:'상담 중',...(body.next?{next:body.next}:{})},...(Object.keys(base).length?{base}:{})});note(find(id),'신규상담',body.note||'접수');return {id};}
       case 'roster-leave':{log(route,body);for(const id of body.ids){const p=find(id);p.status=body.state;p.leave={state:body.state,date:today,reason:body.reason};note(p,body.state,body.reason);}return {count:body.ids.length};}
+      case 'roster-hide':{log(route,body);let count=0;for(const p of body.ids.map(find)){if(ConsultPlan.hidden(p))continue;
+        if(['등록','휴원'].includes(p.status)){p.status='퇴원';p.leave={state:'퇴원',date:today,reason:body.reason};note(p,'퇴원',body.reason);}p.hidden=today;note(p,'숨김','명단에서 숨김');count++;}return {count};}
+      case 'roster-unhide':{log(route,body);let count=0;for(const p of body.ids.map(find))if(p.hidden){delete p.hidden;note(p,'숨김 해제','명단에 다시 표시');count++;}return {count};}
+      case 'roster-erase':{log(route,body);  // 실제와 같이 본부 계정과 숨긴 학생만
+        if(sessionStorage.getItem('stub:role')!=='hq')throw Error('학생 기록 삭제는 본부 계정만 할 수 있습니다.');
+        if(!body.ids.every(id=>ConsultPlan.hidden(find(id))))throw Error('숨긴 학생이 아닙니다.');
+        for(const id of body.ids)people.splice(people.indexOf(find(id)),1);return {count:body.ids.length};}
       case 'regrade':{log(route,body);const p=find(body.student),i=p.grades.findIndex(x=>x.title===body.title&&x.date===body.date);
         if(p.grades[i].score+'/'+p.grades[i].maximum!==body.was)throw Error('성적 기록이 바뀌었습니다. 학생을 다시 열어 확인하세요.');
         if(body.remove)p.grades.splice(i,1);else Object.assign(p.grades[i],{score:Number(body.score),maximum:Number(body.maximum)});return;}
@@ -118,12 +127,13 @@
           const at=p.attendance.findIndex(a=>a.date===body.date);if(at>=0)p.attendance.splice(at,1);
           p.attendance.push({date:body.date,lesson:body.lesson,branch:'시연',state:body.state,...(body.reason?{reason:body.reason}:{})});  // 지운 출결은 state가 빈 기록으로 남는다
         }else if(body.action==='profile'){Object.assign(p,{name:body.name,track:body.track,target:body.target});note(p,'정보 수정','이름');return {today:settled([],[p.name])};}
-        else if(body.action==='enroll'){Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;delete p.lead;return {today:settled([p.name])};}
+        else if(body.action==='enroll'){Object.assign(p,{classroom:body.classroom,status:'등록'});delete p.leave;delete p.lead;delete p.hidden;return {today:settled([p.name])};}
         else if(body.action==='consult'||body.action==='note'){  // 연락 규칙은 실제 저장과 같은 함수를 쓴다
           if(body.info)ConsultPlan.clean(body.info);  // 잘못된 값이면 여기서 멈춘다(실제처럼 아무것도 저장하지 않는다)
           const data=body.action==='note'?{note:body.note}:body.talk,text=data?ConsultPlan.talk(p,data,today):'';
           if(!text&&!body.info)throw Error('바뀐 내용이 없습니다.');
           if(text)note(p,'상담',text);
+          if(data?.next||data?.state)delete p.hidden;
           if(body.info){const labels=ConsultPlan.apply(p,body.info);if(labels.length)note(p,'정보 수정','상담 정보 · '+labels.join(', '));}
         }
         else if(body.action==='link'){if(body.placement)p.placement=body.placement;else delete p.placement;}

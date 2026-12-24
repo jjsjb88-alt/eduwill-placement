@@ -5,24 +5,27 @@ window.RosterView=(()=>{
   if(!window.Academy)return null;
   const P=RosterPlan,A=Attendance,C=ConsultPlan;
   // 상담은 진행 중인 학생만 센다. 미등록으로 끝난 학생은 진행 상태를 '미등록'으로 고르거나 전체에서 본다.
-  const GROUPS={재원:p=>p.status==='등록',상담:C.open,'휴원·퇴원':p=>['휴원','퇴원'].includes(p.status),전체:()=>true};
+  // 숨긴 학생(그만둔 학생)은 '숨김'에서만 보인다. 상태가 재원인 학생은 숨긴 것으로 보지 않는다(consult-plan.js hidden).
+  const GROUPS={재원:p=>p.status==='등록',상담:C.open,'휴원·퇴원':p=>!C.hidden(p)&&['휴원','퇴원'].includes(p.status),전체:p=>!C.hidden(p),숨김:C.hidden};
   const REASONS=['수강 종료','합격','개인 사정','환불','다른 학원'];
   let group='재원',room='',phase='',picked=new Set();
   const hq=()=>session.staff.branch==='본부';
   // 본부는 분원을 하나 고른 뒤에 여러 명을 함께 바꾼다(반 이름은 분원마다 다르다).
   const branch=()=>hq()?(session.branches.includes($('scope').value)?$('scope').value:''):session.staff.branch;
-  const scope=()=>{const term=$('search').value.toLowerCase(),b=$('scope').value;return people.filter(p=>(b==='전 분원'||p.branch===b)&&(p.name+' '+p.id).toLowerCase().includes(term));};
+  const inScope=p=>{const b=$('scope').value;return b==='전 분원'||p.branch===b;};
+  const scope=()=>{const term=$('search').value.toLowerCase();return people.filter(p=>inScope(p)&&(p.name+' '+p.id).toLowerCase().includes(term));};
   const rooms=b=>[...new Set(people.filter(p=>p.status==='등록'&&(!b||p.branch===b)).map(p=>p.classroom))].sort((a,c)=>a.localeCompare(c,'ko'));
   const datalist=(id,items)=>'<datalist id="'+id+'">'+items.map(v=>'<option value="'+esc(v)+'">').join('')+'</datalist>';
   const act=(text,name,css='',extra='')=>'<button type="button" data-roster="'+name+'" class="'+css+'" '+extra+'>'+text+'</button>';
-  const visible=()=>group==='상담'?scope().filter(phase?p=>C.stateOf(p)===phase:GROUPS.상담).sort(C.byNext):scope().filter(GROUPS[group]).filter(p=>!room||p.classroom===room);
+  const visible=()=>group==='상담'?scope().filter(phase?p=>!C.hidden(p)&&C.stateOf(p)===phase:GROUPS.상담).sort(C.byNext):scope().filter(GROUPS[group]).filter(p=>!room||p.classroom===room);
   const rate=p=>{const ym=day().slice(0,7),n=A.stats(A.of(p,{branch:p.branch,from:ym+'-01',to:ym+'-31'}));return n.rate==null?'—':n.rate+'%'+(n.absent?' <small>결석 '+n.absent+'</small>':'');};
 
   const COLUMNS={
     재원:[['수강반',p=>esc(p.classroom)],['이번 달 출석률',rate],['전화 뒷자리',p=>p.tail?'등록':'<span class="todo">미등록</span>'],['배치상담',p=>p.placement?'연결':'—']],
     상담:[['진행 상태',p=>ConsultView.phase(p)],['다음 연락일',p=>ConsultView.nextOf(p)],['희망 대학·학과',p=>esc(p.target||'미정')],['시작할 때 실력·학력',p=>'<small>'+esc(C.summary(p.base)||'—')+'</small>'],['접수일',p=>esc((p.created||'').slice(0,10))]],
     '휴원·퇴원':[['상태',p=>esc(p.status)],['마지막 반',p=>esc(p.classroom||'—')],['날짜 · 사유',p=>esc([p.leave?.date,p.leave?.reason].filter(Boolean).join(' · ')||'—')]],
-    전체:[['상태',p=>esc(p.status==='상담'?C.stateOf(p):p.status)],['수강반',p=>esc(p.classroom||'—')],['전화 뒷자리',p=>p.tail?'등록':'—']]
+    전체:[['상태',p=>esc(p.status==='상담'?C.stateOf(p):p.status)],['수강반',p=>esc(p.classroom||'—')],['전화 뒷자리',p=>p.tail?'등록':'—']],
+    숨김:[['숨긴 날',p=>esc(p.hidden)],['상태',p=>esc(p.status)],['마지막 반',p=>esc(p.classroom||'—')],['그만둔 날 · 사유',p=>esc([p.leave?.date,p.leave?.reason].filter(Boolean).join(' · ')||'—')]]
   };
   function show(){
     $('tabs').innerHTML='';
@@ -44,11 +47,12 @@ window.RosterView=(()=>{
     if(!box()||s)return;
     const b=branch(),all=scope(),list=visible(),seats=rooms(b);
     if(room&&!list.length&&!seats.includes(room))room='';
-    const talking=group==='상담';
-    picked=new Set([...picked].filter(id=>people.some(p=>p.id===id&&p.branch===b)));
+    const talking=group==='상담',away=group==='숨김';
+    // 숨긴 학생과 숨기지 않은 학생은 할 일이 다르므로 함께 고르지 않는다.
+    picked=new Set([...picked].filter(id=>people.some(p=>p.id===id&&p.branch===b&&C.hidden(p)===away)));
     $('profile').innerHTML='<h1>학생 명부</h1><small>'+esc($('scope').value)+' · 재원생 '+all.filter(GROUPS.재원).length+'명</small>'+act('명단 불러오기','import','roster-import');
     $('roster-rooms').outerHTML=datalist('roster-rooms',seats);
-    box('-bar').innerHTML='<div class="roster-groups" role="group" aria-label="상태별로 보기">'+Object.keys(GROUPS).map(k=>
+    box('-bar').innerHTML='<div class="roster-groups" role="group" aria-label="상태별로 보기">'+Object.keys(GROUPS).filter(k=>k!=='숨김'||away||people.some(p=>C.hidden(p)&&inScope(p))).map(k=>
       '<button type="button" data-group-of="'+k+'" aria-pressed="'+(k===group)+'">'+k+' <b>'+all.filter(GROUPS[k]).length+'</b></button>').join('')+'</div>'+
       (talking?'<label>진행 상태<select id="roster-phase"><option value="">진행 중 전체</option>'+options(C.STATES,phase)+'</select></label>':
       '<label>수강반<select id="roster-room"><option value="">전체 반</option>'+options(seats,room)+'</select></label>');
@@ -60,7 +64,7 @@ window.RosterView=(()=>{
       (pick?'<td><input type="checkbox" data-pick="'+esc(p.id)+'" aria-label="'+esc(p.name)+' 고르기"></td>':'')+
       '<td><button type="button" class="roster-name" data-person="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><small>'+esc(p.id)+'</small></button></td>'+(hq()&&!b?'<td>'+esc(p.branch)+'</td>':'')+
       columns.map(([,f])=>'<td>'+f(p)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
-      (pick?'':'<p class="note">왼쪽에서 조회 분원을 고르면 여러 학생을 한 번에 옮기거나 퇴원 처리할 수 있습니다.</p>'):
+      (pick?'':'<p class="note">왼쪽에서 조회 분원을 고르면 여러 학생을 한 번에 '+(away?'되돌리거나 삭제할':'옮기거나 퇴원 처리할')+' 수 있습니다.</p>'):
       '<div class="roster-empty"><p>'+(all.some(GROUPS[group])||$('search').value?'조건에 맞는 학생이 없습니다.':group==='재원'?'아직 등록된 재원생이 없습니다.':'해당하는 학생이 없습니다.')+'</p>'+
       (group==='재원'&&!all.some(GROUPS.재원)&&!$('search').value?act('명단 불러오기','import','primary')+'<p class="note">엑셀 파일이나 배치상담 명단에서 한 번에 등록할 수 있습니다.</p>':'')+'</div>');
     if(left&&at.querySelector('.scroll'))at.querySelector('.scroll').scrollLeft=left;
@@ -73,10 +77,12 @@ window.RosterView=(()=>{
     bar.hidden=!n;
     if(!n){paint(bar,'');return;}
     // 적던 반과 고른 진행 상태는 그대로 둔다. 진행 상태는 미리 골라 두지 않는다(고른 줄 모르고 바꾸지 않게).
-    const kept=['roster-to','roster-state'].map(id=>[id,$(id)?.value]),talk=[...picked].every(id=>people.find(p=>p.id===id)?.status==='상담'),hidden=n-shown.filter(p=>picked.has(p.id)).length;
+    const away=group==='숨김',kept=['roster-to','roster-state'].map(id=>[id,$(id)?.value]),talk=!away&&[...picked].every(id=>people.find(p=>p.id===id)?.status==='상담'),hidden=n-shown.filter(p=>picked.has(p.id)).length;
     paint(bar,'<strong>'+n+'명 선택</strong>'+(hidden?'<small>다른 목록에서 고른 '+hidden+'명 포함</small>':'')+
       (talk?'<label>진행 상태<select id="roster-state"><option value="">고르세요</option>'+options(C.STATES)+'</select></label>'+act('상태 바꾸기','lead'):'')+
-      '<label>'+(talk?'등록할 반':'옮길 반')+'<input id="roster-to" list="roster-rooms" maxlength="60" autocomplete="off"></label>'+act(talk?'등록':'반 이동','move','primary')+(talk?'':act('휴원','leave','','data-state="휴원"')+act('퇴원','leave','','data-state="퇴원"'))+act('선택 해제','clear','plain'));
+      (away?act('숨김 해제','unhide'):'')+
+      '<label>'+(talk||away?'등록할 반':'옮길 반')+'<input id="roster-to" list="roster-rooms" maxlength="60" autocomplete="off"></label>'+act(away?'다시 등록':talk?'등록':'반 이동','move','primary')+
+      (away?hq()?act('완전히 삭제','erase','danger'):'':(talk?'':act('휴원','leave','','data-state="휴원"')+act('퇴원','leave','','data-state="퇴원"'))+act('숨기기','hide'))+act('선택 해제','clear','plain'));
     for(const [id,value] of kept)if(value&&$(id))$(id).value=value;
   }
   // 대화상자가 열려 있으면 아래쪽 알림이 가려지므로 그 안에 적는다.
@@ -107,6 +113,40 @@ window.RosterView=(()=>{
   function askLeave(ids,state){
     openDialog('<h2>'+state+' 처리</h2><p><b>'+esc(names(ids))+'</b> 학생을 '+state+' 처리합니다. 상담·출결·성적 기록은 그대로 남고 출석부와 시험 명단에서만 빠집니다. 다시 등록하면 이어집니다.</p>'+
       '<label>사유 (선택)<input id="leave-reason" list="leave-reasons" maxlength="200" autocomplete="off"></label>'+datalist('leave-reasons',REASONS)+note+act(state+' 처리','leave-go','primary','data-state="'+state+'"'));
+    $('dialog').dataset.ids=JSON.stringify(ids);
+  }
+
+  // ── 숨기기(그만둔 학생) · 숨김 해제 · 완전 삭제(본부만)
+  const rowsOf=ids=>ids.map(id=>people.find(p=>p.id===id)).filter(Boolean);
+  const some=(list,n)=>list.slice(0,n).map(p=>p.name).join(', ')+(list.length>n?' 외 '+(list.length-n)+'명':'');
+  // 저장하고 명부와 열어 둔 학생을 다시 그린다. 지운 학생이 열려 있었으면 명부로 돌아간다.
+  function change(route,ids,more,done){
+    const [first]=rowsOf(ids);
+    if(!first)throw Error('학생 명단이 바뀌었습니다. 다시 골라 주세요.');
+    return run(()=>api(route,{branch:first.branch,ids,...more}),r=>{
+      if($('dialog').open)$('dialog').close();
+      picked.clear();
+      if(s&&!people.some(p=>p.id===s.id)){s=null;chooseStudent(1);renderList();}else draw();
+      msg(done(r.count));
+      if(s)openStudent(s.id).catch(err=>msg(err.message));
+    });
+  }
+  const hideNow=(ids,reason='')=>change('roster-hide',ids,{reason},n=>n?n+'명을 숨겼습니다. 학생 명부의 [숨김]에서 언제든 되돌릴 수 있습니다.':'이미 숨긴 학생입니다.');
+  // 이미 퇴원했거나 상담만 한 학생은 되돌리기 쉬우므로 묻지 않고 숨긴다. 다니는 학생이 있으면 퇴원 처리까지 된다고 알린다.
+  function askHide(ids){
+    const on=rowsOf(ids).filter(p=>['등록','휴원'].includes(p.status));
+    if(!on.length)return hideNow(ids);
+    openDialog('<h2>숨기기</h2><p><b>'+esc(names(ids))+'</b> 학생을 명부와 학생 검색, 연락할 학생에서 뺍니다. 상담·출결·성적 기록은 그대로 남고, 학생 명부의 [숨김]에서 언제든 되돌릴 수 있습니다.</p>'+
+      '<p class="todo">재원·휴원 중인 학생 '+on.length+'명은 퇴원 처리도 함께 합니다: '+esc(some(on,5))+'</p>'+
+      '<label>그만둔 사유 (선택)<input id="hide-reason" list="leave-reasons" maxlength="200" autocomplete="off"></label>'+datalist('leave-reasons',REASONS)+note+act('숨기기','hide-go','primary'));
+    $('dialog').dataset.ids=JSON.stringify(ids);
+  }
+  function askErase(ids){
+    const list=rowsOf(ids),won=list.filter(p=>p.applications.some(a=>['합격','추가합격'].includes(a.state)));
+    openDialog('<h2>완전히 삭제</h2><p><b>'+esc(some(list,20))+'</b> 학생의 상담·출결·성적·원서 기록을 모두 지웁니다. <b>지운 기록은 되돌릴 수 없습니다.</b></p>'+
+      (won.length?'<p class="todo">합격 기록이 있는 학생이 있습니다: '+esc(some(won,5))+'. 지우면 합격자 취합과 합격자 자료에서도 빠집니다.</p>':'')+
+      '<p class="note">숨긴 학생은 지우지 않아도 명단에 나오지 않습니다. 배치상담 기록은 이 화면에서 지워지지 않습니다.</p>'+
+      '<label><span>지우려면 <b>삭제</b>라고 적어 주세요</span><input id="erase-word" autocomplete="off" maxlength="10"></label>'+note+act(list.length+'명 완전히 삭제','erase-go','danger','disabled'));
     $('dialog').dataset.ids=JSON.stringify(ids);
   }
 
@@ -225,15 +265,20 @@ window.RosterView=(()=>{
         await run(()=>api('roster-lead',{branch:b1,ids,state}),r=>{picked.clear();draw();msg(r.count?r.count+'명의 진행 상태를 바꿨습니다: '+state:'이미 '+state+' 상태입니다.');});
       }
       else if(go==='regrade-go'||go==='regrade-del')await sendGrade(go==='regrade-del');
+      else if(go==='hidden'){  // 검색한 이름 그대로 숨긴 학생 목록을 연다
+        if(!$('home').hidden){$('search').value=$('quickStudent').value.trim();$('scope').selectedIndex=0;}
+        open('숨김');$('goRoster').click();
+      }
+      else if(go==='hide')await askHide([...picked]);
+      else if(go==='hide-one')await askHide([b.dataset.id]);
+      else if(go==='hide-go')await hideNow(JSON.parse($('dialog').dataset.ids),$('hide-reason').value);
+      else if(go==='unhide'||go==='unhide-one')await change('roster-unhide',b.dataset.id?[b.dataset.id]:[...picked],{},n=>n?n+'명의 숨김을 풀었습니다. 다시 다니는 학생이면 수강반에 등록해 주세요.':'이미 숨김을 푼 학생입니다.');
+      else if(go==='erase')askErase([...picked]);
+      else if(go==='erase-one')askErase([b.dataset.id]);
+      else if(go==='erase-go'){if($('erase-word').value.trim()==='삭제')await change('roster-erase',JSON.parse($('dialog').dataset.ids),{},n=>n+'명의 기록을 완전히 삭제했습니다.');}
       else if(go==='leave')askLeave([...picked],b.dataset.state);
       else if(go==='leave-one')askLeave([b.dataset.id],b.dataset.state);
-      else if(go==='leave-go'){
-        const ids=JSON.parse($('dialog').dataset.ids),state=b.dataset.state,reason=$('leave-reason').value,of=people.find(p=>p.id===ids[0]).branch;
-        await run(()=>api('roster-leave',{branch:of,ids,state,reason}),r=>{
-          $('dialog').close();picked.clear();draw();msg(r.count+'명을 '+state+' 처리했습니다. 휴원·퇴원 목록에서 다시 등록할 수 있습니다.');
-          if(s)openStudent(s.id).catch(err=>msg(err.message));
-        });
-      }
+      else if(go==='leave-go')await change('roster-leave',JSON.parse($('dialog').dataset.ids),{state:b.dataset.state,reason:$('leave-reason').value},n=>n+'명을 '+b.dataset.state+' 처리했습니다. 휴원·퇴원 목록에서 다시 등록할 수 있습니다.');
     }catch(err){tell(err.message);}
   });
   document.addEventListener('change',e=>{
@@ -252,6 +297,7 @@ window.RosterView=(()=>{
     }
   });
   document.addEventListener('input',e=>{
+    if(e.target.id==='erase-word')$('dialog').querySelector('[data-roster=erase-go]').disabled=e.target.value.trim()!=='삭제';
     if(e.target.id!=='directory-find')return;
     const q=P.norm(e.target.value);
     for(const l of $('roster-source').querySelectorAll('.roster-directory label'))l.hidden=!l.dataset.name.includes(q);
@@ -260,9 +306,11 @@ window.RosterView=(()=>{
   // ── 학생 상세(학생관리)
   const place=()=>{const ym=day().slice(0,7);return A.of(s,{branch:s.branch,from:ym+'-01',to:ym+'-31'});};
   function student(){
-    const can=permitted(),on=s.status==='등록',left=['휴원','퇴원'].includes(s.status),n=A.stats(place());
+    const can=permitted(),on=s.status==='등록',left=['휴원','퇴원'].includes(s.status),n=A.stats(place()),away=C.hidden(s),id='data-id="'+esc(s.id)+'"';
     const sorted=s.attendance.filter(a=>a.state).sort((a,b)=>b.date.localeCompare(a.date));
-    return '<section><h2>수강 · 출결</h2>'+(left?'<p class="readonly"><b>'+esc(s.status)+'</b> '+esc([s.leave?.date,s.leave?.reason,s.classroom?'마지막 반 '+s.classroom:''].filter(Boolean).join(' · '))+'</p>':'')+
+    return (away?'<section class="hidden-student"><p><b>숨긴 학생입니다.</b> '+esc(s.hidden)+'에 숨겼고, 기록은 그대로 있습니다. 반에 다시 등록하거나 다음 연락일을 정하면 숨김이 풀립니다.</p>'+
+        (can?'<div class="buttons">'+act('숨김 해제','unhide-one','',id)+(hq()?act('완전히 삭제','erase-one','danger',id):'')+'</div>':'')+'</section>':'')+
+      '<section><h2>수강 · 출결</h2>'+(left?'<p class="readonly"><b>'+esc(s.status)+'</b> '+esc([s.leave?.date,s.leave?.reason,s.classroom?'마지막 반 '+s.classroom:''].filter(Boolean).join(' · '))+'</p>':'')+
       (can?'<form id="enroll"><div class="grid">'+input('수강반','classroom','text',s.classroom,'required maxlength="60" list="student-rooms" autocomplete="off"')+'</div><button>'+(on?'수강반 저장':left?'다시 등록':'이 반에 등록')+'</button></form>'+datalist('student-rooms',rooms(s.branch))+
       '<form id="tail"><div class="grid">'+input('전화번호 뒷 4자리 <small>학생은 이름과 이 4자리로 입실</small>','tail','text',s.tail||'','inputmode="numeric" maxlength="13" autocomplete="off"')+'</div><button>입실 확인 저장</button></form>':'')+
       (can&&on?'<form id="att"><div class="grid">'+input('수업일','date','date',day(),'required')+input('수업','lesson','text',s.classroom,'required')+'<label>출결<select name="state">'+options(['출석','지각','결석','보강'])+'<option value="">미확인(기록 지우기)</option></select></label>'+
@@ -271,7 +319,8 @@ window.RosterView=(()=>{
       table(['수업일','수업','출결','분원'],sorted.map(a=>[esc(a.date),esc(a.lesson),esc(a.state)+(a.reason?' · '+esc(a.reason):'')+(a.arrived?' <small>'+esc(a.arrived.slice(11,16))+'</small>':'')+(a.auto?' <small>자동 기록</small>':''),esc(a.branch)]))+'</section>'+
       (can?'<section><form id="note"><label>다음 상담자에게 남길 메모<textarea name="note" required></textarea></label><button>메모 기록</button></form>'+
       '<details><summary>이름·전형 고치기</summary><form id="basic"><div class="grid">'+input('학생 이름','name','text',s.name,'required maxlength="50"')+select('지원 전형','track',['미정','일반','학사'],s.track)+input('희망 대학·학과','target','text',s.target||'','maxlength="200"')+'</div><button>고친 내용 저장</button></form></details>'+
-      (!['퇴원','상담'].includes(s.status)?'<details><summary>휴원 · 퇴원</summary><p class="note">기록은 남기고 출석부와 시험 명단에서만 뺍니다.</p><div class="buttons">'+(left?'':act('휴원 처리','leave-one','','data-id="'+esc(s.id)+'" data-state="휴원"'))+act('퇴원 처리','leave-one','','data-id="'+esc(s.id)+'" data-state="퇴원"')+'</div></details>':'')+
+      (!['퇴원','상담'].includes(s.status)?'<details><summary>휴원 · 퇴원</summary><p class="note">기록은 남기고 출석부와 시험 명단에서만 뺍니다.</p><div class="buttons">'+(left?'':act('휴원 처리','leave-one','',id+' data-state="휴원"'))+act('퇴원 처리','leave-one','',id+' data-state="퇴원"')+'</div></details>':'')+
+      (away?'':'<details><summary>그만둔 학생 숨기기</summary><p class="note">명부와 학생 검색, 연락할 학생에서도 뺍니다. 기록은 남고 학생 명부의 [숨김]에서 언제든 되돌릴 수 있습니다.'+(on||s.status==='휴원'?' 퇴원 처리도 함께 합니다.':'')+'</p><div class="buttons">'+act('숨기기','hide-one','',id)+'</div></details>')+
       (hq()?'<details><summary>다른 분원으로 이관</summary><form id="transfer"><div class="grid">'+select('인계 분원','branch',session.branches.filter(b=>b!==s.branch))+input('새 반','classroom')+input('인계 사유','note','text','','required')+'</div><button>이관 저장</button></form></details>':'')+'</section>':'')+logView();
   }
   // 저장 뒤 안내. 새 반에 등록하거나 이관했으면 태블릿 분원은 오늘 출석도 연다.

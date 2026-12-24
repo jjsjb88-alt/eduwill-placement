@@ -69,17 +69,21 @@
   const csat=b=>[b?.english&&'영어 '+b.english,b?.math&&'수학 '+b.math].filter(Boolean).join(' · ');
   // 한 줄 요약: 전적대 · 토익 · 수능
   const summary=b=>!b?'':[[b.school,b.major].filter(Boolean).join(' '),b.path,b.gpa&&'평점 '+b.gpa,b.toeic&&'토익 '+b.toeic,csat(b)&&'수능 '+csat(b),b.other].filter(Boolean).join(' · ');
+  // 숨긴 학생(hidden: 숨긴 날): 그만둔 학생을 명부·검색·연락할 학생에서 뺀 것이다. 기록은 그대로 있다.
+  // 재원생이면 표시가 남아 있어도 숨긴 것이 아니다(숨김을 모르는 예전 화면에서 다시 등록한 경우).
+  const hidden=p=>!!p.hidden&&p.status!=='등록';
   const stateOf=p=>p.status==='상담'?p.lead?.state||'상담 중':'';
-  const open=p=>p.status==='상담'&&stateOf(p)!=='미등록';
+  const open=p=>!hidden(p)&&p.status==='상담'&&stateOf(p)!=='미등록';
   // 다음 연락일. 상담 학생이 아닌데 진행 상태(state)가 남아 있으면, 예전 화면에서 등록해 지워지지 않은 상담 때의 약속이므로 없는 것으로 본다.
-  const nextOf=p=>p.status!=='상담'&&p.lead?.state||stateOf(p)==='미등록'?'':p.lead?.next||'';
+  const kept=p=>p.status!=='상담'&&p.lead?.state||stateOf(p)==='미등록'?'':p.lead?.next||'';  // 적어 둔 약속(숨긴 학생의 것도)
+  const nextOf=p=>hidden(p)?'':kept(p);
   const byNext=(a,b)=>(nextOf(a)||'9999').localeCompare(nextOf(b)||'9999')||(b.created||'').localeCompare(a.created||'')||a.name.localeCompare(b.name,'ko');
   // 오늘까지 연락하기로 한 학생(늦은 것부터)과, 진행 중인데 다음 연락일이 없는 상담 학생
   const due=(people,today)=>people.filter(p=>nextOf(p)&&nextOf(p)<=today).sort(byNext);
   // 두 달 넘은 예전 접수는 세지 않는다(정리하지 않은 옛 기록이 계속 뜨지 않게).
   const undated=(people,today)=>{
     const since=new Date(Date.parse(today+'T00:00:00Z')-60*864e5).toISOString().slice(0,10);
-    return people.filter(p=>['상담 중','등록 예정'].includes(stateOf(p))&&!nextOf(p)&&(p.created||'').slice(0,10)>=since).sort(byNext);
+    return people.filter(p=>!hidden(p)&&['상담 중','등록 예정'].includes(stateOf(p))&&!nextOf(p)&&(p.created||'').slice(0,10)>=since).sort(byNext);
   };
 
   // ── 연락 기록과 진행 상태. row를 고치고 이력에 남길 글을 돌려준다. 바뀐 것이 없으면 ''.
@@ -97,7 +101,7 @@
   // 화면에서 바꾼 것만 받는다(note, next, state). 보내지 않은 칸은 지금 기록을 그대로 둔다(그사이 다른 PC에서 바꾼 것을 되돌리지 않게).
   // 연락일이 되었거나 지난 학생에게 상담 내용을 남기면 그 약속은 끝난 것으로 보고 지운다.
   function talk(row,data,today){
-    const note=String(data.note||'').normalize('NFC').trim(),was=nextOf(row),from=stateOf(row);
+    const note=String(data.note||'').normalize('NFC').trim(),was=kept(row),from=stateOf(row);
     if(note.length>2000)throw Error('상담 내용은 2,000자까지 적을 수 있습니다.');
     if(data.state&&!STATES.includes(data.state))throw Error('진행 상태를 확인하세요.');
     const next=data.next!==undefined?nextDay(data.next,today):note&&was<=today?'':was;
@@ -112,7 +116,7 @@
   function turn(row,state){
     const from=stateOf(row);
     if(!from||from===state)return '';
-    setLead(row,state,nextOf(row));
+    setLead(row,state,kept(row));
     return from+' → '+state;
   }
 
@@ -160,7 +164,7 @@
   const cell=x=>'"'+String(x??'').replace(/^(\s*[=+@-])/,"'$1").replaceAll('"','""')+'"';
   const csv=rows=>'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n');
 
-  const api={PATHS,STATES,LABEL,clean,changes,apply,read,csat,summary,stateOf,nextOf,open,byNext,due,undated,nextDay,talk,turn,startOf,monthsOf,official,results,csv};
+  const api={PATHS,STATES,LABEL,clean,changes,apply,read,csat,summary,hidden,stateOf,nextOf,open,byNext,due,undated,nextDay,talk,turn,startOf,monthsOf,official,results,csv};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.ConsultPlan=api;
 })(typeof globalThis==='object'?globalThis:this);

@@ -28,6 +28,8 @@ window.SeasonView=(()=>{
   }
   const forget=()=>{for(const k of Object.keys(localStorage))if(k.startsWith('season:'))localStorage.removeItem(k);};
   const range=()=>({from:day(),to:P.addDays(day(),Number(span)-1)});
+  // 명부에서 숨긴 학생과 연결된 배치상담 학생은 뺀다(그만둔 학생).
+  const present=()=>{const out=new Set(people.filter(ConsultPlan.hidden).map(p=>p.placement));return data.students.filter(p=>!out.has(p.id));};
   const until=d=>{const n=Math.round((Date.parse(d)-Date.parse(day()))/864e5);return n===0?'오늘':n===1?'내일':n+'일 뒤';};
   const person=p=>'<button type="button" data-season-person="'+esc(p.id)+'" '+(p.level?'data-level="'+p.level+'" ':'')+'title="'+esc([p.units.join(', '),p.times.join(' / '),LEVEL[p.level]].filter(Boolean).join(' · '))+'">'+esc(p.name)+(p.level===3?' <em>시간 겹침</em>':'')+'</button>';
   const row=i=>'<tr><td><span class="season-kind" data-kind="'+i.kind+'">'+esc(i.labels.join('·'))+'</span></td><td><b>'+esc(i.name)+'</b><small>'+esc(i.detail.split('\n').slice(0,2).join(' / '))+'</small></td><td class="season-people"><strong>'+i.people.length+'명</strong> '+i.people.map(person).join('')+'</td></tr>';
@@ -44,23 +46,23 @@ window.SeasonView=(()=>{
     }catch(e){box.innerHTML='<p class="note">'+esc(e.message||'지원 확정을 불러오지 못했습니다.')+'</p><button type="button" data-season="reload">다시 불러오기</button>';box.dataset.branch=branch;}
   }
   function view(){
-    const term=find.trim().toLowerCase(),list=data.students.filter(p=>!term||p.name.toLowerCase().includes(term));
+    const term=find.trim().toLowerCase(),list=present().filter(p=>!term||p.name.toLowerCase().includes(term));
     return P.board(list,data.events,{...range(),kind});
   }
   function draw(){
-    const done=data.students.filter(p=>p.choices.length),none=data.students.filter(p=>!p.choices.length);
+    const list=present(),done=list.filter(p=>p.choices.length),none=list.filter(p=>!p.choices.length),out=data.students.length-list.length;
     area().innerHTML='<div class="season-bar">'+(hq()?'<label>분원<select id="season-branch">'+options(session.branches,data.branch)+'</select></label>':'')+
       '<div class="roster-groups" role="group" aria-label="일정 종류">'+['',...P.KINDS].map(k=>'<button type="button" data-season-kind="'+k+'" aria-pressed="'+(k===kind)+'">'+(k||'전체')+'</button>').join('')+'</div>'+
       '<label>기간<select id="season-span">'+[['7','7일'],['14','14일'],['30','30일'],['120','끝까지']].map(([v,t])=>'<option value="'+v+'" '+(v===span?'selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
       '<label>학생<input type="search" id="season-find" value="'+esc(find)+'" autocomplete="off" placeholder="이름"></label><button type="button" data-season="copy">글로 복사</button></div>'+
-      '<p class="note">지원 확정이 있는 학생 <b>'+done.length+' / '+data.students.length+'명</b> · '+esc(data.at)+' 조회 <button type="button" class="season-reload" data-season="reload">다시 불러오기</button></p><div id="season-days"></div>'+
+      '<p class="note">지원 확정이 있는 학생 <b>'+done.length+' / '+list.length+'명</b>'+(out?' · 명부에서 숨긴 학생 '+out+'명 제외':'')+' · '+esc(data.at)+' 조회 <button type="button" class="season-reload" data-season="reload">다시 불러오기</button></p><div id="season-days"></div>'+
       (none.length?'<details class="season-none"><summary>지원 확정이 없는 학생 '+none.length+'명</summary><p class="note">배치상담에서 [지원 확정]을 누른 학생만 일정에 나옵니다.</p><p>'+none.map(p=>'<button type="button" data-season-person="'+esc(p.id)+'">'+esc(p.name)+'</button>').join('')+'</p></details>':'');
     drawDays();
   }
   function drawDays(){
     const days=view();
     $('season-days').innerHTML=days.length?days.map(d=>'<section><h2>'+P.short(d.date)+' <small>'+until(d.date)+'</small></h2><table><tbody>'+d.items.map(row).join('')+'</tbody></table></section>').join(''):
-      '<p class="empty">'+(data.students.some(p=>p.choices.length)?'이 기간에는 해당하는 일정이 없습니다.':'아직 지원 확정이 기록된 학생이 없습니다. 배치상담에서 학생의 대학을 [지원 확정]하면 마감·시험·발표가 여기에 모입니다.')+'</p>';
+      '<p class="empty">'+(present().some(p=>p.choices.length)?'이 기간에는 해당하는 일정이 없습니다.':'아직 지원 확정이 기록된 학생이 없습니다. 배치상담에서 학생의 대학을 [지원 확정]하면 마감·시험·발표가 여기에 모입니다.')+'</p>';
   }
   function go(id){
     const mine=people.find(p=>p.placement===id);
@@ -77,9 +79,10 @@ window.SeasonView=(()=>{
     try{
       const {entries}=await window.diaryEvents(),to=P.addDays(day(),6);
       if(!entries.some(e=>e.date>=day()&&e.date<=to&&P.labels(e.tags).length)){box.hidden=true;return;}
-      const {students,events}=await load(session.staff.branch);
+      const {events}=await load(session.staff.branch);
       await Academy.calm();
       shown=day();
+      const students=present();
       const days=P.board(students,events,{from:day(),to}),items=days.flatMap(d=>d.items),busy=items.filter(i=>i.people.length);
       box.hidden=false;
       box.innerHTML='<div class="shelf-title"><h2>이번 주 입시 일정</h2><button type="button" data-season="all">전체 보기</button></div>'+(busy.length?

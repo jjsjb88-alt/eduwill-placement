@@ -25,6 +25,11 @@
 .todo{color:#9a5b00;font-weight:600}
 .roster-empty{padding:42px 0;text-align:center}
 button.plain{border-color:transparent;background:none;color:var(--muted)}
+button.danger{border-color:#a54121;color:#a54121;font-weight:650}
+button.danger:not(:disabled):hover{background:#a54121;color:#fff}
+#panel section.hidden-student{padding:14px 16px;margin-bottom:18px;background:#eff1f4;border:0;border-radius:6px}
+.hidden-student p{margin:0 0 10px}
+.hidden-student .buttons{margin:0}
 #dialog.wide{width:min(860px,96vw);max-height:90dvh}
 #dialog h2 small{margin-left:6px;font-weight:500}
 #dialog .roster-groups{margin:12px 0}

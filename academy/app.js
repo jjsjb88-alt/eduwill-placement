@@ -64,12 +64,15 @@ async function reloadList(){people=await api('students');renderList();
 // 같은 내용이면 다시 그리지 않는다. 명단은 학생이 입실할 때마다 바뀌는데, 다시 그리면 키보드 위치와 스크롤을 잃는다.
 const painted=new WeakMap();
 function paint(box,html){if(painted.get(box)===html)return;painted.set(box,html);box.innerHTML=html;}
+// 숨긴 학생은 찾아도 목록에 나오지 않는다. 기록이 사라진 것으로 알지 않게, 이름이 맞는 숨긴 학생이 있으면 어디 있는지 알려 준다.
+const hiddenHint=list=>{const n=list.filter(ConsultPlan.hidden).length;return n?'<p class="note">숨긴 학생 중에 '+n+'명이 있습니다. <button type="button" class="mini-link" data-roster="hidden">숨김 목록 보기</button></p>':'';};
 function renderList(){
  const term=$('search').value.toLowerCase(),branch=$('scope').value;
+ const found=people.filter(r=>(branch==='전 분원'||r.branch===branch)&&(r.name+' '+r.id).toLowerCase().includes(term));
  // 휴원·퇴원 학생과 미등록으로 끝난 상담은 이름으로 찾을 때와 명부에서만 보인다.
- const list=people.filter(r=>(branch==='전 분원'||r.branch===branch)&&(r.name+' '+r.id).toLowerCase().includes(term)&&(term||!['휴원','퇴원'].includes(r.status)&&ConsultPlan.stateOf(r)!=='미등록'||r.id===s?.id));
+ const list=found.filter(r=>r.id===s?.id||!ConsultPlan.hidden(r)&&(term||!['휴원','퇴원'].includes(r.status)&&ConsultPlan.stateOf(r)!=='미등록'));
  $('listCount').textContent='학생 '+list.length+'명';
- paint($('list'),list.map(r=>'<button class="student '+(s?.id===r.id?'sel':'')+'" data-person="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+esc(r.branch)+' · '+esc(r.status)+' · '+esc(r.id)+'</small></button>').join('')||'<p class="note">검색 결과가 없습니다.</p>');
+ paint($('list'),list.map(r=>'<button class="student '+(s?.id===r.id?'sel':'')+'" data-person="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+esc(r.branch)+' · '+esc(r.status)+' · '+esc(r.id)+'</small></button>').join('')+(term?hiddenHint(found.filter(r=>!list.includes(r))):'')||'<p class="note">검색 결과가 없습니다.</p>');
  window.RosterView?.refresh();
 }
 async function openStudent(id){const order=++selection;const v=await api('student?id='+encodeURIComponent(id));if(order!==selection)return;s=v;report=null;reportId=0;ticket=null;renderList();render();showStudents();}
@@ -118,7 +121,7 @@ async function readReport(id){
 function drawUnits(){const q=$('unitq').value.trim();const band=$('band').value;units=report.units.filter(u=>(band==='전체'||u.band===band)&&(u.school+u.department+u.campus).includes(q));
  $('unittable').innerHTML='<p class="note">검색 결과 '+units.length+'건 · 최대 100건 표시</p>'+table(['학교 · 캠퍼스','학과 · 전형','판정','백분위 구간','지원 기록'],units.slice(0,100).map((u,i)=>[esc(u.school+' '+u.campus),esc(u.department+' · '+u.track+' · '+u.field),esc(u.band),u.low==null?'—':esc(u.low+' ~ '+u.high),permitted()?'<button data-unit="'+i+'">기록</button>':'조회']));}
 function render(){
- $('profile').innerHTML=s?'<p class="note">'+esc(s.branch)+' · '+esc(s.classroom||'신규상담')+'</p><h1>'+esc(s.name)+'</h1><span class="pill">'+esc(s.status)+'</span><small>'+esc(s.id)+' · '+esc(s.track)+'편입</small>'+(!permitted()?'<p class="readonly">전 분원 공유 기록 · '+esc(s.branch)+' 분원이 수정합니다.</p>':''):'<h1>신규 상담 접수</h1>';
+ $('profile').innerHTML=s?'<p class="note">'+esc(s.branch)+' · '+esc(s.classroom||'신규상담')+'</p><h1>'+esc(s.name)+'</h1><span class="pill">'+esc(s.status)+'</span>'+(ConsultPlan.hidden(s)?'<span class="pill">숨김</span>':'')+'<small>'+esc(s.id)+' · '+esc(s.track)+'편입</small>'+(!permitted()?'<p class="readonly">전 분원 공유 기록 · '+esc(s.branch)+' 분원이 수정합니다.</p>':''):'<h1>신규 상담 접수</h1>';
  $('tabs').innerHTML=!s?'':stages.map((v,i)=>'<button class="tab '+(tab===i?'sel':'')+'" data-tab="'+i+'" '+(!s&&i?'disabled':'')+'>'+v+'</button>').join('');
  $('panel').innerHTML=[intakeView,studentsView,()=>scoresView(false),()=>scoresView(true),placementView,applicationsView][tab]();
  if(window.Academy&&session.staff.branch!=='본부')$('transfer')?.closest('details').remove();
