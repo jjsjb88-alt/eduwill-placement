@@ -1,7 +1,8 @@
 import {guideInventory,examRouteEntry} from './guide-inventory.js?v=20261217-pools';
 import {seatLookup} from './quotas/counseling-seats.js?v=20261217-pools';
 import {currentName} from './quotas/trend.js?v=20261201-integrity-1';
-import {normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261208-department-links';
+import {writtenExam} from './written-subjects.js?v=20261224-exam';
+import {unitIdentity,normalizeCampus,normalizeTrack,normalizeUnit,schoolIdentity} from './admission-identity.js?v=20261208-department-links';
 
 export const GUIDE_SCHOOLS=new Map([
   ['한성대학교',{slug:'hansung',campuses:['서울']}],
@@ -72,19 +73,24 @@ function naturalEnglishUnit(slug,row){
   }
 }
 export function createAdmissionCatalog(guides=new Map(),errors=new Set()){
-  const lookups=new Map(),englishUnits=new Map(),inventory=new Map();
+  const lookups=new Map(),englishUnits=new Map(),inventory=new Map(),exams=new Map();
   for(const [school,config] of GUIDE_SCHOOLS)for(const slug of guideSlugs(config)){
     const guide=guides instanceof Map?guides.get(slug):guides[slug];
     if(!guide)continue;
     lookups.set(slug,['gachon','kau'].includes(slug)?simpleLookup(guide,slug):seatLookup(guide,slug));
     const recorded=inventory.get(school)||{units:[],majors:{}};
-    recorded.units.push(...guideInventory(guide,slug,config,row=>naturalEnglishUnit(slug,row)));
+    const units=guideInventory(guide,slug,config,row=>naturalEnglishUnit(slug,row));
+    for(const u of units){
+      const exam=writtenExam(u);
+      if(exam)exams.set(unitIdentity(school,u.campus,u.track,u.name),exam);
+    }
+    recorded.units.push(...units);
     Object.assign(recorded.majors,guide.majors);
     inventory.set(school,recorded);
     englishUnits.set(slug,new Set(guide.rows.filter(row=>naturalEnglishUnit(slug,row)).map(row=>normalizeUnit(row[0]))));
   }
   return {
-    errors:[...errors],inventory,
+    errors:[...errors],inventory,exams,
     publishedGuides(school){
       return guideSlugs(GUIDE_SCHOOLS.get(school)).flatMap(slug=>{
         const guide=guides instanceof Map?guides.get(slug):guides[slug];

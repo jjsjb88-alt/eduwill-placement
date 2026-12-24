@@ -114,7 +114,37 @@ function sourceFor(school,row,reason){
   return {school,campus:row[2]||'',track:row[3],department:row[0],field:row[1],band:row[4],reason:reason||'',
     points:Array.isArray(row[8])?row[8].filter(p=>p&&typeof p.subject==='string'):[],quotaBasis:row[7],recordKey:legacyRecordKey({school,campus:row[9]?.recordCampus??row[2]??'',department:row[0],field:row[1],track:row[3]})};
 }
-export function reconcileSchool(school,catalog,metrics){
+// Only compare the subject specified by the current intake. A combined score
+// cannot be split, and a missing subject must not fall back to the other one.
+function applyExam(row,exam,peaks){
+  if(!exam||exam==='영어·수학')return null;
+  const single=exam==='영어'||exam==='수학';
+  const points=row[8];
+  if(points!=null&&(!Array.isArray(points)||points.some(p=>!p||typeof p.subject!=='string'||![p.value,p.low,p.high].every(Number.isFinite))))return null;
+  const point=single&&points?.find(p=>p.subject===exam);
+  if(point&&points.length===1){
+    if(exam==='수학'&&Number.isFinite(peaks?.수학)){
+      row[8]=[{...point,reference:peaks.수학}];
+      row[5]=row[4]==='도전'&&peaks.수학>=point.low?'peak3':null;
+    }
+    return null;
+  }
+  row[5]=null;
+  row[15]=null;
+  if(!point){
+    row[4]='판정 자료 없음';row[8]=[];
+    return single?exam+' 단독 전형입니다. 해당 과목의 학생 백분위와 비교 구간이 모두 있어야 판정합니다.':
+      (exam==='별도 전형'?'별도 전형입니다.':'필기 과목은 '+exam+'입니다.')+' 영어·수학 모의고사로 판정하지 않습니다.';
+  }
+  row[15]=exam==='영어'?100:0;
+  if(row[7])row[7]=[row[7][0],exam==='영어'?1:2];
+  const reference=peaks?.[exam]??point.reference??null;
+  row[8]=[{...point,reference}];
+  row[4]=point.value<point.low?'도전':point.value>point.high?'안정':'적정';
+  if(row[4]==='도전'&&Number.isFinite(reference)&&reference>=point.low)row[5]='peak3';
+  return exam+' 단독 · 백분위 '+point.value.toFixed(1)+' · 비교 구간 '+point.low.toFixed(1)+'~'+point.high.toFixed(1)+' · '+row[4];
+}
+export function reconcileSchool(school,catalog,metrics,peaks){
   const schoolInfo=schoolIdentity(school.school),base=schoolInfo.school,index=indices.get(base);
   school._originalRows??=school.rows.map((row,i)=>({row:row.slice(),reason:school.reasons?.[i]||''}));
   const groups=new Map();
@@ -145,16 +175,19 @@ export function reconcileSchool(school,catalog,metrics){
         if(entry.match==='short')issues.push(problem('short-name','축약 학과명만 일치하여 명칭 연결을 확인해야 합니다.'));
         const status=entry.status||resolution.status;
         if(!['offered','not_offered','restricted'].includes(status))issues.push(problem(status==='unavailable'?'guide-load':status==='unverified'?'unverified-guide':'unknown-admission',resolution.label||'올해 모집 여부를 확인해야 합니다.'));
-        const scoreIssues=validateVerdict(row,metrics);
+        const id=unitIdentity(base,currentCampus||evidence.join('·'),track,name);
+        const exam=status==='offered'?(catalog?.exams?.get(id)??catalog?.exams?.get(unitIdentity(base,currentCampus,track,entry.unit))):null;
+        const message=applyExam(row,exam,peaks);
+        const scoreIssues=message&&!row[8].length?[problem('exam-subject',message)]:validateVerdict(row,metrics);
         if(entry.status==='offered'&&entry.scoreNote)scoreIssues.push(problem('selection-method',entry.scoreNote));
         if(base==='한성대학교'&&entry.status==='offered'&&entry.label.endsWith('영어·수학')&&
           (!Array.isArray(row[8])||!row[8].some(point=>point?.subject?.includes('수학'))))
           scoreIssues.push(problem('selection-method','일반편입 영어·수학 전형은 수학 비교 자료도 필요합니다.'));
         if(base==='명지대학교'&&status==='offered'&&entry.field==='인문'&&original[1]==='자연')
           scoreIssues.push(problem('selection-method','2027학년도 영어 필기 전형과 과거 자연계열 성적은 직접 비교할 수 없습니다.'));
-        const source=sourceFor(school.school,original,reason);
-        const id=unitIdentity(base,currentCampus||evidence.join('·'),track,name);
-        const state={id,year:ADMISSION_YEAR,version:MODEL_VERSION,status,entries:[entry],placement:resolution.placement,
+        const source=sourceFor(school.school,original,message||reason);
+        if(message)Object.assign(source,{points:row[8],band:row[4],quotaBasis:row[7]});
+        const state={id,exam,year:ADMISSION_YEAR,version:MODEL_VERSION,status,entries:[entry],placement:resolution.placement,
           currentCampus,evidenceCampuses:evidence,match:normalizeUnit(name)!==normalizeUnit(original[0])?'alias':'direct',
           issues:[...issues,...scoreIssues],sources:[source],guideSlug:resolution.slug,
           recordAliases:[source.recordKey,...releasedRecordKeys(school.school,original).filter(k=>k.department===unit?.name||normalizeUnit(k.department)===normalizeUnit(name)).map(k=>k.key)]};
@@ -168,7 +201,7 @@ export function reconcileSchool(school,catalog,metrics){
         row.admission=state;
         const groupKey=id+(evidence.length>1?'|mixed:'+evidence.join(','):'');
         if(!groups.has(groupKey))groups.set(groupKey,[]);
-        groups.get(groupKey).push({row,reason,unit,original});
+        groups.get(groupKey).push({row,reason:message||reason,unit,original});
       }
     }
   }
@@ -179,7 +212,7 @@ export function reconcileSchool(school,catalog,metrics){
       return rank(a)-rank(b)||a.original[0].localeCompare(b.original[0],'ko');
     });
     const {row,reason}=items[0],state=row.admission;
-    state.naturalEnglish=state.status==='offered'&&state.entries.some(entry=>entry.naturalEnglish);
+    state.naturalEnglish=state.status==='offered'&&(state.entries.some(entry=>entry.naturalEnglish)||(state.exam==='영어'&&row[1]==='자연'));
     state.sources=[...new Map(items.map(x=>x.row.admission.sources[0]).map(s=>[JSON.stringify([s.recordKey,s.band,s.points,s.reason,s.quotaBasis]),s])).values()];
     state.recordAliases=[...new Set(items.flatMap(x=>x.row.admission.recordAliases))];
     state.primarySource=state.sources[0]?.recordKey;
@@ -237,7 +270,7 @@ function fillPublishedUnits(schools,catalog){
       row.admission={id,year:ADMISSION_YEAR,version:MODEL_VERSION,status:'offered',entries,currentCampus:campus,
         evidenceCampuses:[],match:'direct',issues:[problem('guide-only','배치 판정에 사용할 과거 합격 성적 자료가 없습니다.')],
         sources:[],recordAliases:[],duplicateCount:0,guideSlug:slug,guideOnly:true,eligible:false,canApply:track!=='특별전형',
-        naturalEnglish:entries.some(entry=>entry.naturalEnglish),label:'성적 자료 없음'};
+        exam:catalog.exams?.get(id),naturalEnglish:entries.some(entry=>entry.naturalEnglish),label:'성적 자료 없음'};
       school.rows.push(row);school.reasons.push('');
       covered.add(id);
     }
@@ -248,7 +281,7 @@ function fillPublishedUnits(schools,catalog){
 
 export function prepareReport(original,catalog){
   const data=structuredClone(original);data.views={};data.integrity={ready:0,provisional:0,review:0,guideOnly:0,closed:0,duplicates:0,guideErrors:catalog.errors||[]};
-  for(const school of data.schools)reconcileSchool(school,catalog,data.metrics);
+  for(const school of data.schools)reconcileSchool(school,catalog,data.metrics,data.subjectPeaks);
   fillPublishedUnits(data.schools,catalog);
   for(const school of data.schools){
     for(const row of school.rows){
